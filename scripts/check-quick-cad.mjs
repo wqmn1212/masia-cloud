@@ -1,0 +1,277 @@
+// 바로 설계 검산: 형상 프로그램(식·도형·분할·속 비우기 → STEP·금형 점검) · AI 결과 정리 · 잰 치수 비율 · 서버 함수(분석·저장·권한)
+// 실행: npm run check:quick-cad  (OpenCascade WASM 을 Node 에서 띄운다)
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { evalExpr } from '../src/lib/cad/expr.js';
+import { cleanProgram } from '../src/lib/cad/program.js';
+import { TEMPLATES, templateOf } from '../src/lib/cad/catalog.js';
+import { designFrom, scaleFactor, checkProgram } from '../src/lib/quickCad.js';
+import { TEMPLATE_GUIDE, QUICK_TEMPLATES, cleanQuick, cleanQuickInput, quickPrompt, PROGRAM_GUIDE } from '../base44/shared/quickCad.ts';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+// ── 1. 치수 식 계산기: 숫자·이름·사칙·괄호·함수만, 나머지는 오류
+assert.equal(evalExpr('width/2 - wall', { width: 100, wall: 2 }), 48);
+assert.equal(evalExpr('max(2, h*0.1) + -1', { h: 50 }), 4);
+assert.equal(evalExpr(12.5), 12.5);
+for (const bad of ['process.exit()', 'a;b', 'width +', '2 ** 3', 'constructor', 'x[0]', '1/0']) assert.throws(() => evalExpr(bad, { width: 1 }), Error, bad);
+assert.throws(() => evalExpr('nope * 2', {}), /모르는 치수 이름/);
+console.log('✓ 치수 식: 허용한 문법만 계산하고 코드·모르는 이름은 막는다');
+
+// ── 2. 프로그램 검사
+const warmer = {
+  params: [{ key: 'length', label: '길이', def: 100, min: 60, max: 160 }, { key: 'width', label: '폭', def: 60, min: 40, max: 100 }, { key: 'height', label: '두께', def: 22, min: 12, max: 40 }, { key: 'wall', label: '살두께', def: 1.8, min: 1.2, max: 3 }],
+  parts: [
+    { id: 'body', name: '케이스', material: 'ABS', mold: true, shape: { op: 'fillet', r: 'height*0.35', edges: 'all', of: { op: 'box', w: 'length', d: 'width', h: 'height', r: 'width*0.4' } }, split: { at: 'height*0.45', lower: '아래 케이스', upper: '위 케이스' }, hollow: { wall: 'wall' },
+      cuts: [{ op: 'cylinder', d: 9, h: 10, at: ['length*0.25', 0, 'height-4'] }, { op: 'box', w: 8, d: 9.5, h: 3.4, at: ['-length/2', 0, 'height*0.45-1.7'] }] },
+    { id: 'button', name: '버튼', material: 'ABS', mold: true, shape: { op: 'cylinder', d: 8.4, h: 4, at: ['length*0.25', 0, 'height-3'] } },
+  ],
+};
+assert.deepEqual(cleanProgram(warmer).errors, []);
+assert.match(cleanProgram({ params: [], parts: [{ name: 'x', shape: { op: 'eval', code: 'x' } }] }).errors.join(), /모르는 도형/);
+assert.match(cleanProgram({ params: [], parts: [{ name: 'x', shape: { op: 'box', w: 'size', d: 1, h: 1 } }] }).errors.join(), /정의되지 않은 치수 이름: size/);
+const deep = { op: 'box', w: 1, d: 1, h: 1 }; let n = deep; for (let i = 0; i < 300; i++) n = { op: 'move', of: n, by: [0, 0, 0] };
+assert.match(cleanProgram({ params: [], parts: [{ name: 'x', shape: n }] }).errors.join(), /너무/);
+const tp = templateOf({ template: 'program', program: cleanProgram(warmer).program, program_title: '손난로' });
+assert.equal(tp.params.length, 6, '치수 4 + 금형 보강 2'); assert.match(tp.label, /손난로/);
+assert.equal(templateOf({ template: 'box' }).label, TEMPLATES.box.label);
+console.log('✓ 형상 프로그램 검사: 모르는 도형·정의 안 된 치수·지나친 중첩을 걸러 낸다');
+
+// ── 3. 서버 프롬프트의 템플릿 치수 이름은 앱 카탈로그와 같아야 한다
+for (const [k, g] of Object.entries(TEMPLATE_GUIDE)) {
+  assert.ok(TEMPLATES[k], `카탈로그에 ${k} 없음`);
+  const keys = new Set(TEMPLATES[k].params.map((p) => p.key));
+  for (const key of Object.keys(g.keys)) assert.ok(keys.has(key), `${k}.${key} 가 카탈로그에 없다`);
+}
+assert.deepEqual(QUICK_TEMPLATES.filter((t) => t !== 'program').sort(), Object.keys(TEMPLATE_GUIDE).sort());
+assert.ok(quickPrompt({ text: '길이 100', imageCount: 2 }).includes('2 image(s)') && PROGRAM_GUIDE.includes('"op":"revolve"'));
+console.log('✓ 프롬프트의 템플릿·치수 이름이 앱 카탈로그와 같다');
+
+// ── 4. AI 결과 정리
+const ai = {
+  title: '충전식 손난로', template: 'handheld', confidence: 1.7, scale_basis: 'REFERENCE',
+  template_params: [{ key: 'length', value: '98' }, { key: 'usb', value: 'parting' }, { key: 'hack', value: '1' }, { key: 'material', value: 'PC' }],
+  dims: [
+    { key: 'length', label: '전체 길이', image_index: 0, a: [100, 500], b: [900, 520], value_mm: 98, basis: 'REFERENCE' },
+    { key: 'width', label: '폭', image_index: 3, a: [1, 1], b: [2, 2], value_mm: 60, basis: 'GUESS' },
+    { key: 'height', label: '두께', image_index: 0, a: [-50, 2000], b: [10, 10], value_mm: 21, basis: 'GUESS' },
+    { key: 'nope', label: '?', image_index: 0, a: [1, 1], b: [2, 2], value_mm: 5 },
+    { key: 'length', label: '중복', image_index: 0, a: [1, 1], b: [2, 2], value_mm: 5 },
+  ],
+};
+const q = cleanQuick(ai, 1);
+assert.equal(q.confidence, 1);
+assert.deepEqual(q.params, { length: 98, usb: 'parting', material: 'PC' });
+assert.deepEqual(q.dims.map((d) => d.key), ['length', 'width', 'height']);
+assert.equal(q.dims[1].image_index, -1, '없는 이미지 번호의 선은 지운다');
+assert.deepEqual(q.dims[2].a, [0, 1000], '좌표는 0~1000 으로 자른다');
+const qp = cleanQuick({ template: 'program', program_json: JSON.stringify(warmer), dims: [{ key: 'length', value_mm: 100, image_index: -1 }] }, 0);
+assert.equal(qp.program.parts.length, 2); assert.equal(qp.dims[0].key, 'length');
+assert.equal(cleanQuick({ template: 'program', program_json: '{oops' }, 0).program_error, '형상 프로그램을 읽지 못했습니다');
+assert.equal(cleanQuickInput({}).error, '사진·손그림을 올리거나 만들 제품을 적어 주세요');
+assert.equal(cleanQuickInput({ uploads: [{ name: 'a.gif', data: 'x'.repeat(200) }], text: '' }).error, '사진·손그림을 올리거나 만들 제품을 적어 주세요');
+assert.match(cleanQuickInput({ uploads: [{ name: 'big.jpg', data: 'A'.repeat(12 * 1024 * 1024) }] }).error, /8MB/);
+console.log('✓ AI 결과 정리: 모르는 치수·중복·없는 사진·범위 밖 좌표를 걸러 낸다');
+
+// ── 5. 잰 치수 → 비율
+assert.equal(scaleFactor(q.dims, { length: 120 }).toFixed(3), (120 / 98).toFixed(3));
+assert.equal(scaleFactor(q.dims, {}), 1);
+const d0 = designFrom(q, 'handheld', {});
+assert.equal(d0.params.length, 98); assert.equal(d0.params.material, 'PC');
+const d1 = designFrom(q, 'handheld', { length: 120 });
+assert.equal(d1.params.length, 120, '잰 값은 그대로');
+assert.equal(d1.params.width, Math.round(60 * (120 / 98) * 10) / 10, '어림 치수는 같은 비율로');
+assert.equal(d1.params.wall, d0.params.wall, '살두께는 비율로 바꾸지 않는다');
+const written = { ...q, dims: q.dims.map((d) => (d.key === 'width' ? { ...d, basis: 'WRITTEN' } : d)) };
+assert.equal(designFrom(written, 'handheld', { length: 120 }).params.width, 60, '적힌 치수는 비율로 바꾸지 않는다');
+const huge = designFrom(q, 'handheld', { length: 2000 });
+assert.ok(huge.clamped.includes('length') && huge.params.length === TEMPLATES.handheld.params.find((p) => p.key === 'length').max);
+const toBox = designFrom(q, 'box', { length: 120 });
+assert.equal(toBox.template, 'box'); assert.ok(toBox.params.width > 0);
+const prog = checkProgram(qp);
+const dp = designFrom(qp, 'program', { length: 130 }, prog.program);
+assert.equal(dp.params.length, 130); assert.equal(dp.params.width, 60 * 1.3, '프로그램 치수도 비율로'); assert.equal(dp.params.wall, 1.8);
+console.log('✓ 잰 치수: 한 곳만 재도 나머지는 비율로, 적힌 값·살두께는 그대로, 범위 밖은 자른다');
+
+// ── 6. 솔리드: 프로그램 → 분할·속 비우기 → STEP → 금형 점검
+const ocInit = (await import(path.join(root, 'node_modules/replicad-opencascadejs/dist/replicad_single.js'))).default;
+const R = await import(path.join(root, 'node_modules/replicad/dist/replicad.js'));
+R.setOC(await ocInit({ wasmBinary: fs.readFileSync(path.join(root, 'node_modules/replicad-opencascadejs/dist/replicad_single.wasm')) }));
+const { buildAssembly } = await import('../src/lib/cad/builders.js');
+const { analyzeMold } = await import('../src/lib/moldReview/analyzeCore.js');
+const { buildMoldReport } = await import('../src/lib/moldReview/report.js');
+const occt = await (await import(path.join(root, 'node_modules/occt-import-js/dist/occt-import-js.js'))).default();
+const quiet = async (fn) => { const w = process.stdout.write.bind(process.stdout); process.stdout.write = (s, ...a) => (/\*{5}|Step File|WorkSession|Transfer/.test(String(s)) ? true : w(s, ...a)); try { return await fn(); } finally { process.stdout.write = w; } };
+
+const asm = buildAssembly(R, 'program', { length: 110, _bosses: 0, _lip: 0 }, warmer); // 보강은 9번에서 따로 본다
+assert.deepEqual(asm.parts.map((p) => p.name), ['아래 케이스', '위 케이스', '버튼']);
+assert.deepEqual(asm.notes, []);
+const vol = (s) => R.measureVolume(s);
+const solid = 110 * 60 * 22;
+const shells = vol(asm.parts[0].shape) + vol(asm.parts[1].shape);
+assert.ok(shells < solid * 0.3 && shells > solid * 0.05, `속을 비웠다 (${(shells / 1000).toFixed(1)} cm3)`);
+const [[x0, , z0], [x1, , z1]] = asm.parts[1].shape.boundingBox.bounds;
+assert.ok(Math.abs(x1 - x0 - 110) < 0.5 && Math.abs(z0 - 22 * 0.45) < 0.01 && Math.abs(z1 - 22) < 0.5, '치수·분할 높이가 맞다');
+const step = await quiet(async () => new Uint8Array(await R.exportSTEP(asm.parts.map((p) => ({ shape: p.shape, name: p.id, color: p.color })), { unit: 'MM' }).arrayBuffer()));
+const back = occt.ReadStepFile(step, null);
+assert.ok(back.success && back.meshes.length === 3, 'STEP 을 다시 열면 부품 3개');
+const m = asm.parts[1].shape.mesh({ tolerance: 0.05, angularTolerance: 0.1 });
+const res = analyzeMold(Float32Array.from(m.vertices), Uint32Array.from(m.triangles), {}, () => {});
+const rep = buildMoldReport(res, { materialKey: 'ABS' });
+assert.ok(rep.items.length > 0 && res.summary, '위 케이스 금형 점검이 돈다');
+console.log(`✓ 프로그램 솔리드: 상·하 케이스 분할 + 살두께 속 비우기 + 버튼 구멍 → STEP 부품 3개 · 금형 점검 (주의 ${rep.counts.mid} / 높음 ${rep.counts.hi})`);
+
+const bottle = { params: [{ key: 'd', label: '지름', def: 70, min: 40, max: 120 }, { key: 'h', label: '높이', def: 200, min: 80, max: 300 }, { key: 'wall', label: '살두께', def: 2, min: 1, max: 4 }],
+  parts: [{ id: 'body', name: '몸통', material: 'PP', mold: true, shape: { op: 'revolve', points: [[0, 0], ['d/2', 0], ['d/2', 'h*0.75'], ['d*0.18', 'h*0.9'], ['d*0.18', 'h'], [0, 'h']] }, hollow: { wall: 'wall', open: 'top' } }] };
+const b = buildAssembly(R, 'program', {}, bottle);
+assert.ok(vol(b.parts[0].shape) < Math.PI * 35 * 35 * 200 * 0.2, '병은 속이 비었다');
+assert.ok(Math.abs(b.parts[0].shape.boundingBox.bounds[1][2] - 200) < 0.5);
+const loft = { params: [{ key: 'h', label: '높이', def: 120, min: 50, max: 200 }], parts: [{ id: 'shade', name: '갓', material: 'PC', mold: true, shape: { op: 'loft', sections: [{ profile: { shape: 'circle', d: 140 }, z: 0 }, { profile: { shape: 'rrect', w: 80, d: 80, r: 20 }, z: 'h' }] } }] };
+assert.ok(vol(buildAssembly(R, 'program', {}, loft).parts[0].shape) > 0);
+const filletTooBig = { params: [], parts: [{ id: 'p', name: '판', material: 'ABS', mold: true, shape: { op: 'fillet', r: 50, of: { op: 'box', w: 40, d: 40, h: 4 } } }] };
+const fb = buildAssembly(R, 'program', {}, filletTooBig);
+assert.ok(fb.parts.length === 1 && fb.notes.some((x) => /모서리 R/.test(x)), '못 만든 R 은 빼고 메모');
+assert.throws(() => buildAssembly(R, 'program', {}, { params: [], parts: [{ name: 'x', shape: { op: 'nope' } }] }), /형상 프로그램 오류/);
+console.log('✓ 회전체(병·윗면 열림) · 로프트(갓) · 못 만든 R 메모 · 잘못된 프로그램 오류');
+
+// ── 7. 서버 함수
+globalThis.__db = {};
+const shot = (n) => ({ name: `p${n}.png`, type: 'image/png', data: Buffer.from(Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 3, 0x20, 0, 0, 2, 0x58, ...new Array(120).fill(0)])).toString('base64') });
+let llmArgs = null;
+globalThis.__llm = async (a) => { llmArgs = a; return ai; };
+const fn = (await import('../base44/functions/quickCad/entry.ts')).default;
+const call = async (body) => { const r = await fn(new Request('https://x', { method: 'POST', body: JSON.stringify(body) })); return { status: r.status, body: await r.json() }; };
+globalThis.__user = { id: 'u1', tenant_id: 't1', account_tier: 'client', full_name: '고객' };
+assert.equal((await call({ action: 'analyze', text: 'x' })).status, 403, '고객 계정은 못 쓴다');
+globalThis.__user = { id: 'u1', tenant_id: 't1', account_tier: 'service', full_name: '김이지' };
+assert.equal((await call({ action: 'analyze' })).status, 400);
+const an = await call({ action: 'analyze', text: '길이 100 손난로', uploads: [shot(1), shot(2)] });
+assert.equal(an.status, 200);
+assert.equal(llmArgs.file_urls.length, 2); assert.ok(llmArgs.prompt.includes('길이 100 손난로'));
+assert.deepEqual(an.body.result.images.map((i) => [i.width_px, i.height_px]), [[800, 600], [800, 600]]);
+assert.equal(an.body.result.template, 'handheld');
+assert.equal((globalThis.__db.ProtoProject || []).length, 0, '분석은 아무것도 저장하지 않는다');
+assert.equal((await call({ action: 'save', title: '', mold_design: { template: 'box' } })).status, 400);
+assert.equal((await call({ action: 'save', title: 'x', mold_design: { template: 'rocket' } })).status, 400);
+const sv = await call({ action: 'save', title: '손난로 초안', mold_design: { template: 'program', program: warmer, params: { length: 110, wall: 1.8, 'bad key': 1, x: { y: 1 } }, program_title: '손난로' }, uploads: [shot(1)], quick: { summary: '요약', measured: [{ key: 'length', label: '길이', value: 110 }], unknowns: ['살두께'] } });
+assert.equal(sv.status, 200);
+const proj = globalThis.__db.ProtoProject[0];
+assert.equal(proj.tenant_id, 't1'); assert.equal(proj.stage, 'DESIGN');
+assert.equal(proj.dev.mold_design.template, 'program');
+assert.deepEqual(proj.dev.mold_design.params, { length: 110, wall: 1.8 }, '이상한 치수 값은 버린다');
+assert.equal(proj.dev.mold_design.program.parts.length, 2);
+assert.equal(proj.files.length, 1); assert.equal(proj.files[0].category, 'REFERENCE'); assert.equal(proj.files[0].uri, 'private://p1.png');
+assert.ok(!('device_name' in proj.dev), '장치 이름 등은 워크벤치 기본값에 맡긴다');
+console.log('✓ 서버: 고객 계정 차단 · 분석은 저장 없이 사진 2장을 AI 에 · 저장은 새 시제품 + 설계 값 + 참고 사진');
+
+// ── 8. 2단계: 표준 부품 · 말로 고치기 · 수정 기록
+const { STD_PARTS, STD_KEYS, buildStdParts, cleanStd, fastenerIds } = await import('../src/lib/cad/stdParts.js');
+const { applyEdit, restoreVersion, diffVersions, dirFromNormal } = await import('../src/lib/cad/cadEdit.js');
+const { STD_GUIDE, cleanEdit, cleanEditInput, editPrompt } = await import('../base44/shared/quickCad.ts');
+assert.deepEqual(Object.keys(STD_GUIDE).sort(), [...STD_KEYS].sort(), '서버 표준 부품 목록 = 앱 목록');
+for (const k of STD_KEYS) {
+  const [sp] = buildStdParts(R, [{ std: k, at: [[0, 0, 0]] }]);
+  const [[x0, y0, z0], [x1, y1, z1]] = sp.shape.boundingBox.bounds;
+  const size = [x1 - x0, y1 - y0, z1 - z0].sort((a, b) => a - b), want = [...STD_PARTS[k].size].sort((a, b) => a - b);
+  assert.ok(size.every((v, i) => Math.abs(v - want[i]) < 0.6), `${k} 크기 ${size.map((v) => v.toFixed(1))} ≈ ${want}`);
+  assert.ok(z1 < 3.6, `${k}: 몸통은 아래(−Z)로 뻗는다`);
+}
+const screws = buildStdParts(R, [{ std: 'screw_m3x8', at: [[10, 0, 22], [-10, 0, 22]], dir: '-z' }, { std: 'usb_c', at: [[0, -55, 10]], dir: 'y' }]);
+assert.equal(screws[0].name, 'M3×8 나사 ×2'); assert.equal(screws[0].mold, false);
+const [[, uy0], [, uy1]] = screws[1].shape.boundingBox.bounds;
+assert.ok(Math.abs(uy0 + 55) < 0.01 && Math.abs(uy1 + 55 - 7.3) < 0.01, 'dir y: 몸통이 +Y 로 들어간다');
+assert.equal(cleanStd([{ std: 'rocket', at: [[0, 0, 0]] }, { std: 'nut_m3', at: [[1e9, 0, 0]] }, { std: 'nut_m3', at: [[1, 2, 3]], dir: 'up' }]).map((x) => x.dir).join(), '-z');
+assert.ok(fastenerIds([{ std: 'screw_m3x8', at: [[0, 0, 0]] }, { std: 'magnet_d6x3', at: [[0, 0, 0]] }]).has('std_1') && !fastenerIds([{ std: 'magnet_d6x3', at: [[0, 0, 0]] }]).has('std_1'));
+assert.equal(dirFromNormal([0, 0, 1]), '-z'); assert.equal(dirFromNormal([0, -0.9, 0.1]), 'y');
+console.log(`✓ 표준 부품 ${STD_KEYS.length}종: 크기·끼우는 방향·여러 자리 합치기·나사는 간섭 검사 제외`);
+
+// 서버 정리
+const mdP = { template: 'program', params: { length: 110, width: 60, height: 22, wall: 1.8 }, program: warmer, std: [] };
+assert.equal(cleanEditInput({ mold_design: mdP }).error, '무엇을 고칠지 적거나 말해 주세요');
+const ei = cleanEditInput({ instruction: '구멍 키워', mold_design: mdP, pin: { part_id: 'body_upper', point: [27, 0, 22.4], normal: ['x', 0, 1] }, parts: [{ id: 'a', name: 'b', bbox: [0, 0, 0, 1, 1, 1] }] });
+assert.deepEqual(ei.value.pin.normal, [0, 0, 1], '법선이 이상하면 위쪽으로 본다');
+assert.equal(cleanEditInput({ instruction: 'x', mold_design: mdP, pin: { point: ['a', 0, 0] } }).value.pin, null, '점이 숫자가 아니면 핀 없음');
+const ei2 = cleanEditInput({ instruction: '여기', mold_design: mdP, pin: { part_id: 'body_upper', part_name: '위 케이스', point: [27, 0, 22.4], normal: [0, 0, 1] } });
+assert.deepEqual(ei2.value.pin.point, [27, 0, 22.4]);
+assert.ok(editPrompt({ md: mdP, instruction: '여기', pin: ei2.value.pin, parts: [], hasImage: true }).includes('위 케이스'));
+const bigger = JSON.parse(JSON.stringify(warmer)); bigger.parts[0].cuts[0].d = 12; bigger.params.push({ key: 'btn_d', label: '버튼 구멍', def: 12, min: 6, max: 20 });
+const ce = cleanEdit({ kind: 'program', program_json: JSON.stringify(bigger), summary: '버튼 구멍 9 → 12', std_changed: true, std_parts: [{ std: 'screw_m3x8', name: '케이스 나사', at: [[30, 20, 22], ['x', 1, 2]], dir: '-z' }, { std: 'warp_drive', at: [[0, 0, 0]] }] }, mdP);
+assert.equal(ce.kind, 'program'); assert.equal(ce.std.length, 1); assert.equal(ce.std[0].at.length, 1);
+assert.equal(cleanEdit({ kind: 'params', params: [{ key: 'width', value: '80' }] }, mdP).kind, 'none', '형상 프로그램에 치수만 바꾸기는 안 된다');
+const cp = cleanEdit({ kind: 'params', params: [{ key: 'width', value: '80' }, { key: 'evil', value: '1' }] }, { template: 'box', params: {} });
+assert.deepEqual(cp.params, { width: 80 });
+assert.match(cleanEdit({ kind: 'none' }, mdP).error, /바꿀 내용/);
+console.log('✓ 수정 요청 정리: 핀·부품 목록·이미지 크기, AI 결과의 프로그램·치수·표준 부품 걸러 내기');
+
+// 적용 · 기록 · 비교 · 되돌리기
+const v1 = applyEdit(mdP, ce, { request: '버튼 구멍 키우고 나사', by: '김이지', at: '2026-11-29T10:00:00Z' });
+assert.deepEqual(v1.history.map((h) => h.n), [0, 1]);
+assert.equal(v1.params.btn_d, 12, '새 치수는 기본값으로'); assert.equal(v1.params.length, 110, '남은 치수는 그대로');
+assert.equal(v1.std.length, 1);
+const dd = diffVersions(v1.history[0], v1.history[1]).map((x) => x.text);
+assert.ok(dd.some((t) => /btn_d|버튼 구멍/.test(t)) && dd.some((t) => /구멍|형상 바뀜/.test(t)) && dd.some((t) => /표준 부품 추가: M3×8/.test(t)), dd.join(' | '));
+const v2 = applyEdit(v1, { kind: 'none', std: [] }, { request: '나사 빼기' });
+const restored = restoreVersion(v2, 1, { by: '김이지' });
+assert.equal(restored.std.length, 1); assert.equal(restored.history.at(-1).request, 'v1 으로 되돌리기'); assert.equal(restored.history.length, 4);
+assert.throws(() => applyEdit(mdP, { kind: 'program', program: { params: [], parts: [{ name: 'x', shape: { op: 'nuke' } }] } }), /문제가 있어/);
+assert.throws(() => applyEdit({ template: 'box', params: {} }, { kind: 'none', error: '못 고침' }), /못 고침/);
+const boxEdit = applyEdit({ template: 'box', params: { width: 100 } }, cp);
+assert.equal(boxEdit.params.width, 80); assert.ok(boxEdit.params.depth > 0, '템플릿 치수는 정리해서 채운다');
+let many = mdP; for (let i = 0; i < 25; i++) many = applyEdit(many, { kind: 'none', std: [] }, { request: `r${i}` });
+assert.equal(many.history.length, 20, '기록은 20개까지');
+console.log('✓ 수정 기록: v0 자동 저장 · 바뀐 점 비교 · 되돌리기도 기록 · 잘못된 수정 거부 · 20개 제한');
+
+// 표준 부품이 붙은 조립: 나사는 보스에 박혀도 간섭으로 치지 않는다
+const { checkInterference } = await import('../src/lib/cad/interference.js');
+const baseAsm = buildAssembly(R, 'box', {});
+const boss = baseAsm.parts.find((p) => p.id === 'upper_case');
+const [[bx0, by0], [bx1, by1, bz1]] = boss.shape.boundingBox.bounds;
+const spot = [bx1 - 18, (by0 + by1) / 2, bz1 + 1]; // 윗면 오른쪽 (버튼 구멍이 없는 곳)
+const extra = buildStdParts(R, [{ std: 'screw_m3x8', at: [spot], dir: '-z' }, { std: 'magnet_d6x3', at: [spot], dir: '-z' }]);
+const vmesh = (s) => { const m = s.mesh({ tolerance: 0.08, angularTolerance: 0.2 }); return { V: Float32Array.from(m.vertices), F: Uint32Array.from(m.triangles) }; };
+const all = [...baseAsm.parts, ...extra].map((p) => ({ id: p.id, name: p.name, group: p.group, ...vmesh(p.shape) }));
+const fast = fastenerIds([{ std: 'screw_m3x8', at: [[0, 0, 0]] }, { std: 'magnet_d6x3', at: [[0, 0, 0]] }]);
+const it = checkInterference(all, { skip: (a, b) => fast.has(a) || fast.has(b) });
+assert.ok(!it.overlaps.some((o) => [o.a, o.b].includes('std_1')), '나사는 빼고');
+assert.ok(it.overlaps.some((o) => [o.a, o.b].includes('std_2')), '자석이 케이스에 파고들면 잡는다');
+console.log('✓ 표준 부품 간섭: 나사·인서트·너트는 빼고, 자석 같은 부품이 파고들면 잡는다');
+
+// 서버: edit
+globalThis.__llm = async (a) => { llmArgs = a; return { kind: 'program', program_json: JSON.stringify(bigger), summary: '버튼 구멍 9 → 12 mm', std_changed: false }; };
+const ed = await call({ action: 'edit', instruction: '여기 구멍 12 로', mold_design: mdP, pin: { part_id: 'body_upper', part_name: '위 케이스', point: [27, 0, 22], normal: [0, 0, 1] }, view_image: shot(1).data, parts: [] });
+assert.equal(ed.status, 200); assert.equal(ed.body.edit.kind, 'program'); assert.equal(ed.body.edit.std, null);
+assert.equal(llmArgs.file_urls.length, 1, '3D 화면을 AI 에 같이 보낸다'); assert.ok(llmArgs.prompt.includes('[27,0,22]'));
+assert.equal((await call({ action: 'edit', instruction: 'x', mold_design: { template: 'rocket' } })).status, 400);
+console.log('✓ 서버 edit: 3D 화면·찍은 위치를 AI 에, 결과는 저장 없이 돌려준다');
+
+// ── 9. 3단계 ①: 금형 보강 (나사 보스 · 맞물림 턱 · 자동 나사)
+const { REINFORCE_PARAMS } = await import('../src/lib/cad/program.js');
+const cw = cleanProgram(warmer).program;
+assert.ok(REINFORCE_PARAMS.every((r) => cw.params.some((q) => q.key === r.key)), '나누고 속 비운 부품이 있으면 보강 치수를 붙인다');
+assert.ok(!cleanProgram(bottle).program.params.some((q) => q.key === '_bosses'), '나누지 않은 병에는 붙이지 않는다');
+assert.equal(designFrom(qp, 'program', { length: 200 }, prog.program).params._lip, prog.program.params.find((q) => q.key === '_lip').def, '맞물림 턱은 비율로 바꾸지 않는다');
+const plain = buildAssembly(R, 'program', { length: 110, _bosses: 0, _lip: 0 }, warmer);
+const strong = buildAssembly(R, 'program', { length: 110 }, warmer);
+assert.equal(plain.parts.length, 3); assert.equal(strong.parts.length, 4);
+const scr = strong.parts.find((p) => p.fastener);
+assert.ok(scr && /체결 나사 ×4/.test(scr.name) && scr.std === 'screw_m2_6x8', scr?.name);
+assert.deepEqual(strong.notes, []);
+const dv = (i) => vol(strong.parts[i].shape) - vol(plain.parts[i].shape);
+assert.ok(dv(0) > 300 && dv(1) > 50, `보스·턱만큼 늘었다 (아래 +${dv(0).toFixed(0)}, 위 +${dv(1).toFixed(0)} mm3)`);
+const [[, , lz0], [, , lz1]] = strong.parts[0].shape.boundingBox.bounds;
+assert.ok(Math.abs(lz1 - (22 * 0.45 + 1.2)) < 0.05, `아래 케이스 위로 턱 1.2 mm (${lz1.toFixed(2)})`);
+const meshOf = (s) => { const m = s.mesh({ tolerance: 0.05, angularTolerance: 0.1 }); return { V: Float32Array.from(m.vertices), F: Uint32Array.from(m.triangles) }; };
+const fastS = new Set(strong.parts.filter((p) => p.fastener).map((p) => p.id));
+const itS = checkInterference(strong.parts.map((p) => ({ id: p.id, name: p.name, group: p.group, ...meshOf(p.shape) })), { skip: (a, b) => fastS.has(a) || fastS.has(b) });
+assert.deepEqual(itS.overlaps, [], '턱과 홈, 위·아래 보스가 서로 파고들지 않는다');
+const two = buildAssembly(R, 'program', { _bosses: 2, _lip: 2.5, wall: 1.2 }, warmer);
+assert.ok(/×2/.test(two.parts.find((p) => p.fastener).name));
+const thin = buildAssembly(R, 'program', { _bosses: 0, _lip: 1.5, wall: 1.0 }, { ...warmer, params: warmer.params.map((q) => (q.key === 'wall' ? { ...q, min: 0.8 } : q)) });
+assert.ok(thin.notes.some((n) => /맞물림 턱/.test(n)), '살두께가 얇으면 턱을 빼고 알린다');
+const mUp = meshOf(strong.parts[1].shape);
+const repUp = buildMoldReport(analyzeMold(mUp.V, mUp.F, {}, () => {}), { materialKey: 'ABS' });
+console.log(`✓ 금형 보강: 보스 4·턱 1.2 mm·M2.6 나사 자동, 간섭 없음, 보스 수·턱 치수 조절, 얇으면 턱 빼고 알림 (위 케이스 금형 점검 높음 ${repUp.counts.hi} · 주의 ${repUp.counts.mid})`);
+
+console.log('\nquick-cad ok');

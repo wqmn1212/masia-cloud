@@ -7,6 +7,7 @@ import { buildAssembly } from './builders.js';
 import { checkInterference } from './interference.js';
 import { skipPcbPair } from './pcbParts.js';
 import { MATERIALS, stepName } from './catalog.js';
+import { buildStdParts } from './stdParts.js';
 
 let ready = null;
 let current = null; // 마지막으로 만든 조립 { parts: [{... shape}], motion, view: [{id, V, F}] }
@@ -19,7 +20,7 @@ function init() {
   return ready;
 }
 
-const DENSITY = { ...Object.fromEntries(Object.entries(MATERIALS).map(([k, m]) => [m.label, m.density])), 'PC 확산': 1.2, 'PC 유백': 1.2, '아연 다이캐스트': 6.6, 강판: 7.85, 스테인리스: 7.9, '알루미늄 1.5T×2': 2.7, MCPCB: 2.2, 'FR-4 1.6T': 1.85 };
+const DENSITY = { ...Object.fromEntries(Object.entries(MATERIALS).map(([k, m]) => [m.label, m.density])), 강철: 7.85, 황동: 8.5, 네오디뮴: 7.5, 전지: 2.6, 부품: 1.5, 'PC 확산': 1.2, 'PC 유백': 1.2, '아연 다이캐스트': 6.6, 강판: 7.85, 스테인리스: 7.9, '알루미늄 1.5T×2': 2.7, MCPCB: 2.2, 'FR-4 1.6T': 1.85 };
 
 function meshOf(shape, tolerance, angular) { // angular: 라디안
   const m = shape.mesh({ tolerance, angularTolerance: angular });
@@ -40,7 +41,11 @@ self.onmessage = async (event) => {
       await init();
       post({ id, progress: '솔리드 만드는 중' });
       const t0 = Date.now();
-      const asm = buildAssembly(R, data.template, data.params);
+      const asm = buildAssembly(R, data.template, data.params, data.program || null);
+      // 표준 부품(나사·자석·전지 등)은 템플릿·형상 프로그램 어디에나 덧붙인다
+      if (data.std?.length) asm.parts.push(...buildStdParts(R, data.std));
+      // 나사·인서트·너트(직접 넣은 것과 보강이 자동으로 넣은 것)는 간섭 검사에서 뺀다
+      asm.fasteners = new Set(asm.parts.filter((p) => p.fastener).map((p) => p.id));
       free(current);
       const view = [];
       const parts = asm.parts.map((p) => {
@@ -65,7 +70,8 @@ self.onmessage = async (event) => {
       // extra: 기판 부품 상자 (회로 단계 배치 결과). 기판이 속한 묶음을 따라 움직이게 group 을 맞춘다
       const pcbGroup = current.view.find((v) => v.id === 'pcb')?.group;
       const extra = (data.extra || []).map((e) => ({ ...e, group: pcbGroup }));
-      const r = checkInterference([...current.view, ...extra], { motion: current.motion, skip: skipPcbPair });
+      const fast = current.fasteners || new Set();
+      const r = checkInterference([...current.view, ...extra], { motion: current.motion, skip: (a, b) => skipPcbPair(a, b) || fast.has(a) || fast.has(b) });
       post({ id, done: true, result: r });
       return;
     }

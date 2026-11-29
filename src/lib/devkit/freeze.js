@@ -1,6 +1,6 @@
 // 설계 확정(동결)과 변경 관리(ECO): 확정본 스냅샷과 지금 설정을 비교해 바뀐 점을 사람이 읽는 목록으로 만든다.
 import { FEATURE_KINDS, MCUS } from './features.js';
-import { TEMPLATES } from '../cad/catalog.js';
+import { templateOf } from '../cad/catalog.js';
 
 const KEYS = ['device_name', 'mcu', 'supply_v', 'features', 'rules', 'mold_design', 'hw', 'uuid_base'];
 
@@ -36,9 +36,9 @@ export function diffDesign(base, now) {
   for (const [id, f] of fa) if (!fb.has(id)) push('기능', `삭제: ${f.name}`);
   if (JSON.stringify(a.rules || []) !== JSON.stringify(b.rules || [])) push('동작', `동작 규칙 ${(a.rules || []).length}개 → ${(b.rules || []).length}개 (내용 바뀜)`);
   const ma = a.mold_design || {}, mb = b.mold_design || {};
-  if (ma.template !== mb.template) push('외장', `외장 형태 ${TEMPLATES[ma.template]?.label || fmt(ma.template)} → ${TEMPLATES[mb.template]?.label || fmt(mb.template)}`);
+  if (ma.template !== mb.template) push('외장', `외장 형태 ${templateOf(ma)?.label || fmt(ma.template)} → ${templateOf(mb)?.label || fmt(mb.template)}`);
   else {
-    const T = TEMPLATES[mb.template];
+    const T = templateOf(mb);
     const keys = new Set([...Object.keys(ma.params || {}), ...Object.keys(mb.params || {})]);
     for (const k of keys) if (fmt(ma.params?.[k]) !== fmt(mb.params?.[k])) { const p = T?.params?.find((x) => x.key === k); push('외장', `${p?.label || k} ${fmt(ma.params?.[k])} → ${fmt(mb.params?.[k])}${p?.unit ? ` ${p.unit}` : ''}`); }
   }

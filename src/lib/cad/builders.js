@@ -6,6 +6,7 @@ import { taper, pin, boss, rib, bar, box, notch, slotZ, screwThrough, attempt, t
 import { cleanParams, MATERIALS, handheldAsBox } from './catalog.js';
 import { pcbLayout } from './pcbLayout.js';
 import { sphereGeom } from './sphereGeom.js';
+import { buildProgram, cleanProgram } from './program.js';
 
 const COLORS = { shell: '#E2DFD9', shell2: '#D9D6D0', pc: '#F1F1EE', fabric: '#C8C6C1', steel: '#8C8F93', zinc: '#A9ACB0', pcb: '#27684B', mcpcb: '#E6E5DB', alu: '#B7BBC0', part: '#3A3A3A', knob: '#D3CFC8' };
 const matLabel = (k) => MATERIALS[k]?.label || k;
@@ -502,7 +503,13 @@ function sphereLamp(R, p, notes) {
 const BUILDERS = { round_lamp: roundLamp, sphere_lamp: sphereLamp, box: boxCase, cylinder: cylinderCase, handheld: (R, p, notes) => boxCase(R, handheldAsBox(p), notes) };
 
 /** 템플릿 + 치수 → 부품 솔리드. 치수는 범위 안으로 잘라서 쓴다 */
-export function buildAssembly(R, template, rawParams) {
+export function buildAssembly(R, template, rawParams, program = null) {
+  // 사진·손그림에서 만든 형상 프로그램 (템플릿에 맞지 않는 제품)
+  if (template === 'program') {
+    const { program: clean, errors } = cleanProgram(program);
+    if (errors.length) throw new Error(`형상 프로그램 오류: ${errors.slice(0, 3).join(' / ')}`);
+    return buildProgram(R, clean, rawParams);
+  }
   const key = BUILDERS[template] ? template : 'box';
   const params = cleanParams(key, rawParams);
   const notes = [];

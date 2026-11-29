@@ -1,7 +1,7 @@
 // 미팅 결과 요약과 인증 준비 자료 (마크다운). 화면에서 내려받고 시제품 파일에 저장한다.
 import { FEATURE_KINDS, MCUS, pinPlan, pinProblems } from './features.js';
 import { describeRule, validRules } from './rules.js';
-import { TEMPLATES } from '../cad/catalog.js';
+import { templateOf } from '../cad/catalog.js';
 import { diffDesign } from './freeze.js';
 import { bringupSummary } from './bringup.js';
 
@@ -14,7 +14,7 @@ export function meetingSteps(project, dev, { concept, circuits = [] } = {}) {
   const md = dev.mold_design;
   return [
     { key: 'concept', label: '스케치·컨셉', done: !!concept, detail: concept ? `컨셉 v${concept.version_no || 1}` : '컨셉 3D 만들기' },
-    { key: 'cad', label: '금형용 3D', done: !!md?.summary, detail: md?.template ? `${TEMPLATES[md.template]?.label || md.template}${md.summary ? ` · 사출 ${md.summary.parts.filter((p) => p.mold).length}개` : ' · 금형 점검 전'}` : '외장 형태·치수 정하기' },
+    { key: 'cad', label: '금형용 3D', done: !!md?.summary, detail: md?.template ? `${templateOf(md)?.label || md.template}${md.summary ? ` · 사출 ${md.summary.parts.filter((p) => p.mold).length}개` : ' · 금형 점검 전'}` : '외장 형태·치수 정하기' },
     { key: 'features', label: '기능', done: (dev.features || []).length > 0, detail: `${(dev.features || []).length}개 · ${MCUS[dev.mcu]?.module || dev.mcu}` },
     { key: 'circuit', label: '회로·기판', done: circuits.length > 0 || files.some((f) => f.category === 'PCB'), detail: files.some((f) => f.category === 'PCB') ? 'KiCad·제조 파일 저장됨' : '회로도·기판 받기' },
     { key: 'ble', label: '펌웨어·블루투스', done: !!dev.uuid_base && files.some((f) => f.category === 'CODE'), detail: dev.uuid_base ? (files.some((f) => f.category === 'CODE') ? '펌웨어 저장됨' : 'UUID 고정 · 펌웨어 굽기 전') : 'UUID 만들기' },
@@ -31,7 +31,7 @@ export function meetingReport(project, dev, { concept, circuits = [], cost = nul
   const L = [`# ${project.title} — 개발 미팅 결과`, '', `- 날짜: ${new Date().toLocaleDateString('ko-KR')}`, ...(attendees ? [`- 참석: ${attendees}`] : []), `- 장치 이름: ${dev.device_name || '-'} · MCU ${MCUS[dev.mcu]?.module || dev.mcu} · 입력 ${dev.supply_v} V`, ''];
   L.push('## 진행 상황', '', '| 단계 | 상태 | 내용 |', '|---|---|---|', ...meetingSteps(project, dev, { concept, circuits }).map((s) => `| ${s.label} | ${s.done ? '완료' : '남음'} | ${s.detail} |`), '');
   if (md?.template) {
-    const T = TEMPLATES[md.template];
+    const T = templateOf(md);
     L.push('## 외장 (금형용 설계)', '', `- 형태: ${T?.label || md.template}`, `- 치수: ${(T?.params || []).filter((p) => md.params?.[p.key] != null).map((p) => `${p.label} ${md.params[p.key]}${p.unit ? ` ${p.unit}` : ''}`).join(', ')}`);
     if (md.summary) L.push(...md.summary.parts.filter((p) => p.mold).map((p) => `- ${p.name}: ${p.material} 약 ${p.weight} g${p.slides ? `, 슬라이드 ${p.slides}개` : ''}${p.hi ? `, 금형 점검 높음 ${p.hi}건` : ''}`));
     L.push('');

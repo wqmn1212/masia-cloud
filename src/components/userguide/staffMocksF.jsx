@@ -16,6 +16,18 @@ export function WbMoldMock({ zh }) {
   );
 }
 
+export function QuickCadMock({ zh }) {
+  return (
+    <Frame title={L(zh, '왼쪽 메뉴 → 바로 설계', '左侧菜单 → 快速设计')} badge={Ex(zh)}>
+      <Mark n={1}><div className="flex flex-wrap items-center gap-1 p-1"><Btn>{L(zh, '사진 넣기', '添加照片')}</Btn><Btn>{L(zh, '손그림 그리기', '手绘')}</Btn><span className="text-muted-foreground">{L(zh, '"길이 100 손난로, 윗면 버튼 1개"', '"长100暖手宝，顶部按键1个"')}</span><Btn primary>{L(zh, '3D 설계 만들기', '生成3D设计')}</Btn></div></Mark>
+      <Mark n={2} className="mt-1.5"><div className="grid grid-cols-3 gap-1 p-1"><Field label={L(zh, '① 전체 길이 · AI 98', '① 全长 · AI 98')} value={L(zh, '잰 값 110 mm', '实测 110 mm')} /><Field label={L(zh, '② 폭 · 어림', '② 宽 · 估计')} value="60 → 67.3 mm" /><Field label={L(zh, '③ 두께 · 어림', '③ 厚 · 估计')} value="21 → 23.6 mm" /></div></Mark>
+      <Mark n={3} className="mt-1.5"><div className="flex flex-wrap gap-1 p-1"><Badge tone="green">{L(zh, '조립 간섭 없음', '装配无干涉')}</Badge><Badge tone="amber">{L(zh, '금형 점검 높음 4 · 주의 5', '模具检查 高4 · 注意5')}</Badge><Btn>{L(zh, 'STEP (조립)', 'STEP（装配）')}</Btn></div></Mark>
+      <Mark n={4} className="mt-1.5"><div className="flex flex-wrap items-center gap-1 p-1"><Btn>{L(zh, '위치 찍기', '标记位置')}</Btn><span className="text-muted-foreground">{L(zh, '"여기 구멍을 지름 12 로"', '"把这里的孔改为直径12"')}</span><Btn primary>{L(zh, '고치기', '修改')}</Btn><Badge tone="blue">{L(zh, '수정 기록 v2', '修改记录 v2')}</Badge><Badge>{L(zh, 'M2.6×8 나사 ×2', 'M2.6×8螺丝 ×2')}</Badge></div></Mark>
+      <Mark n={5} className="mt-1.5"><div className="flex flex-wrap items-center gap-1 p-1"><Btn primary>{L(zh, '새 시제품으로 저장하고 워크벤치 열기', '保存为新样机并打开工作台')}</Btn></div></Mark>
+    </Frame>
+  );
+}
+
 export function WbBoardMock({ zh }) {
   return (
     <Frame title={L(zh, '개발 워크벤치 → 회로 설계', '开发工作台 → 电路设计')} badge={Ex(zh)}>

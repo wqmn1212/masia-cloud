@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // 금형용 설계 3D 보기 (CAD 좌표: Z 위, 앞 = −Y). 부품 색, 단면, 분해, 회전 묶음 기울기, 간섭 표시, 클릭 선택
-export default function CadViewer({ parts, motion, tilt = 0, explode = 0, section = 'none', selected, onSelect, markers = [], focus, className = '' }) {
+// pinMode: 클릭한 면의 점·법선을 onPin({ id, point, normal }) 으로 알린다 (말로 고치기의 "여기"). apiRef.current.capture() 는 지금 화면 PNG
+export default function CadViewer({ parts, motion, tilt = 0, explode = 0, section = 'none', selected, onSelect, markers = [], focus, className = '', pinMode = false, onPin, apiRef }) {
   const hostRef = useRef(null);
   const ctx = useRef(null);
 
@@ -57,7 +58,16 @@ export default function CadViewer({ parts, motion, tilt = 0, explode = 0, sectio
         const planes = h.object.material.clippingPlanes || [];
         return planes.every((p) => p.distanceToPoint(h.point) >= 0);
       });
-      ctx.current?.onSelect?.(hits[0]?.object.userData.id || null);
+      const h = hits[0];
+      if (ctx.current?.pinMode && h) {
+        // 분해·기울기 전 설계 좌표로 되돌린다 (메시 지오메트리는 설계 좌표)
+        const local = h.object.worldToLocal(h.point.clone());
+        const n = h.face?.normal || new THREE.Vector3(0, 0, 1);
+        const r2 = (v) => Math.round(v * 100) / 100;
+        ctx.current.onPin?.({ id: h.object.userData.id, point: [r2(local.x), r2(local.y), r2(local.z)], normal: [r2(n.x), r2(n.y), r2(n.z)] });
+        return;
+      }
+      ctx.current?.onSelect?.(h?.object.userData.id || null);
     };
     renderer.domElement.addEventListener('pointerdown', onDown);
     renderer.domElement.addEventListener('pointerup', onUp);
@@ -75,6 +85,26 @@ export default function CadViewer({ parts, motion, tilt = 0, explode = 0, sectio
   }, []);
 
   useEffect(() => { if (ctx.current) ctx.current.onSelect = onSelect; }, [onSelect]);
+  useEffect(() => { if (ctx.current) { ctx.current.onPin = onPin; ctx.current.pinMode = pinMode; ctx.current.renderer.domElement.style.cursor = pinMode ? 'crosshair' : ''; } }, [onPin, pinMode]);
+  // 지금 화면 이미지 (말로 고치기에서 AI 에 같이 보낸다). 긴 변 1024 px
+  useEffect(() => {
+    if (!apiRef) return undefined;
+    apiRef.current = {
+      capture: () => {
+        const c = ctx.current;
+        if (!c) return null;
+        c.renderer.render(c.scene, c.camera);
+        const src = c.renderer.domElement, k = Math.min(1, 1024 / Math.max(src.width, src.height));
+        const out = document.createElement('canvas');
+        out.width = Math.round(src.width * k); out.height = Math.round(src.height * k);
+        const g = out.getContext('2d');
+        g.fillStyle = '#f4f5f7'; g.fillRect(0, 0, out.width, out.height);
+        g.drawImage(src, 0, 0, out.width, out.height);
+        return out.toDataURL('image/png');
+      },
+    };
+    return () => { apiRef.current = null; };
+  }, [apiRef]);
 
   // 부품 메시
   useEffect(() => {
@@ -157,7 +187,7 @@ export default function CadViewer({ parts, motion, tilt = 0, explode = 0, sectio
     const size = c.box && !c.box.isEmpty() ? c.box.getSize(new THREE.Vector3()).length() : 100;
     for (const m of markers) {
       if (!m.at) continue;
-      const s = new THREE.Mesh(new THREE.SphereGeometry(Math.max(1.2, size / 120), 16, 12), new THREE.MeshBasicMaterial({ color: m.kind === 'overlap' ? '#e5484d' : '#f08a24', depthTest: false, transparent: true, opacity: 0.9 }));
+      const s = new THREE.Mesh(new THREE.SphereGeometry(Math.max(1.2, size / (m.kind === 'pin' ? 90 : 120)), 16, 12), new THREE.MeshBasicMaterial({ color: m.kind === 'pin' ? '#2f6fe4' : m.kind === 'overlap' ? '#e5484d' : '#f08a24', depthTest: false, transparent: true, opacity: 0.9 }));
       s.position.set(...m.at);
       s.renderOrder = 10;
       c.markerGroup.add(s);
