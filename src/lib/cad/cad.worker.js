@@ -6,7 +6,7 @@ import * as R from 'replicad';
 import { buildAssembly } from './builders.js';
 import { checkInterference } from './interference.js';
 import { skipPcbPair } from './pcbParts.js';
-import { MATERIALS, stepName } from './catalog.js';
+import { MATERIALS, stepName, DRAWING_VIEWS } from './catalog.js';
 import { buildStdParts } from './stdParts.js';
 
 let ready = null;
@@ -80,6 +80,24 @@ self.onmessage = async (event) => {
       if (!p) throw new Error('부품을 찾을 수 없습니다');
       const m = meshOf(p.shape, data.tolerance || 0.05, 0.1);
       post({ id, done: true, result: { positions: m.V, indices: m.F } }, [m.V.buffer, m.F.buffer]);
+      return;
+    }
+    if (cmd === 'drawing') {
+      // 부품별 3면 정투영(위·앞·오른쪽): 보이는 선·숨은 선 SVG 경로와 범위 (도면용)
+      post({ id, progress: '도면 선 뽑는 중' });
+      const ids = new Set(data.ids || []);
+      const flat = (x) => (Array.isArray(x) ? x.flat(Infinity) : [x]).filter(Boolean);
+      const out = {};
+      for (const p of current.parts.filter((x) => ids.has(x.id))) {
+        const views = {};
+        for (const v of ['top', 'front', 'right']) {
+          const pr = R.drawProjection(p.shape, DRAWING_VIEWS[v]);
+          const bb = pr.visible.boundingBox.bounds;
+          views[v] = { vis: flat(pr.visible.toSVGPaths()), hid: flat(pr.hidden.toSVGPaths()), bb: [[bb[0][0], bb[0][1]], [bb[1][0], bb[1][1]]] };
+        }
+        out[p.id] = views;
+      }
+      post({ id, done: true, result: out });
       return;
     }
     if (cmd === 'step') {

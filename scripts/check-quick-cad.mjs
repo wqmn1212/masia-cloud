@@ -274,4 +274,39 @@ const mUp = meshOf(strong.parts[1].shape);
 const repUp = buildMoldReport(analyzeMold(mUp.V, mUp.F, {}, () => {}), { materialKey: 'ABS' });
 console.log(`✓ 금형 보강: 보스 4·턱 1.2 mm·M2.6 나사 자동, 간섭 없음, 보스 수·턱 치수 조절, 얇으면 턱 빼고 알림 (위 케이스 금형 점검 높음 ${repUp.counts.hi} · 주의 ${repUp.counts.mid})`);
 
+// ── 10. 3단계 ②: 도면(실제 솔리드 3면 투영) · 공차표
+const { partDrawingSvg, keyFits, toleranceRows, toleranceCsv, generalTol, shrinkOf } = await import('../src/lib/devkit/partDrawing.js');
+assert.deepEqual([2, 5, 20, 60, 200, 500].map(generalTol), [0.1, 0.1, 0.2, 0.3, 0.5, 0.8], 'ISO 2768-m 선형 허용차');
+assert.equal(shrinkOf('ABS'), 0.5); assert.equal(shrinkOf('PP'), 1.5); assert.equal(shrinkOf('알루미늄'), null);
+const flat = (x) => (Array.isArray(x) ? x.flat(Infinity) : [x]).filter(Boolean);
+const { DRAWING_VIEWS } = await import('../src/lib/cad/catalog.js');
+// 투영 방향 확인: 윗면 구멍(x −10, y −5)은 평면도 왼쪽 아래에 보이고, 오른쪽면 구멍(y +4)은 우측면도 오른쪽에 보인다
+{
+  const probe = R.makeBox([-20, -10, 0], [20, 10, 10]).cut(R.makeCylinder(2, 5, [-10, -5, 6], [0, 0, 1])).cut(R.makeCylinder(1, 5, [21, 4, 3], [-1, 0, 0]));
+  const arcStart = (v) => { const d = flat(R.drawProjection(probe, DRAWING_VIEWS[v]).visible.toSVGPaths()).find((x) => /A/.test(x)); return d ? d.split(' ').slice(1, 3).map(Number) : null; };
+  assert.deepEqual(arcStart('top'), [-8, 5], '평면도: 위에서 보고 앞(−Y)이 아래');
+  assert.deepEqual(arcStart('right'), [4, -2], '우측면도: +X 에서 보고 앞이 왼쪽');
+}
+const projOf = (shape) => Object.fromEntries(['top', 'front', 'right'].map((v) => { const pr = R.drawProjection(shape, DRAWING_VIEWS[v]); const bb = pr.visible.boundingBox.bounds; return [v, { vis: flat(pr.visible.toSVGPaths()), hid: flat(pr.hidden.toSVGPaths()), bb: [[bb[0][0], bb[0][1]], [bb[1][0], bb[1][1]]] }]; }));
+const upPart = strong.parts[1];
+const upInfo = { name: upPart.name, material: upPart.material, weight: 14.1, bbox: [...upPart.shape.boundingBox.bounds[0], ...upPart.shape.boundingBox.bounds[1]], mold: true };
+const views = projOf(upPart.shape);
+assert.ok(views.top.vis.length > 5 && views.front.hid.length > 0, '보이는 선·숨은 선(보스·턱)이 나온다');
+const mdS = { template: 'program', program: cleanProgram(warmer).program, params: strong.params };
+const fitsS = keyFits(mdS, strong.params);
+assert.ok(fitsS.some((f) => /보스 나사 구멍/.test(f.item) && f.value === 'Ø2.20') && fitsS.some((f) => /맞물림 턱 높이/.test(f.item)) && fitsS.every((f) => f.item_zh), '맞춤 치수(한·중)');
+assert.ok(!keyFits({ template: 'program' }, { wall: 2, _bosses: 0, _lip: 0 }).some((f) => /보스|턱/.test(f.item)), '보강을 끄면 보스·턱 치수도 빠진다');
+const dwg = partDrawingSvg({ title: '손난로', part: upInfo, views, fits: fitsS, docNo: 'HW-01', rev: 'v2', date: '2026-11-29', sheet: [2, 2] });
+assert.match(dwg.svg, /<svg[^>]+viewBox="0 0 420 297"/);
+assert.ok(dwg.svg.includes('110 ±0.3') && dwg.svg.includes('60 ±0.3'), '전체 치수와 일반 공차');
+assert.ok(dwg.svg.includes('俯视图') && dwg.svg.includes('第三角') && dwg.svg.includes('ISO 2768-m') && dwg.svg.includes('수축률 약 0.5 %'), '한·중 표기·공차·수축률');
+assert.ok(/척도 · 比例<\/text><text[^>]*>1:1 \(A3\)/.test(dwg.svg), `110 mm 부품은 1:1 (${dwg.scale})`);
+fs.writeFileSync(path.join(process.env.QC_OUT || '/tmp', 'quickcad-drawing.svg'), dwg.svg);
+const trows = toleranceRows(strong.parts.map((p) => ({ ...p, bbox: [...p.shape.boundingBox.bounds[0], ...p.shape.boundingBox.bounds[1]], weight: 10 })));
+assert.ok(trows.length === 3 && !trows.some((r) => /나사/.test(r.name)), '사출 부품만 (케이스 2 + 버튼, 나사는 빼고)');
+const csv = toleranceCsv({ title: '손난로', rows: trows, fits: fitsS });
+const upRow = csv.split('\r\n').find((l) => l.startsWith('"위 케이스"')) || '';
+assert.ok(csv.charCodeAt(0) === 0xfeff && /^"위 케이스","ABS","110","0\.3","60","0\.3","[\d.]+","0\.2","0\.5"/.test(upRow) && csv.includes('止口高度'), upRow);
+console.log(`✓ 도면: 실제 솔리드 3면 투영(숨은 선 포함) · 전체 치수 ±ISO 2768-m · 맞춤 치수 · 한·중 표제란 (척도 ${dwg.scale}) · 공차표 CSV`);
+
 console.log('\nquick-cad ok');

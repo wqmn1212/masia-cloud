@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Download, FileArchive, Save, Loader2, RotateCcw, ShieldCheck, AlertTriangle, Info, Factory, Scissors, Ruler } from 'lucide-react';
+import { Box, Download, FileArchive, Save, Loader2, RotateCcw, ShieldCheck, AlertTriangle, Info, Factory, Scissors, Ruler, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/use-toast';
@@ -15,6 +15,7 @@ import { buildMoldReport } from '@/lib/moldReview/report';
 import { errorText, uploadProtoFile, addProtoFiles } from '@/lib/prototypeApi';
 import MoldQuotePanel from '@/components/prototype/develop/MoldQuotePanel';
 import CadEditPanel from '@/components/prototype/develop/CadEditPanel';
+import { keyFits, toleranceRows, toleranceCsv, partDrawingSvg } from '@/lib/devkit/partDrawing';
 
 const MoldViewer = React.lazy(() => import('@/components/moldreview/MoldViewer'));
 
@@ -177,6 +178,8 @@ export default function MoldDesignStep({ project, concept, dev, change, user, on
     setParams(cleanAnyParams(next.template, next.params, next.program));
   };
   const editMd = { ...(dev.mold_design || {}), template: tpl, params };
+  const fits = useMemo(() => keyFits(editMd, params), [tpl, params, dev.mold_design?.program]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tolRows = useMemo(() => toleranceRows(parts), [parts]);
   // 금형 점검 항목 '고치기': 그 부품·위치를 찍고 요청 문장을 채워 말로 고치기로 넘긴다
   const fixIssue = (part, it) => {
     if (it.focus?.position) setPin({ id: part.id, point: it.focus.position.map((v) => Math.round(v * 100) / 100), normal: [0, 0, 1] });
@@ -190,12 +193,23 @@ export default function MoldDesignStep({ project, concept, dev, change, user, on
 
   const stepBuffer = async (ids) => cadCall('step', ids ? { ids } : {}, () => {});
   // 금형 업체용 묶음: 조립 STEP + 사출 부품별 STEP + 설계 조건 문서
+  // 사출 부품마다 실제 솔리드의 3면 투영으로 A3 도면 (한 PDF 에 여러 장)
+  const drawingsPdf = async () => {
+    const views = await cadCall('drawing', { ids: moldParts.map((p) => p.id) }, () => {});
+    const date = new Date().toISOString().slice(0, 10), rev = `v${Math.max(0, ...((dev.mold_design?.history || []).map((h) => h.n || 0)))}`;
+    const svgs = moldParts.map((p, i) => partDrawingSvg({ title: project.title, part: p, views: views[p.id], fits, docNo: `${safe(project.title).slice(0, 16)}-${String(i + 1).padStart(2, '0')}`, rev, date, author: user?.full_name || 'AEGIS', sheet: [i + 1, moldParts.length] }).svg);
+    const { drawingsPdfBlob } = await import('@/lib/devkit/drawingPdf');
+    return drawingsPdfBlob(svgs);
+  };
   const moldZip = async () => {
     const { makeZip } = await import('@/lib/zipStore');
     const files = [];
     files.push({ name: `${base}-assembly.step`, data: new Uint8Array(await stepBuffer()) });
     for (const p of moldParts) files.push({ name: `molded/${safe(p.name)}.step`, data: new Uint8Array(await stepBuffer([p.id])) });
     files.push({ name: 'README-설계조건.txt', data: new TextEncoder().encode(specText()) });
+    // 사출 부품 도면(A3 PDF, 한·중) + 공차표(CSV)
+    if (moldParts.length) files.push({ name: `${base}-도면-图纸.pdf`, data: new Uint8Array(await (await drawingsPdf()).arrayBuffer()) });
+    files.push({ name: `${base}-공차표-公差表.csv`, data: new TextEncoder().encode(toleranceCsv({ title: project.title, rows: tolRows, fits })) });
     return makeZip(files);
   };
   const download = async (kind) => {
@@ -205,6 +219,8 @@ export default function MoldDesignStep({ project, concept, dev, change, user, on
       if (kind === 'step') {
         const buf = await stepBuffer();
         downloadBlob(new Blob([buf], { type: 'application/step' }), `${base}-assembly-${stamp()}.step`);
+      } else if (kind === 'pdf') {
+        downloadBlob(await drawingsPdf(), `${base}-drawings-${stamp()}.pdf`);
       } else {
         downloadBlob(new Blob([await moldZip()], { type: 'application/zip' }), `${base}-mold-package-${stamp()}.zip`);
       }
@@ -248,6 +264,7 @@ export default function MoldDesignStep({ project, concept, dev, change, user, on
           <>
             <Button size="sm" variant="outline" disabled={!parts.length || !!busy || status.busy} onClick={() => download('step')}>{busy === 'step' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}STEP (조립)</Button>
             <Button size="sm" variant="outline" disabled={!parts.length || !!busy || status.busy} onClick={() => download('zip')}>{busy === 'zip' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileArchive className="w-4 h-4" />}금형 업체용 묶음</Button>
+            <Button size="sm" variant="outline" disabled={!moldParts.length || !!busy || status.busy} onClick={() => download('pdf')}>{busy === 'pdf' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}도면 PDF</Button>
             {!standalone && <Button size="sm" disabled={!parts.length || !!busy || status.busy} onClick={saveToProject}>{busy === 'save' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}프로젝트에 저장</Button>}
           </>
         )}>
@@ -377,6 +394,26 @@ export default function MoldDesignStep({ project, concept, dev, change, user, on
           )}
         </Card>
       </div>
+
+      {tolRows.length > 0 && (
+        <Card title="공차 · 맞춤 치수" icon={Ruler} tag="KS B ISO 2768-m">
+          <div className="grid gap-4 lg:grid-cols-2 text-caption">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead><tr className="border-b text-left text-micro text-muted-foreground"><th className="py-1 pr-2 font-medium">사출 부품</th><th className="py-1 pr-2 font-medium">크기 (일반 공차)</th><th className="py-1 font-medium text-right">수축률</th></tr></thead>
+                <tbody>{tolRows.map((r) => <tr key={r.id} className="border-b last:border-0"><td className="py-1 pr-2">{r.name}</td><td className="py-1 pr-2 tabular-nums">{r.size.map((v, i) => `${v}${r.tol[i] ? ` ±${r.tol[i]}` : ''}`).join(' × ')}</td><td className="py-1 text-right tabular-nums">{r.shrink != null ? `${r.shrink} %` : '확인'}</td></tr>)}</tbody>
+              </table>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead><tr className="border-b text-left text-micro text-muted-foreground"><th className="py-1 pr-2 font-medium">맞춤 치수</th><th className="py-1 pr-2 font-medium">값 mm</th><th className="py-1 font-medium">공차</th></tr></thead>
+                <tbody>{fits.map((f) => <tr key={f.item} className="border-b last:border-0"><td className="py-1 pr-2">{f.item}</td><td className="py-1 pr-2 tabular-nums">{f.value}</td><td className="py-1 tabular-nums">{f.tol}</td></tr>)}</tbody>
+              </table>
+            </div>
+          </div>
+          <p className="text-micro text-muted-foreground">"도면 PDF" 와 "금형 업체용 묶음"에 같은 값이 한·중으로 들어갑니다. 설계 초안 기준이므로 금형 발주 전 금형 업체와 확정하세요.</p>
+        </Card>
+      )}
 
       {selPart?.mold && (
         <Card title={`금형 점검 · ${selPart.name}`} icon={Factory} tag={selPart.material}>

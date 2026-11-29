@@ -209,3 +209,7 @@ export function templateOf(md) {
 export function cleanAnyParams(template, params, program) {
   return template === 'program' ? cleanProgramParams(program, params) : cleanParams(template, params);
 }
+
+/** 도면 3면 → replicad drawProjection 카메라 이름. replicad 의 'bottom' 이 위에서 내려다본 평면도(앞 −Y 가 아래),
+ *  'left' 가 +X 쪽에서 본 3각법 우측면도(앞이 왼쪽)다 (검산 check:quick-cad 가 구멍 위치로 확인한다) */
+export const DRAWING_VIEWS = { top: 'bottom', front: 'front', right: 'left' };
