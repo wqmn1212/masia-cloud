@@ -289,3 +289,100 @@ export function cleanEditInput(body: any) {
   if (image && Math.floor((image.length * 3) / 4) > 4 * 1024 * 1024) return { error: '3D 화면 이미지가 너무 큽니다' };
   return { value: { instruction, md: { template: md.template, params, program: md.template === 'program' ? md.program : null, std: Array.isArray(md.std) ? md.std.slice(0, 20) : [] }, pin, parts, image } };
 }
+
+// ── 공장 DFM 회신 반영: 금형 업체·공장이 보낸 수정 요청(PDF·사진·위챗 문장) → 항목별 정리 → (화면) 말로 고치기 적용 → 중국어 회신서
+export const DFM_CATS = ['DRAFT', 'UNDERCUT', 'THICKNESS', 'RIB_BOSS', 'GATE', 'PARTING', 'EJECT', 'TOLERANCE', 'SURFACE', 'ASSEMBLY', 'MATERIAL', 'COST', 'OTHER'];
+export const DFM_SEV = ['HIGH', 'MEDIUM', 'LOW'];
+export const MAX_DFM_FILES = 5;
+export const MAX_DFM_TEXT = 4000;
+const DFM_FILE = /\.(pdf|png|jpe?g|webp)$/i;
+
+export const DFM_SCHEMA = {
+  type: 'object',
+  properties: {
+    summary: { type: 'string' },
+    factory: { type: 'string' },
+    items: { type: 'array', items: { type: 'object', properties: {
+      original: { type: 'string' }, title: { type: 'string' }, category: { type: 'string', enum: DFM_CATS }, severity: { type: 'string', enum: DFM_SEV },
+      part_id: { type: 'string' }, location: { type: 'string' }, point: { type: 'array', items: num },
+      proposal: { type: 'string' }, proposal_zh: { type: 'string' }, instruction: { type: 'string' },
+      auto: { type: 'boolean' }, decision_needed: { type: 'string' },
+    } } },
+  },
+};
+
+export function dfmPrompt({ md, parts, text, fileCount }: any) {
+  return `A mold maker / factory in China reviewed our injection-molded product design (DFM review) and sent change requests. ${fileCount ? `${fileCount} file(s) are attached (PDF reports, marked-up screenshots or photos).` : ''}
+${text ? `Messages from the factory (often Chinese, e.g. WeChat):\n"""${text}"""` : ''}
+Our current design: ${md.template === 'program' ? `shape program ${JSON.stringify(md.program).slice(0, 12000)}` : `template ${md.template}`}; params ${JSON.stringify(md.params || {})}.
+Parts (id, name, bounding box [x0,y0,z0,x1,y1,z1], mm, Z up, front = -Y): ${JSON.stringify(parts || []).slice(0, 4000)}
+
+List every separate request as one item:
+- original: the factory's own words (keep the original language, shortened if long).
+- title: short Korean title. category and severity (HIGH = blocks tooling or causes defects, MEDIUM = quality/cost risk, LOW = suggestion).
+- part_id: the matching part id from the list ("" if unclear); location: Korean description of where; point: [x,y,z] on that part if you can tell, else [].
+- proposal: Korean, the concrete design change you recommend with numbers (예: "보스 뿌리 살두께 2.4 → 1.6 mm, 주변 리브 0.6t 추가"). proposal_zh: the same in Chinese, written for the factory.
+- instruction: a Korean request for our CAD edit assistant that makes exactly this change (예: "위 케이스 오른쪽 아래 보스 둘레 살두께를 1.6 으로 줄여 줘"). Empty if it is not a geometry change.
+- auto: true only if the change can be made by editing the CAD model (dimensions, draft, holes, ribs, wall). false for cost, schedule, material grade, surface texture, process or tool questions.
+- decision_needed: Korean, what our side must decide if auto is false or there is a trade-off (예: "슬라이드 추가로 금형비 증가 vs 형상 변경").
+summary: Korean, 2-3 sentences. factory: the company or person name if shown.
+Do not invent requests that are not in the material.`;
+}
+
+/** 공장 DFM 결과 정리 */
+export function cleanDfm(ai: any, partIds: string[]) {
+  const ids = new Set(partIds);
+  const items = (Array.isArray(ai?.items) ? ai.items : []).slice(0, 40).map((it: any, i: number) => {
+    const p = Array.isArray(it?.point) && it.point.length >= 3 && it.point.slice(0, 3).every((x: any) => Number.isFinite(Number(x)) && Math.abs(Number(x)) < 5000) ? it.point.slice(0, 3).map((x: any) => Math.round(Number(x) * 100) / 100) : null;
+    const partId = ids.has(str(it?.part_id, 60)) ? str(it.part_id, 60) : '';
+    return {
+      no: i + 1, original: str(it?.original, 600), title: str(it?.title, 80) || `요청 ${i + 1}`, category: pick(it?.category, DFM_CATS, 'OTHER'), severity: pick(it?.severity, DFM_SEV, 'MEDIUM'),
+      part_id: partId, location: str(it?.location, 160), point: partId ? p : null,
+      proposal: str(it?.proposal, 600), proposal_zh: str(it?.proposal_zh, 600), instruction: str(it?.instruction, MAX_EDIT_TEXT),
+      auto: !!it?.auto && !!str(it?.instruction, 10), decision_needed: str(it?.decision_needed, 300),
+    };
+  }).filter((it: any) => it.original || it.proposal);
+  return { summary: str(ai?.summary, 600), factory: str(ai?.factory, 80), items };
+}
+
+/** 공장 회신 입력 정리: 파일(pdf·png·jpg·webp, 최대 5개·각 8MB)과 문장 */
+export function cleanDfmInput(body: any) {
+  const text = str(body?.text, MAX_DFM_TEXT);
+  const files = (Array.isArray(body?.uploads) ? body.uploads : [])
+    .filter((u: any) => DFM_FILE.test(str(u?.name, 200)) && typeof u?.data === 'string' && u.data.length > 100)
+    .slice(0, MAX_DFM_FILES)
+    .map((u: any) => ({ name: str(u.name, 120).replace(/[\\/]/g, '_'), type: str(u.type, 60) || (/\.pdf$/i.test(u.name) ? 'application/pdf' : 'image/png'), data: String(u.data).replace(/^data:[^;]+;base64,/, '') }));
+  const big = files.find((u: any) => Math.floor((u.data.length * 3) / 4) > 8 * 1024 * 1024);
+  if (big) return { error: `${big.name}: 파일은 8MB 이하여야 합니다` };
+  if (!text && !files.length) return { error: '공장이 보낸 파일을 올리거나 메시지를 붙여 넣어 주세요' };
+  const md = body?.mold_design && typeof body.mold_design === 'object' ? body.mold_design : null;
+  if (!md || !QUICK_TEMPLATES.includes(md.template)) return { error: '설계가 없습니다' };
+  const parts = (Array.isArray(body?.parts) ? body.parts : []).slice(0, 40).map((q: any) => ({ id: str(q?.id, 60), name: str(q?.name, 40), bbox: Array.isArray(q?.bbox) ? q.bbox.slice(0, 6).map((x: any) => Math.round(Number(x) * 10) / 10) : null })).filter((q: any) => q.id);
+  return { value: { text, files, md: { template: md.template, params: md.params || {}, program: md.template === 'program' ? md.program : null }, parts } };
+}
+
+// 회신서: 항목별 결정(반영·보류·반영 안 함)과 우리 메모 → 중국어 회신 문장
+export const REPLY_SCHEMA = {
+  type: 'object',
+  properties: { intro_zh: { type: 'string' }, items: { type: 'array', items: { type: 'object', properties: { no: { type: 'integer' }, reply_zh: { type: 'string' } } } }, closing_zh: { type: 'string' } },
+};
+export function replyPrompt({ title, items }: any) {
+  return `Write a polite, concise reply in Simplified Chinese from our product development team (AEGIS) to the mold maker about their DFM review of "${title}".
+For each item write reply_zh: what we decided and why, with the numbers. Decisions: APPLIED = we changed the design as described (mention the change and the new design version), HOLD = we will decide later (say what we are checking), REJECTED = we keep the design (give our reason from the note).
+Items: ${JSON.stringify(items).slice(0, 12000)}
+intro_zh: one sentence thanking them and saying the updated STEP/drawings are attached when anything was applied. closing_zh: ask them to confirm and send the updated mold quotation/schedule if affected.`;
+}
+export function cleanReply(ai: any, nos: number[]) {
+  const ok = new Set(nos);
+  const items = (Array.isArray(ai?.items) ? ai.items : []).filter((x: any) => ok.has(Number(x?.no))).map((x: any) => ({ no: Number(x.no), reply_zh: str(x?.reply_zh, 800) })).filter((x: any) => x.reply_zh);
+  return { intro_zh: str(ai?.intro_zh, 400), items, closing_zh: str(ai?.closing_zh, 400) };
+}
+export function cleanReplyInput(body: any) {
+  const title = str(body?.title, 80) || '제품';
+  const items = (Array.isArray(body?.items) ? body.items : []).slice(0, 40).map((x: any) => ({
+    no: Number(x?.no) || 0, title: str(x?.title, 80), original: str(x?.original, 400), decision: pick(x?.decision, ['APPLIED', 'HOLD', 'REJECTED'], 'HOLD'),
+    change: str(x?.change, 400), version: str(x?.version, 10), note: str(x?.note, 400),
+  })).filter((x: any) => x.no > 0);
+  if (!items.length) return { error: '회신할 항목이 없습니다' };
+  return { value: { title, items } };
+}

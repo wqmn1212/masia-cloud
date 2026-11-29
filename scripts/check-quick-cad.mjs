@@ -309,4 +309,51 @@ const upRow = csv.split('\r\n').find((l) => l.startsWith('"위 케이스"')) || 
 assert.ok(csv.charCodeAt(0) === 0xfeff && /^"위 케이스","ABS","110","0\.3","60","0\.3","[\d.]+","0\.2","0\.5"/.test(upRow) && csv.includes('止口高度'), upRow);
 console.log(`✓ 도면: 실제 솔리드 3면 투영(숨은 선 포함) · 전체 치수 ±ISO 2768-m · 맞춤 치수 · 한·중 표제란 (척도 ${dwg.scale}) · 공차표 CSV`);
 
+// ── 11. 3단계 ③: 공장 DFM 회신 반영
+const { cleanDfm, cleanDfmInput, cleanReply, cleanReplyInput, dfmPrompt } = await import('../base44/shared/quickCad.ts');
+const { addRound, setItem, setReply, roundStats, replyInput, replyText, roundCsv } = await import('../src/lib/cad/dfm.js');
+assert.equal(cleanDfmInput({ mold_design: mdP }).error, '공장이 보낸 파일을 올리거나 메시지를 붙여 넣어 주세요');
+assert.match(cleanDfmInput({ text: 'x', mold_design: mdP, uploads: [{ name: 'big.pdf', data: 'A'.repeat(12 * 1024 * 1024) }] }).error, /8MB/);
+const din = cleanDfmInput({ text: '上壳螺柱根部太厚', mold_design: mdP, uploads: [{ name: 'dfm.pdf', data: 'JVBER'.repeat(40) }, { name: 'x.docx', data: 'A'.repeat(200) }], parts: [{ id: 'body_upper', name: '위 케이스', bbox: [0, 0, 0, 1, 1, 1] }] });
+assert.equal(din.value.files.length, 1, 'pdf·이미지만'); assert.equal(din.value.files[0].type, 'application/pdf');
+assert.ok(dfmPrompt({ md: mdP, parts: din.value.parts, text: din.value.text, fileCount: 1 }).includes('上壳螺柱'));
+const aiDfm = { factory: '东莞某模具', summary: '보스 뿌리 두께와 구배 지적', items: [
+  { original: '上壳螺柱根部壁厚太厚，会缩水', title: '보스 뿌리 수축', category: 'RIB_BOSS', severity: 'HIGH', part_id: 'body_upper', location: '오른쪽 아래 보스', point: [30, -20, 20], proposal: '보스 뿌리 살두께 1.6 mm 로', proposal_zh: '螺柱根部壁厚改为1.6mm', instruction: '위 케이스 보스 뿌리를 1.6 으로', auto: true },
+  { original: '外观面咬花需要2°拔模', title: '외관 부식 구배', category: 'DRAFT', severity: 'MEDIUM', part_id: 'nope', point: [1, 2, 3], proposal: '구배 2°', instruction: '', auto: true },
+  { original: '模具费增加2000元', title: '금형비', category: 'COST', severity: 'LOW', proposal: '', auto: false, decision_needed: '금형비 수용 여부' },
+  { original: '', proposal: '' },
+] };
+const cd = cleanDfm(aiDfm, ['body_upper', 'body_lower']);
+assert.equal(cd.items.length, 3, '빈 항목은 버린다');
+assert.equal(cd.items[1].part_id, ''); assert.equal(cd.items[1].point, null, '모르는 부품이면 위치도 버린다');
+assert.equal(cd.items[1].auto, false, '고칠 문장이 없으면 자동 적용 불가');
+assert.deepEqual(cd.items[0].point, [30, -20, 20]); assert.equal(cd.items[0].auto, true);
+let mdD = addRound(mdP, { ...cd, sources: ['dfm.pdf'] }, { by: '김이지', at: '2026-11-29T11:00:00Z' });
+const rid = mdD.dfm[0].id;
+assert.deepEqual(roundStats(mdD.dfm[0]), { OPEN: 3, APPLIED: 0, HOLD: 0, REJECTED: 0, total: 3, high: 1 });
+// 적용 흐름: 말로 고치기 결과 → 수정 기록 vN → 항목에 버전
+const edited = applyEdit(mdD, { kind: 'program', program: bigger, summary: '보스 뿌리 1.6' }, { request: '공장 DFM #1: 보스 뿌리 수축' });
+mdD = setItem(edited, rid, 1, { status: 'APPLIED', version: edited.history.at(-1).n });
+mdD = setItem(mdD, rid, 2, { status: 'REJECTED', note: '외관 부식 없음' });
+assert.equal(mdD.dfm.length, 1, '설계 수정 뒤에도 DFM 기록이 남는다');
+assert.equal(mdD.history.at(-1).request, '공장 DFM #1: 보스 뿌리 수축');
+const ri = replyInput(mdD.dfm[0]);
+assert.deepEqual(ri.map((x) => x.decision), ['APPLIED', 'REJECTED', 'HOLD'], '대기는 보류로');
+assert.equal(ri[0].version, 'v1'); assert.equal(ri[1].note, '외관 부식 없음'); assert.equal(ri[2].note, '금형비 수용 여부');
+assert.equal(cleanReplyInput({ items: [] }).error, '회신할 항목이 없습니다');
+const replyRes = cleanReply({ intro_zh: '感谢贵司的DFM评审。', items: [{ no: 1, reply_zh: '已将螺柱根部壁厚改为1.6mm（v1）。' }, { no: 9, reply_zh: '??' }], closing_zh: '请确认。' }, [1, 2, 3]);
+assert.equal(replyRes.items.length, 1);
+mdD = setReply(mdD, rid, replyRes);
+const rt = replyText(mdD.dfm[0], { title: '손난로' });
+assert.ok(rt.includes('感谢贵司') && rt.includes('1. [已修改] 上壳螺柱根部壁厚太厚') && !rt.includes('(设计版本 v1)') && /v1/.test(rt) && rt.includes('2. [不修改]') && rt.includes('3. [暂缓]'), rt);
+assert.ok(roundCsv(mdD.dfm[0]).includes('"반영 안 함"'));
+let many2 = mdP; for (let i = 0; i < 12; i++) many2 = addRound(many2, cd); assert.equal(many2.dfm.length, 10, '회차는 10개까지');
+// 서버
+globalThis.__llm = async (a) => { llmArgs = a; return a.response_json_schema.properties.intro_zh ? { intro_zh: '感谢', items: [{ no: 1, reply_zh: '已修改' }], closing_zh: '请确认' } : aiDfm; };
+const sd = await call({ action: 'dfm', text: '上壳螺柱根部太厚', mold_design: mdP, uploads: [{ name: 'dfm.pdf', type: 'application/pdf', data: 'JVBER'.repeat(40) }], parts: [{ id: 'body_upper', name: '위 케이스' }] });
+assert.equal(sd.status, 200); assert.equal(sd.body.dfm.items.length, 3); assert.equal(llmArgs.file_urls.length, 1); assert.deepEqual(sd.body.dfm.sources, ['dfm.pdf']);
+const sr = await call({ action: 'dfm_reply', title: '손난로', items: ri });
+assert.equal(sr.status, 200); assert.equal(sr.body.reply.items[0].reply_zh, '已修改');
+console.log('✓ 공장 DFM: 요청 정리(모르는 부품·빈 항목 거름) · 적용 → 수정 기록 vN · 반영/보류/반영 안 함 · 중국어 회신서 · 기록표 · 서버');
+
 console.log('\nquick-cad ok');

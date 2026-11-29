@@ -1,15 +1,17 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { QUICK_SCHEMA, quickPrompt, cleanQuick, cleanQuickInput, QUICK_TEMPLATES, EDIT_SCHEMA, editPrompt, cleanEdit, cleanEditInput } from '../../shared/quickCad.ts';
+import { QUICK_SCHEMA, quickPrompt, cleanQuick, cleanQuickInput, QUICK_TEMPLATES, EDIT_SCHEMA, editPrompt, cleanEdit, cleanEditInput, DFM_SCHEMA, dfmPrompt, cleanDfm, cleanDfmInput, REPLY_SCHEMA, replyPrompt, cleanReply, cleanReplyInput } from '../../shared/quickCad.ts';
 import { uploadPrivateAttachments } from '../../shared/privateAttachments.ts';
 import { imageSize, b64Bytes } from '../../shared/protoVision.ts';
 
 // 바로 설계 (미팅용): 사진·손그림·문장 → 형태·치수·치수선 위치·(템플릿 밖이면) 형상 프로그램
 // analyze: 이미지를 비공개로 올리고 AI 가 읽을 15분 링크로 분석한다. 아무것도 저장하지 않는다 (미팅 중 여러 번 해 볼 수 있게).
 // edit   : 3D 에 찍은 위치 + 말·글 요청 → 치수 변경 · 형상 프로그램 수정 · 표준 부품 목록. 저장하지 않는다 (화면이 적용·되돌리기를 한다).
+// dfm    : 공장·금형 업체의 DFM 회신(PDF·사진·메시지) → 항목별 요청·수정안·말로 고치기 문장. 저장하지 않는다 (화면이 설계에 기록).
+// dfm_reply: 항목별 결정(반영·보류·반영 안 함) → 중국어 회신 문장
 // save   : 확인한 설계를 새 시제품으로 만든다. 참고 이미지는 서버가 다시 받아 비공개로 올린다 (화면이 보낸 파일 주소는 받지 않는다).
 //          STEP 파일은 화면이 기존 시제품 파일 올리기(add_files)로 붙인다.
 const MODEL = 'claude_opus_5_5';
-const ACTIONS = ['analyze', 'save', 'edit'];
+const ACTIONS = ['analyze', 'save', 'edit', 'dfm', 'dfm_reply'];
 const str = (v: unknown, n = 200) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 
 export default async function (req: Request) {
@@ -52,6 +54,24 @@ export default async function (req: Request) {
       return Response.json({ edit: cleanEdit(ai, md) });
     }
 
+    if (action === 'dfm') {
+      const input = cleanDfmInput(body);
+      if (input.error) return Response.json({ error: input.error }, { status: 400 });
+      const { text, files, md, parts } = input.value;
+      const saved = await uploadPrivateAttachments(svc, files);
+      const urls = (await Promise.all(saved.map((a: any) => svc.integrations.Core.CreateFileSignedUrl({ file_uri: a.url, expires_in: 900 }).then((r: any) => r?.signed_url || null).catch(() => null)))).filter(Boolean);
+      if (files.length && urls.length !== files.length) return Response.json({ error: '파일을 AI 가 읽을 수 있게 준비하지 못했습니다. 다시 시도해 주세요' }, { status: 502 });
+      const ai = await svc.integrations.Core.InvokeLLM({ prompt: dfmPrompt({ md, parts, text, fileCount: urls.length }), response_json_schema: DFM_SCHEMA, model: MODEL, ...(urls.length ? { file_urls: urls } : {}) });
+      return Response.json({ dfm: { ...cleanDfm(ai, parts.map((p: any) => p.id)), sources: files.map((f: any) => f.name), text } });
+    }
+
+    if (action === 'dfm_reply') {
+      const input = cleanReplyInput(body);
+      if (input.error) return Response.json({ error: input.error }, { status: 400 });
+      const ai = await svc.integrations.Core.InvokeLLM({ prompt: replyPrompt(input.value), response_json_schema: REPLY_SCHEMA, model: MODEL });
+      return Response.json({ reply: cleanReply(ai, input.value.items.map((x: any) => x.no)) });
+    }
+
     // save: 새 시제품 + 금형용 설계 + 참고 이미지
     if (!user.tenant_id) return Response.json({ error: '소속 팀이 없습니다' }, { status: 400 });
     const title = str(body.title, 80);
@@ -77,6 +97,7 @@ export default async function (req: Request) {
       ...(Array.isArray(md.std) && md.std.length ? { std: md.std.slice(0, 20) } : {}),
       // 말로 고친 기록 (최근 20개, 너무 크면 버린다)
       ...(Array.isArray(md.history) && md.history.length && JSON.stringify(md.history).length < 300000 ? { history: md.history.slice(-20) } : {}),
+      ...(Array.isArray(md.dfm) && md.dfm.length && JSON.stringify(md.dfm).length < 200000 ? { dfm: md.dfm.slice(-10) } : {}),
       source: 'quick', quick: { summary: str(quick.summary, 300), scale_basis: str(quick.scale_basis, 12), scale_note: str(quick.scale_note, 300), measured: Array.isArray(quick.measured) ? quick.measured.slice(0, 8).map((m: any) => ({ key: str(m?.key, 32), label: str(m?.label, 30), value: Number(m?.value) || 0, basis: str(m?.basis, 12) })) : [], unknowns: Array.isArray(quick.unknowns) ? quick.unknowns.slice(0, 10).map((u: any) => str(u, 160)) : [] },
       updated_at: now,
     };

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MapPin, Mic, MicOff, Wand2, Loader2, Undo2, History, Package, Plus, Trash2, AlertTriangle, X } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
+import { requestEdit } from '@/lib/cad/editApi';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/use-toast';
@@ -47,12 +47,7 @@ export default function CadEditPanel({ md, parts, pin, pinMode, setPinMode, clea
     setBusy(true); setError(''); setLast(null);
     try {
       const view = capture?.() || null;
-      const res = (await base44.functions.invoke('quickCad', {
-        action: 'edit', instruction: text, view_image: view,
-        mold_design: { template: md.template, params: md.params, program: md.program, std: md.std || [] },
-        pin: pin ? { part_id: pin.id, part_name: pinPart?.name || pin.id, point: pin.point, normal: pin.normal } : null,
-        parts: parts.map((p) => ({ id: p.id, name: p.name, bbox: p.bbox })),
-      })).data.edit;
+      const res = await requestEdit({ md, instruction: text, pin, parts, viewImage: view });
       if (res.kind === 'none' && !res.std) { setError(res.question || res.error || '바꿀 내용을 찾지 못했습니다'); setBusy(false); return; }
       const next = applyEdit(md, res, { request: text, by });
       onApply(next);

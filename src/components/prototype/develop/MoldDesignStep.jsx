@@ -15,6 +15,7 @@ import { buildMoldReport } from '@/lib/moldReview/report';
 import { errorText, uploadProtoFile, addProtoFiles } from '@/lib/prototypeApi';
 import MoldQuotePanel from '@/components/prototype/develop/MoldQuotePanel';
 import CadEditPanel from '@/components/prototype/develop/CadEditPanel';
+import DfmPanel from '@/components/prototype/develop/DfmPanel';
 import { keyFits, toleranceRows, toleranceCsv, partDrawingSvg } from '@/lib/devkit/partDrawing';
 
 const MoldViewer = React.lazy(() => import('@/components/moldreview/MoldViewer'));
@@ -394,6 +395,11 @@ export default function MoldDesignStep({ project, concept, dev, change, user, on
           )}
         </Card>
       </div>
+
+      {parts.length > 0 && (
+        <DfmPanel md={editMd} parts={parts} onApply={applyDesign} capture={() => viewerApi.current?.capture?.()} user={user} busy={status.busy} title={project.title}
+          onLocate={(it) => { if (it.point) setPin({ id: it.part_id, point: it.point, normal: [0, 0, 1] }); setSel(it.part_id); }} />
+      )}
 
       {tolRows.length > 0 && (
         <Card title="공차 · 맞춤 치수" icon={Ruler} tag="KS B ISO 2768-m">
