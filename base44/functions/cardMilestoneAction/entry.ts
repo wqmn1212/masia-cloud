@@ -91,6 +91,11 @@ Deno.serve(async (req) => {
         patch.owner_names = owners.map((o) => o.full_name || o.email);
         patch.owner_id = patch.owner_ids[0] || null; patch.owner_name = patch.owner_names[0] || null;
       }
+      if ('start_date' in p) {
+        if (!manager) return deny('계획일·담당 변경은 대표·팀 관리자만 할 수 있습니다.');
+        if (p.start_date && !validDate(p.start_date)) return Response.json({ error: '시작일을 확인하세요.' }, { status: 400 });
+        patch.start_date = p.start_date || null;
+      }
       if ('planned_date' in p || 'owner_id' in p) { if (!manager) return deny('계획일·담당 변경은 대표·팀 관리자만 할 수 있습니다.'); }
       else if (!meta.length && !('owner_ids' in p) && !manager && !isOwner) return deny('이 단계의 담당자가 아닙니다.');
       if ('planned_date' in p) { if (!validDate(p.planned_date)) return Response.json({ error: '계획일을 확인하세요.' }, { status: 400 }); patch.planned_date = p.planned_date; }

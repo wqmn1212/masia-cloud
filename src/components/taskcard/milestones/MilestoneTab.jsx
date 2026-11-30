@@ -46,7 +46,7 @@ export default function MilestoneTab({ card, user }) {
       </div>
       {!confirmed && <p className="text-caption text-muted-foreground bg-muted/40 rounded p-2">{tr('계획 확정 전입니다. 날짜·담당자를 조정한 뒤 확정하면 기준일이 잠기고 지연이 계산됩니다.')}</p>}
       <div className="border rounded-lg p-3 overflow-x-auto"><div className="min-w-[480px]"><GanttChart milestones={list} start={card.created_date} labelOf={label} /></div></div>
-      {canManage && <p className="text-micro text-muted-foreground">{tr('왼쪽 손잡이를 끌어 순서를 바꿀 수 있습니다. 시작일을 바꾸면 직전 단계 종료일이 함께 바뀝니다.')}</p>}
+      {canManage && <p className="text-micro text-muted-foreground">{tr('왼쪽 손잡이를 끌어 순서를 바꿀 수 있습니다. 시작일·종료일은 단계마다 따로 정하며 겹쳐도 됩니다.')}</p>}
       <MilestoneDragList list={list} planStart={card.created_date} canManage={canManage} onReorder={(ids) => run(() => reorder(ids))} onChange={update}
         confirmed={confirmed} onComplete={setCompleting} onEdit={(x) => setEditing({ m: x })} onRemove={removeStep} onReopen={reopen} userId={user?.id} team={team} />
       {canManage && <Button size="sm" variant="outline" className="w-full h-8 text-caption gap-1" onClick={() => setEditing({ m: null })}><Plus className="w-3 h-3" />{tr('단계 추가')}</Button>}

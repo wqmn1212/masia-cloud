@@ -36,7 +36,7 @@ export default function MilestoneRow({ m, start, onStartChange, dragHandle, conf
         <div><p className="text-muted-foreground">{tr('기준일')}</p><p>{m.baseline_date || tr('미확정')}</p></div>
         <div>
           <p className="text-muted-foreground">{tr('시작일')}</p>
-          <Input key={start || ''} type="date" disabled={!canManage || !onStartChange} defaultValue={start || ''} title={onStartChange ? tr('직전 단계 종료일이 함께 바뀝니다') : undefined} onBlur={(e) => onStartChange && e.target.value && e.target.value !== (start || '') && onStartChange(e.target.value)} className="h-7 text-micro px-1" />
+          <Input key={start || ''} type="date" disabled={!canManage || !onStartChange} defaultValue={start || ''} onBlur={(e) => onStartChange && e.target.value && e.target.value !== (start || '') && onStartChange(e.target.value)} className="h-7 text-micro px-1" />
         </div>
         <div>
           <p className="text-muted-foreground">{tr('종료일')}</p>

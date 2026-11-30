@@ -14,12 +14,11 @@ export default function MilestoneDragList({ list, planStart, canManage, onReorde
     onReorder(ids);
   };
 
-  // 시작일: 직전(건너뛰지 않은) 단계의 종료일, 첫 단계는 계획 시작일
+  // 시작일: 단계마다 따로 저장한 값. 아직 없으면 직전 단계 종료일을 미리 보여 준다 (저장은 개별)
   let prev = planStart ? String(planStart).slice(0, 10) : '';
-  let prevStep = null;
   const rows = list.map((m) => {
-    const row = { m, start: prev, prevStep };
-    if (m.status !== 'skipped') { if (endOf(m)) prev = endOf(m); prevStep = m; }
+    const row = { m, start: m.start_date || prev };
+    if (m.status !== 'skipped' && endOf(m)) prev = endOf(m);
     return row;
   });
 
@@ -28,7 +27,7 @@ export default function MilestoneDragList({ list, planStart, canManage, onReorde
       <Droppable droppableId="milestones" isDropDisabled={!canManage}>
         {(drop) => (
           <div ref={drop.innerRef} {...drop.droppableProps} className="space-y-2">
-            {rows.map(({ m, start, prevStep: p }, i) => (
+            {rows.map(({ m, start }, i) => (
               <Draggable key={m.id} draggableId={m.id} index={i} isDragDisabled={!canManage}>
                 {(drag, snap) => (
                   <div ref={drag.innerRef} {...drag.draggableProps} className={`rounded-lg bg-card ${snap.isDragging ? 'shadow-lg ring-1 ring-primary/40' : ''}`}>
@@ -38,7 +37,7 @@ export default function MilestoneDragList({ list, planStart, canManage, onReorde
                       canManage={canManage}
                       onChange={onChange}
                       start={start}
-                      onStartChange={p && p.status !== 'done' ? (d) => onChange(p, { planned_date: d }) : null}
+                      onStartChange={(d) => onChange(m, { start_date: d })}
                       dragHandle={canManage && (
                         <span {...drag.dragHandleProps} className="cursor-grab text-muted-foreground hover:text-foreground active:cursor-grabbing" title="끌어서 순서 변경">
                           <GripVertical className="w-4 h-4" />

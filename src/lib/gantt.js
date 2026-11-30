@@ -13,7 +13,9 @@ export function buildBars(milestones, fallbackStart) {
   let prev = fallbackStart ? String(fallbackStart).slice(0, 10) : '';
   return sorted.map((m) => {
     const end = endOf(m);
-    const start = prev && end && prev <= end ? prev : end;
+    // 단계마다 정한 시작일이 있으면 그대로 쓴다 (단계끼리 겹쳐도 된다). 없으면 직전 단계 종료일.
+    const own = m.start_date && (!end || m.start_date <= end) ? m.start_date : '';
+    const start = own || (prev && end && prev <= end ? prev : end);
     if (end) prev = end;
     return { m, start, end };
   });
