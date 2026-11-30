@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/use-toast';
 import { generateContractPDF } from '@/lib/generateContractPDF';
 import { hasEsignClause } from '@/lib/esignContracts';
+import { templateMissing, templateOf } from '@/lib/contractTemplates';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 // 서명 요청 보내기 전 확인 창: 서명자(고객사 계정), 기한, 전자서명 조항·금액·당사자명을 한 번 더 보여 주고
@@ -29,6 +30,10 @@ export default function SendSignatureDialog({ open, onOpenChange, contract, clie
     { ok: !!contract?.amount_usd || contract?.contract_type === 'SERVICE', text: contract?.amount_usd ? `계약 금액 USD ${Number(contract.amount_usd).toLocaleString()}` : '계약 금액 (월 구독은 본문의 이용료)' },
     { ok: !/_{4,}/.test(contract?.body || ''), text: '본문의 빈칸(____) 채움', warn: true },
   ];
+  // 양식으로 만든 계약서: 안 채운 양식 칸 (중국어 품목명 등)
+  const tpl = templateOf(contract?.template_key);
+  const tplMissing = tpl ? templateMissing(tpl, contract.template_fields || {}) : [];
+  if (tpl) checks.push({ ok: !tplMissing.length, text: tplMissing.length ? `양식 칸: ${tplMissing.join(', ')}` : `양식 칸 모두 채움 (${tpl.short})`, warn: true });
   const blocking = checks.some((c) => !c.ok && !c.warn);
   const sel = signers.find((s) => s.id === signer);
 

@@ -3,7 +3,11 @@ import html2canvas from 'html2canvas';
 
 const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-const ARTICLE = /^제\s?\d+조/;
+// 조 제목: 한국어 "제1조 (목적)" · 중국어 "第一条（目的）"
+const ARTICLE = /^(제\s?\d+조|第[一二三四五六七八九十百]+条)/;
+// 양식이 넣는 표시: "[[다음 쪽]]" 은 쪽 나눔, "# 제목" 은 가운데 큰 제목 (예: 한·중 병기 계약서의 중국어본 시작)
+const PAGE_BREAK = /^\[\[다음 쪽\]\]$/;
+const SECTION = /^#\s+/;
 const ANNEX = /^\[별첨/;
 const CLAUSE_NO = /^[①②③④⑤⑥⑦⑧⑨⑩]/;
 const SUB_ITEM = /^\s+\d+\./;
@@ -13,6 +17,10 @@ const SIGN = /\((서명\/인|전자서명)\)/;
 function renderLine(line) {
   const text = esc(line.trim());
   if (!line.trim()) return '<div style="height:9px;"></div>';
+  if (PAGE_BREAK.test(line.trim())) return '<div data-break="1" style="height:0;"></div>';
+  if (SECTION.test(line.trim())) {
+    return `<div style="margin:6px 0 22px;padding-bottom:14px;border-bottom:2px solid #2563eb;text-align:center;font-size:19px;font-weight:800;letter-spacing:4px;color:#0f172a;">${esc(line.trim().replace(SECTION, ''))}</div>`;
+  }
   if (ARTICLE.test(line)) {
     return `<div style="margin:16px 0 6px;padding-bottom:4px;border-bottom:1px solid #e2e8f0;font-size:12.5px;font-weight:700;color:#0f172a;letter-spacing:-0.2px;">${text}</div>`;
   }
@@ -46,7 +54,7 @@ export async function generateContractPDF(contract, { returnFile = false } = {})
   document.body.appendChild(container);
 
   const measure = document.createElement('div');
-  measure.style.cssText = `width:${PAGE_W - PAD * 2}px;font-family:'Noto Sans KR','Malgun Gothic',sans-serif;color:#0f172a;`;
+  measure.style.cssText = `width:${PAGE_W - PAD * 2}px;font-family:'Noto Sans KR','Noto Sans SC','Malgun Gothic','Microsoft YaHei',sans-serif;color:#0f172a;`;
   measure.innerHTML = `
     <div style="margin-bottom:22px;padding-bottom:14px;border-bottom:2px solid #2563eb;text-align:center;">
       <div style="font-size:19px;font-weight:800;letter-spacing:4px;color:#0f172a;">${esc(titleLine || contract.contract_title)}</div>
@@ -64,6 +72,10 @@ export async function generateContractPDF(contract, { returnFile = false } = {})
     const pages = [[]];
     let used = 0;
     for (const block of blocks) {
+      if (block.dataset.break) {
+        if (pages[pages.length - 1].length) { pages.push([]); used = 0; }
+        continue;
+      }
       const style = window.getComputedStyle(block);
       const h = block.offsetHeight + (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0);
       if (used + h > USABLE && pages[pages.length - 1].length > 0) {
@@ -76,7 +88,7 @@ export async function generateContractPDF(contract, { returnFile = false } = {})
 
     const pageDivs = pages.map((list, idx) => {
       const page = document.createElement('div');
-      page.style.cssText = `position:relative;width:${PAGE_W}px;height:${PAGE_H}px;padding:${PAD}px;box-sizing:border-box;background:#fff;overflow:hidden;font-family:'Noto Sans KR','Malgun Gothic',sans-serif;`;
+      page.style.cssText = `position:relative;width:${PAGE_W}px;height:${PAGE_H}px;padding:${PAD}px;box-sizing:border-box;background:#fff;overflow:hidden;font-family:'Noto Sans KR','Noto Sans SC','Malgun Gothic','Microsoft YaHei',sans-serif;`;
       list.forEach((b) => page.appendChild(b));
       const footer = document.createElement('div');
       footer.style.cssText = 'position:absolute;left:56px;right:56px;bottom:24px;display:flex;justify-content:space-between;font-size:9px;color:#94a3b8;border-top:1px solid #e2e8f0;padding-top:6px;';

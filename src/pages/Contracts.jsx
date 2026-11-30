@@ -12,6 +12,7 @@ import SignatureSettingsPanel from '@/components/contract/esign/SignatureSetting
 import { buildStandardContract } from '@/lib/contractTemplate';
 import { addEsignClause, buildServiceContract, buildSupplyContract, defaultContractType } from '@/lib/esignContracts';
 import { generateContractPDF } from '@/lib/generateContractPDF';
+import { templateFields, templateForCompany, templateOf } from '@/lib/contractTemplates';
 
 const EMPTY_FORM = {
   id: null,
@@ -27,6 +28,8 @@ const EMPTY_FORM = {
   client_id: '',
   card_id: '',
   service_agreement_id: '',
+  template_key: '',
+  template_fields: {},
 };
 const TITLE_SUFFIX = { SUPPLY: '제품 공급 계약서', TRIPARTITE: '3자 제조위탁 및 생산관리 계약서', SERVICE: '서비스 이용 계약서', AMENDMENT: '변경 계약서' };
 
@@ -72,8 +75,23 @@ export default function Contracts() {
 
   const change = (field, value) => setForm(prev => {
     const next = { ...prev, [field]: value };
-    if (field === 'client_id') next.client_name = companies.find((c) => c.id === value)?.company_name || prev.client_name;
+    if (field === 'client_id') {
+      const company = companies.find((c) => c.id === value);
+      next.client_name = company?.company_name || prev.client_name;
+      // 이 고객사용 양식이 있으면 (예: 도깨비산업기계 → 기계 설비 공급 한·중) 본문을 아직 안 만들었을 때 골라 둔다
+      const tpl = templateOf(prev.template_key) || (!prev.body ? templateForCompany(company?.company_name) : null);
+      if (tpl) Object.assign(next, { template_key: tpl.key, contract_type: tpl.contract_type, template_fields: templateFields(tpl, { company, current: prev.template_fields }) });
+    }
     return next;
+  });
+
+  // 양식 고르기: 고객사·견적서 값으로 칸을 채운다
+  const chooseTemplate = (key) => setForm((prev) => {
+    const tpl = templateOf(key);
+    if (!tpl) return { ...prev, template_key: '' };
+    const company = companies.find((c) => c.id === prev.client_id);
+    const q = quotations.find((x) => x.id === prev.quotation_id);
+    return { ...prev, template_key: key, contract_type: tpl.contract_type, template_fields: templateFields(tpl, { company, quotation: q, current: prev.template_fields }) };
   });
 
   const companyOf = (q) => q?.client_id || cards.find((c) => c.id === q?.card_id)?.client_id || '';
@@ -81,14 +99,17 @@ export default function Contracts() {
     const q = quotations.find(x => x.id === quotationId);
     if (!q) return;
     setForm(prev => {
-      const type = prev.body ? prev.contract_type : defaultContractType(q);
+      const tpl = templateOf(prev.template_key);
+      const type = tpl ? tpl.contract_type : prev.body ? prev.contract_type : defaultContractType(q);
+      const tf = tpl ? templateFields(tpl, { company: companies.find((c) => c.id === (prev.client_id || companyOf(q))), quotation: q, current: prev.template_fields }) : null;
       return {
         ...prev,
+        ...(tpl ? { template_fields: tf } : {}),
         quotation_id: q.id,
         contract_type: type,
         client_id: prev.client_id || companyOf(q),
         card_id: prev.card_id || q.card_id || '',
-        contract_title: prev.contract_title || `${q.client_name || ''} ${q.quote_title || q.product_name || ''} ${TITLE_SUFFIX[type]}`.trim(),
+        contract_title: prev.contract_title || (tpl ? tpl.title(tf) : `${q.client_name || ''} ${q.quote_title || q.product_name || ''} ${TITLE_SUFFIX[type]}`.trim()),
         client_name: q.client_name || prev.client_name,
         factory_name: q.factory_name || prev.factory_name,
         amount_usd: q.final_price_usd ?? prev.amount_usd,
@@ -98,6 +119,20 @@ export default function Contracts() {
 
   // 계약 종류에 맞는 양식으로 초안 본문을 만든다 (공급·구독 양식에는 전자서명 조항이 들어 있다)
   const generateDraft = () => {
+    const tpl = templateOf(form.template_key);
+    if (tpl) {
+      const f = form.template_fields || {};
+      setForm((prev) => ({
+        ...prev,
+        contract_type: tpl.contract_type,
+        contract_title: prev.contract_title || tpl.title(f),
+        client_name: f.buyer_name || prev.client_name,
+        amount_usd: (f.currency || 'USD') === 'USD' && f.amount !== '' && f.amount !== undefined ? f.amount : prev.amount_usd,
+        body: tpl.build(f, { contractDate: prev.contract_date }),
+      }));
+      toast({ title: '양식으로 계약서 본문을 만들었습니다', description: '한국어본과 중국어본이 같은 값으로 들어갔습니다. 확인하고 저장하세요.' });
+      return;
+    }
     if (form.contract_type === 'SERVICE') {
       const a = agreements.find((x) => x.id === form.service_agreement_id);
       if (!a) return;
@@ -151,6 +186,8 @@ export default function Contracts() {
   // AI 비서가 만든 초안처럼 본문이 빈 계약서는 열 때 계약 종류에 맞는 양식으로 채운다 (저장은 직원이)
   const templateFor = (c) => {
     if (c.body || !['DRAFT', 'REVIEW'].includes(c.status || 'DRAFT')) return c.body || '';
+    const tpl = templateOf(c.template_key);
+    if (tpl) return tpl.build(c.template_fields || {}, { contractDate: c.contract_date });
     if (c.contract_type === 'SERVICE') {
       const a = agreements.find((x) => x.id === c.service_agreement_id);
       return a ? buildServiceContract(a, { clientName: c.client_name || a.company_name, contractDate: c.contract_date }) : '';
@@ -179,6 +216,8 @@ export default function Contracts() {
     client_id: c.client_id || '',
     card_id: c.card_id || '',
     service_agreement_id: c.service_agreement_id || '',
+    template_key: c.template_key || '',
+    template_fields: c.template_fields || {},
   });
 
   // 알림 링크(/contracts?contract=ID) 또는 비교표 확정(/contracts?quotation=ID)으로 들어온 경우
@@ -205,6 +244,8 @@ export default function Contracts() {
     client_id: form.client_id || '',
     card_id: form.card_id || '',
     service_agreement_id: form.service_agreement_id || '',
+    template_key: form.template_key || '',
+    template_fields: form.template_key ? form.template_fields || {} : {},
   });
   const save = () => saveMutation.mutate({ id: form.id, ...payload() });
 
@@ -240,7 +281,7 @@ export default function Contracts() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">계약서 관리</h1>
-        <p className="text-body text-muted-foreground mt-1">견적서로 계약서를 만들고, 고객이 포털에서 전자서명하도록 요청합니다. 자주 쓰는 특약은 오른쪽에서 골라 넣습니다.</p>
+        <p className="text-body text-muted-foreground mt-1">견적서나 계약서 양식으로 계약서를 만들고, 고객이 포털에서 전자서명하도록 요청합니다. 서명 완료본과 감사 기록은 여기서 보관·관리합니다.</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -263,6 +304,8 @@ export default function Contracts() {
             isExporting={exporting}
             isPending={saveMutation.isPending}
             bodyRef={bodyRef}
+            onTemplate={chooseTemplate}
+            onTemplateFields={(f) => setForm((p) => ({ ...p, template_fields: f }))}
           />
           {current && (current.current_request_id || ['SENT', 'SIGNED'].includes(current.status)) && !current.signed_offline && <SignaturePanel key={current.id} contract={current} />}
           <ContractList
