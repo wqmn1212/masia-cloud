@@ -55,6 +55,18 @@ Deno.serve(async (req) => {
       return Response.json({ list: [...list, row] });
     }
 
+    if (input.action === 'reorder') {
+      if (!manager) return deny('단계 순서 변경은 대표·팀 관리자만 할 수 있습니다.');
+      const ids = Array.isArray(input.order) ? input.order.map(String) : [];
+      if (ids.length !== list.length || new Set(ids).size !== ids.length || ids.some((id) => !list.find((x) => x.id === id))) {
+        return Response.json({ error: '단계 목록이 바뀌었습니다. 새로고침 후 다시 시도하세요.' }, { status: 400 });
+      }
+      const next = ids.map((id, i) => ({ ...list.find((x) => x.id === id), seq: i }));
+      const changed = next.filter((x) => list.find((y) => y.id === x.id).seq !== x.seq);
+      if (changed.length) await db.CardMilestone.bulkUpdate(changed.map((x) => ({ id: x.id, seq: x.seq })));
+      return Response.json({ list: next });
+    }
+
     const m = list.find((x) => x.id === input.milestone_id);
     if (!m) return Response.json({ error: '단계를 찾을 수 없습니다.' }, { status: 404 });
     const isOwner = (m.owner_id && m.owner_id === user.id) || (m.owner_ids || []).includes(user.id);
