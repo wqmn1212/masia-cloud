@@ -30,7 +30,7 @@ export default function GanttChart({ milestones = [], start, range: forced, show
               {end
                 ? <div title={`${s} → ${end}`} className={`absolute top-2 h-4 rounded-full transition-all duration-500 ${barTone(m)}`} style={{ left: `${left}%`, width: `${width}%` }} />
                 : <span className="absolute top-2 text-muted-foreground">날짜 미정</span>}
-              {end && <span className="absolute top-2 text-micro text-muted-foreground whitespace-nowrap pl-1 opacity-0 group-hover:opacity-100 transition-opacity" style={{ left: `${left + width}%` }}>{end.slice(5)}</span>}
+              {end && <span className="absolute top-2 text-micro text-muted-foreground whitespace-nowrap pl-1 opacity-0 group-hover:opacity-100 transition-opacity" style={{ left: `${left + width}%` }}>{s && s !== end ? `${s.slice(5)} → ` : ''}{end.slice(5)}</span>}
             </div>
           </div>
         );
