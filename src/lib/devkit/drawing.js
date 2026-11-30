@@ -18,7 +18,7 @@ export function pickScale(W, D, H) {
   return SCALES.find(([s]) => s <= k) || SCALES[SCALES.length - 1];
 }
 
-function arrowHead(x, y, dx, dy) {
+export function arrowHead(x, y, dx, dy) {
   // (x, y) 가 화살 끝, (dx, dy) 는 화살이 가리키는 방향의 단위 벡터
   const L = 2.6, Wd = 0.9;
   const bx = x - dx * L, by = y - dy * L;
@@ -26,7 +26,7 @@ function arrowHead(x, y, dx, dy) {
 }
 
 /** 가로 치수: (x1, x2) 사이, 기준선 yBase 에서 yDim 까지 보조선 */
-function dimH(x1, x2, yBase, yDim, text) {
+export function dimH(x1, x2, yBase, yDim, text) {
   const s = Math.sign(yDim - yBase) || 1;
   return [
     `<line x1="${n(x1)}" y1="${n(yBase + s * 1)}" x2="${n(x1)}" y2="${n(yDim + s * 1.5)}" class="thin"/>`,
@@ -38,7 +38,7 @@ function dimH(x1, x2, yBase, yDim, text) {
 }
 
 /** 세로 치수: (y1, y2) 사이, 기준선 xBase 에서 xDim 까지 보조선 */
-function dimV(y1, y2, xBase, xDim, text) {
+export function dimV(y1, y2, xBase, xDim, text) {
   const s = Math.sign(xDim - xBase) || -1;
   const ty = (y1 + y2) / 2;
   return [

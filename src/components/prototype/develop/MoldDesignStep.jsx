@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Download, FileArchive, Save, Loader2, RotateCcw, ShieldCheck, AlertTriangle, Info, Factory, Scissors, Ruler } from 'lucide-react';
+import { Box, Download, FileArchive, Save, Loader2, RotateCcw, ShieldCheck, AlertTriangle, Info, Factory, Scissors, Ruler, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/use-toast';
@@ -7,13 +7,16 @@ import { Card } from '@/components/prototype/develop/DevBits';
 import CadViewer from '@/components/prototype/develop/CadViewer';
 import MoldSummary from '@/components/moldreview/MoldSummary';
 import MoldIssueList from '@/components/moldreview/MoldIssueList';
-import { TEMPLATES, TEMPLATE_KEYS, defaultParams, cleanParams, guessFromConcept } from '@/lib/cad/catalog';
+import { TEMPLATES, TEMPLATE_KEYS, defaultParams, cleanAnyParams, guessFromConcept, templateOf, PROGRAM_LABEL } from '@/lib/cad/catalog';
 import { cadCall } from '@/lib/cad/cadClient';
 import { runMoldReview } from '@/lib/moldReview/runMoldReview';
 import { DEFAULT_ANALYSIS_OPTIONS } from '@/lib/moldReview/options';
 import { buildMoldReport } from '@/lib/moldReview/report';
 import { errorText, uploadProtoFile, addProtoFiles } from '@/lib/prototypeApi';
 import MoldQuotePanel from '@/components/prototype/develop/MoldQuotePanel';
+import CadEditPanel from '@/components/prototype/develop/CadEditPanel';
+import DfmPanel from '@/components/prototype/develop/DfmPanel';
+import { keyFits, toleranceRows, toleranceCsv, partDrawingSvg } from '@/lib/devkit/partDrawing';
 
 const MoldViewer = React.lazy(() => import('@/components/moldreview/MoldViewer'));
 
@@ -41,10 +44,18 @@ function ParamInput({ p, value, onChange, disabled }) {
 }
 
 // 2단계 · 금형용 설계: 템플릿 치수 → 솔리드(살두께·분할·구배·보스·리브·구멍) → STEP · 간섭 검사 · 금형 점검을 바로 한다
-export default function MoldDesignStep({ project, concept, dev, change, user, onSaved }) {
+// standalone: 시제품 없이 쓰는 화면(바로 설계) — 프로젝트 저장·견적 요청 버튼을 숨긴다
+export default function MoldDesignStep({ project, concept, dev, change, user, onSaved, standalone = false }) {
+  const program = dev.mold_design?.program || null;
+  const std = dev.mold_design?.std || null;
+  const [pinMode, setPinMode] = useState(false);
+  const [pin, setPin] = useState(null);
+  const [seed, setSeed] = useState(null);
+  const viewerApi = useRef(null);
   const initial = useMemo(() => {
     const s = dev.mold_design;
-    if (s?.template && TEMPLATES[s.template]) return { template: s.template, params: cleanParams(s.template, s.params) };
+    if (s?.template === 'program' && s.program) return { template: 'program', params: cleanAnyParams('program', s.params, s.program) };
+    if (s?.template && TEMPLATES[s.template]) return { template: s.template, params: cleanAnyParams(s.template, s.params) };
     return guessFromConcept(concept?.preview);
   }, []);
   const [tpl, setTpl] = useState(initial.template);
@@ -66,11 +77,13 @@ export default function MoldDesignStep({ project, concept, dev, change, user, on
   const seqRef = useRef(0);
   const moldJob = useRef(null);
   const moldCache = useRef(new Map()); // 형상이 같은 부품은 금형 점검을 다시 하지 않는다 (위치만 바뀐 경우 포함)
-  const T = TEMPLATES[tpl];
+  const T = tpl === 'program' ? templateOf({ ...(dev.mold_design || {}), template: 'program' }) : TEMPLATES[tpl];
 
-  const persist = (template, next) => change((d) => ({ mold_design: { ...(d.mold_design || {}), template, params: next, concept_id: concept?.id || null, updated_at: new Date().toISOString() } }));
+  // 형상 프로그램 치수는 program_params 에도 남겨 둔다 (템플릿으로 바꿨다가 돌아와도 그대로)
+  const persist = (template, next) => change((d) => ({ mold_design: { ...(d.mold_design || {}), template, params: next, ...(template === 'program' ? { program_params: next } : {}), concept_id: concept?.id || null, updated_at: new Date().toISOString() } }));
   const setParam = (k, v) => { const next = { ...params, [k]: v }; setParams(next); persist(tpl, next); };
   const chooseTemplate = (key) => {
+    if (key === 'program') { const next = cleanAnyParams('program', dev.mold_design?.program_params || {}, program); setTpl(key); setParams(next); persist(key, next); setSel(null); setTilt(0); return; }
     const guess = guessFromConcept(concept?.preview);
     const next = guess.template === key ? guess.params : defaultParams(key);
     setTpl(key); setParams(next); persist(key, next); setSel(null); setTilt(0);
@@ -81,7 +94,7 @@ export default function MoldDesignStep({ project, concept, dev, change, user, on
   };
 
   // 치수가 바뀌면 0.6초 뒤 다시 만든다 → 간섭 검사 → 사출 부품 금형 점검 (뒤에서 차례로)
-  const key = JSON.stringify([tpl, params]);
+  const key = JSON.stringify([tpl, params, tpl === 'program' ? program : null, std]);
   useEffect(() => {
     const t = setTimeout(() => rebuild(), 600);
     return () => clearTimeout(t);
@@ -94,7 +107,7 @@ export default function MoldDesignStep({ project, concept, dev, change, user, on
     moldJob.current?.cancel();
     setStatus({ busy: true, label: '솔리드 만드는 중' });
     try {
-      const res = await cadCall('build', { template: tpl, params }, (label) => live() && setStatus({ busy: true, label }));
+      const res = await cadCall('build', { template: tpl, params, ...(tpl === 'program' ? { program } : {}), std: std || [] }, (label) => live() && setStatus({ busy: true, label }));
       if (!live()) return;
       setModel(res); setInter(null); setMold({});
       setStatus({ busy: false, ms: res.ms });
@@ -158,7 +171,21 @@ export default function MoldDesignStep({ project, concept, dev, change, user, on
   const motion = model?.motion || null;
   const overlaps = inter?.overlaps || [];
   const motionIssues = inter?.motion?.issues || [];
-  const markers = useMemo(() => [...overlaps, ...motionIssues.filter((m) => m.angle === tilt)].map((o) => ({ at: o.at, kind: o.kind })), [inter, tilt]);
+  const markers = useMemo(() => [...overlaps, ...motionIssues.filter((m) => m.angle === tilt)].map((o) => ({ at: o.at, kind: o.kind })).concat(pin ? [{ at: pin.point, kind: 'pin' }] : []), [inter, tilt, pin]);
+  // 말로 고치기 결과 적용: 설계 전체를 바꾸고 화면 치수도 맞춘다 (치수가 바뀌면 위의 effect 가 다시 만든다)
+  const applyDesign = (next) => {
+    change(() => ({ mold_design: next }));
+    setTpl(next.template);
+    setParams(cleanAnyParams(next.template, next.params, next.program));
+  };
+  const editMd = { ...(dev.mold_design || {}), template: tpl, params };
+  const fits = useMemo(() => keyFits(editMd, params), [tpl, params, dev.mold_design?.program]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tolRows = useMemo(() => toleranceRows(parts), [parts]);
+  // 금형 점검 항목 '고치기': 그 부품·위치를 찍고 요청 문장을 채워 말로 고치기로 넘긴다
+  const fixIssue = (part, it) => {
+    if (it.focus?.position) setPin({ id: part.id, point: it.focus.position.map((v) => Math.round(v * 100) / 100), normal: [0, 0, 1] });
+    setSeed({ text: `금형 점검 '${it.title.ko}' (${part.name}): ${String(it.text.ko).slice(0, 160)} — 금형에서 문제가 없게 고쳐 줘`, t: Date.now() });
+  };
   const moldDone = moldParts.filter((p) => mold[p.id]?.report);
   const hi = moldDone.reduce((n, p) => n + (mold[p.id].report.counts.hi || 0), 0);
   const mid = moldDone.reduce((n, p) => n + (mold[p.id].report.counts.mid || 0), 0);
@@ -167,12 +194,23 @@ export default function MoldDesignStep({ project, concept, dev, change, user, on
 
   const stepBuffer = async (ids) => cadCall('step', ids ? { ids } : {}, () => {});
   // 금형 업체용 묶음: 조립 STEP + 사출 부품별 STEP + 설계 조건 문서
+  // 사출 부품마다 실제 솔리드의 3면 투영으로 A3 도면 (한 PDF 에 여러 장)
+  const drawingsPdf = async () => {
+    const views = await cadCall('drawing', { ids: moldParts.map((p) => p.id) }, () => {});
+    const date = new Date().toISOString().slice(0, 10), rev = `v${Math.max(0, ...((dev.mold_design?.history || []).map((h) => h.n || 0)))}`;
+    const svgs = moldParts.map((p, i) => partDrawingSvg({ title: project.title, part: p, views: views[p.id], fits, docNo: `${safe(project.title).slice(0, 16)}-${String(i + 1).padStart(2, '0')}`, rev, date, author: user?.full_name || 'AEGIS', sheet: [i + 1, moldParts.length] }).svg);
+    const { drawingsPdfBlob } = await import('@/lib/devkit/drawingPdf');
+    return drawingsPdfBlob(svgs);
+  };
   const moldZip = async () => {
     const { makeZip } = await import('@/lib/zipStore');
     const files = [];
     files.push({ name: `${base}-assembly.step`, data: new Uint8Array(await stepBuffer()) });
     for (const p of moldParts) files.push({ name: `molded/${safe(p.name)}.step`, data: new Uint8Array(await stepBuffer([p.id])) });
     files.push({ name: 'README-설계조건.txt', data: new TextEncoder().encode(specText()) });
+    // 사출 부품 도면(A3 PDF, 한·중) + 공차표(CSV)
+    if (moldParts.length) files.push({ name: `${base}-도면-图纸.pdf`, data: new Uint8Array(await (await drawingsPdf()).arrayBuffer()) });
+    files.push({ name: `${base}-공차표-公差表.csv`, data: new TextEncoder().encode(toleranceCsv({ title: project.title, rows: tolRows, fits })) });
     return makeZip(files);
   };
   const download = async (kind) => {
@@ -182,6 +220,8 @@ export default function MoldDesignStep({ project, concept, dev, change, user, on
       if (kind === 'step') {
         const buf = await stepBuffer();
         downloadBlob(new Blob([buf], { type: 'application/step' }), `${base}-assembly-${stamp()}.step`);
+      } else if (kind === 'pdf') {
+        downloadBlob(await drawingsPdf(), `${base}-drawings-${stamp()}.pdf`);
       } else {
         downloadBlob(new Blob([await moldZip()], { type: 'application/zip' }), `${base}-mold-package-${stamp()}.zip`);
       }
@@ -225,11 +265,13 @@ export default function MoldDesignStep({ project, concept, dev, change, user, on
           <>
             <Button size="sm" variant="outline" disabled={!parts.length || !!busy || status.busy} onClick={() => download('step')}>{busy === 'step' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}STEP (조립)</Button>
             <Button size="sm" variant="outline" disabled={!parts.length || !!busy || status.busy} onClick={() => download('zip')}>{busy === 'zip' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileArchive className="w-4 h-4" />}금형 업체용 묶음</Button>
-            <Button size="sm" disabled={!parts.length || !!busy || status.busy} onClick={saveToProject}>{busy === 'save' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}프로젝트에 저장</Button>
+            <Button size="sm" variant="outline" disabled={!moldParts.length || !!busy || status.busy} onClick={() => download('pdf')}>{busy === 'pdf' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}도면 PDF</Button>
+            {!standalone && <Button size="sm" disabled={!parts.length || !!busy || status.busy} onClick={saveToProject}>{busy === 'save' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}프로젝트에 저장</Button>}
           </>
         )}>
         <div className="flex flex-wrap items-center gap-2">
           <select value={tpl} onChange={(e) => chooseTemplate(e.target.value)} className="h-9 min-w-[220px] rounded-md border bg-background px-2 text-label" aria-label="제품 형태">
+            {program && <option value="program">{dev.mold_design?.program_title ? `${dev.mold_design.program_title} (${PROGRAM_LABEL})` : PROGRAM_LABEL}</option>}
             {TEMPLATE_KEYS.map((k) => <option key={k} value={k}>{TEMPLATES[k].label}</option>)}
           </select>
           {concept && <Button size="sm" variant="ghost" onClick={fromConcept}><RotateCcw className="w-4 h-4" />컨셉 치수로</Button>}
@@ -252,7 +294,8 @@ export default function MoldDesignStep({ project, concept, dev, change, user, on
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-2 min-w-0">
           <div className="relative">
-            <CadViewer parts={viewParts} motion={motion} tilt={tilt} explode={explode} section={section} selected={sel} onSelect={setSel} markers={markers} focus={focus} className="h-[440px] sm:h-[520px]" />
+            <CadViewer parts={viewParts} motion={motion} tilt={tilt} explode={explode} section={section} selected={sel} onSelect={setSel} markers={markers} focus={focus} className="h-[440px] sm:h-[520px]"
+              pinMode={pinMode} onPin={(p) => { setPin(p); setPinMode(false); }} apiRef={viewerApi} />
             {status.busy && !parts.length && <div className="absolute inset-0 grid place-items-center text-caption text-muted-foreground"><span className="inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />{status.label}</span></div>}
             {selPart && <div className="absolute left-3 top-3 max-w-[70%] rounded-lg bg-card/90 px-3 py-1.5 text-caption shadow-sm"><b>{selPart.name}</b> · {selPart.material}{selPart.mold ? ' · 사출' : ''}</div>}
           </div>
@@ -272,6 +315,7 @@ export default function MoldDesignStep({ project, concept, dev, change, user, on
               </label>
             ) : <p className="self-center text-micro text-muted-foreground">부품을 누르면 강조되고, 사출 부품이면 아래에 금형 점검이 열립니다.</p>}
           </div>
+          <CadEditPanel md={editMd} parts={parts} pin={pin} pinMode={pinMode} setPinMode={setPinMode} clearPin={() => setPin(null)} onApply={applyDesign} capture={() => viewerApi.current?.capture?.()} user={user} busy={status.busy} seed={seed} />
         </div>
 
         <div className="space-y-3">
@@ -352,6 +396,31 @@ export default function MoldDesignStep({ project, concept, dev, change, user, on
         </Card>
       </div>
 
+      {parts.length > 0 && (
+        <DfmPanel md={editMd} parts={parts} onApply={applyDesign} capture={() => viewerApi.current?.capture?.()} user={user} busy={status.busy} title={project.title}
+          onLocate={(it) => { if (it.point) setPin({ id: it.part_id, point: it.point, normal: [0, 0, 1] }); setSel(it.part_id); }} />
+      )}
+
+      {tolRows.length > 0 && (
+        <Card title="공차 · 맞춤 치수" icon={Ruler} tag="KS B ISO 2768-m">
+          <div className="grid gap-4 lg:grid-cols-2 text-caption">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead><tr className="border-b text-left text-micro text-muted-foreground"><th className="py-1 pr-2 font-medium">사출 부품</th><th className="py-1 pr-2 font-medium">크기 (일반 공차)</th><th className="py-1 font-medium text-right">수축률</th></tr></thead>
+                <tbody>{tolRows.map((r) => <tr key={r.id} className="border-b last:border-0"><td className="py-1 pr-2">{r.name}</td><td className="py-1 pr-2 tabular-nums">{r.size.map((v, i) => `${v}${r.tol[i] ? ` ±${r.tol[i]}` : ''}`).join(' × ')}</td><td className="py-1 text-right tabular-nums">{r.shrink != null ? `${r.shrink} %` : '확인'}</td></tr>)}</tbody>
+              </table>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead><tr className="border-b text-left text-micro text-muted-foreground"><th className="py-1 pr-2 font-medium">맞춤 치수</th><th className="py-1 pr-2 font-medium">값 mm</th><th className="py-1 font-medium">공차</th></tr></thead>
+                <tbody>{fits.map((f) => <tr key={f.item} className="border-b last:border-0"><td className="py-1 pr-2">{f.item}</td><td className="py-1 pr-2 tabular-nums">{f.value}</td><td className="py-1 tabular-nums">{f.tol}</td></tr>)}</tbody>
+              </table>
+            </div>
+          </div>
+          <p className="text-micro text-muted-foreground">"도면 PDF" 와 "금형 업체용 묶음"에 같은 값이 한·중으로 들어갑니다. 설계 초안 기준이므로 금형 발주 전 금형 업체와 확정하세요.</p>
+        </Card>
+      )}
+
       {selPart?.mold && (
         <Card title={`금형 점검 · ${selPart.name}`} icon={Factory} tag={selPart.material}>
           {!selMold?.report ? <p className="flex items-center gap-2 text-caption text-muted-foreground"><Loader2 className="w-3.5 h-3.5 animate-spin" />이 부품의 구배·언더컷·살두께를 계산하는 중…</p> : (
@@ -366,17 +435,17 @@ export default function MoldDesignStep({ project, concept, dev, change, user, on
               </div>
               <div className="space-y-3">
                 <MoldSummary result={selMold.result} report={selMold.report} />
-                <MoldIssueList items={selMold.report.items} lang="ko" onShow={(it) => { setMoldMode(MOLD_MODES.some(([m]) => m === it.mode) ? it.mode : 'all'); if (it.focus?.position) setMoldFocus({ position: it.focus.position, at: Date.now() }); else if (it.view) setMoldFocus({ view: it.view, at: Date.now() }); }} />
+                <MoldIssueList items={selMold.report.items} lang="ko" onFix={(it) => fixIssue(selPart, it)} onShow={(it) => { setMoldMode(MOLD_MODES.some(([m]) => m === it.mode) ? it.mode : 'all'); if (it.focus?.position) setMoldFocus({ position: it.focus.position, at: Date.now() }); else if (it.view) setMoldFocus({ view: it.view, at: Date.now() }); }} />
               </div>
             </div>
           )}
         </Card>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      {!standalone && <div className="flex flex-wrap gap-2">
         <MoldQuotePanel project={project} base={base} buildZip={moldZip} disabled={!parts.length || !!busy || status.busy}
           summary={{ count: moldParts.length, materials: [...new Set(moldParts.map((p) => p.material))].join('/'), weight: Math.round(moldParts.reduce((n, p) => n + (p.weight || 0), 0)) }} />
-      </div>
+      </div>}
 
       <p className="text-micro text-muted-foreground">치수 템플릿으로 만든 설계 초안입니다. 살두께·구배·분할·보스·리브·구멍은 사출 기준으로 들어가지만, 금형 발주 전에는 설계자가 공차·조립·강도를 검토하고 금형 업체가 금형 설계를 확정합니다. 계산은 모두 이 브라우저 안에서 합니다.</p>
     </div>

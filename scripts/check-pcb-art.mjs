@@ -201,13 +201,14 @@ ok('실제 기판 전체 검사가 빠르다 (부품 50여 개)', () => {
   const inner = makeZip([{ name: 'b/b.kicad_pcb', data: enc('(kicad_pcb B)') }]);
   const outer = makeZip([{ name: 'README.txt', data: enc('x') }, { name: 'a/a.kicad_pcb', data: enc('(kicad_pcb A)') }, { name: 'a/a-gerber.zip', data: makeZip([{ name: 'x.gbr', data: enc('G') }]) }, { name: 'inner.zip', data: inner }]);
   const got = await boardsFromZip(outer);
-  assert.deepEqual(got.map((x) => [x.name, x.text]), [['a/a.kicad_pcb', '(kicad_pcb A)'], ['inner.zip/b/b.kicad_pcb', '(kicad_pcb B)']], '거버 zip 은 열지 않는다');
+  // 기판 파일은 바이트로 돌려준다 (KiCad 말고 PADS·OPJ 도 열기 위해)
+  assert.deepEqual(got.map((x) => [x.name, new TextDecoder().decode(x.bytes)]), [['a/a.kicad_pcb', '(kicad_pcb A)'], ['inner.zip/b/b.kicad_pcb', '(kicad_pcb B)']], '거버 zip 은 열지 않는다');
   const raw = enc('(kicad_pcb D)'), def = zlib.deflateRawSync(raw), name = enc('d.kicad_pcb');
   const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(8, 8); lh.writeUInt32LE(def.length, 18); lh.writeUInt32LE(raw.length, 22); lh.writeUInt16LE(name.length, 26);
   const cd = Buffer.alloc(46); cd.writeUInt32LE(0x02014b50, 0); cd.writeUInt16LE(8, 10); cd.writeUInt32LE(def.length, 20); cd.writeUInt32LE(raw.length, 24); cd.writeUInt16LE(name.length, 28);
   const body = Buffer.concat([lh, name, def]);
   const eo = Buffer.alloc(22); eo.writeUInt32LE(0x06054b50, 0); eo.writeUInt16LE(1, 8); eo.writeUInt16LE(1, 10); eo.writeUInt32LE(46 + name.length, 12); eo.writeUInt32LE(body.length, 16);
-  assert.deepEqual((await boardsFromZip(new Uint8Array(Buffer.concat([body, cd, name, eo])))).map((x) => x.text), ['(kicad_pcb D)'], 'deflate 압축 zip (다른 도구가 만든 zip)');
+  assert.deepEqual((await boardsFromZip(new Uint8Array(Buffer.concat([body, cd, name, eo])))).map((x) => new TextDecoder().decode(x.bytes)), ['(kicad_pcb D)'], 'deflate 압축 zip (다른 도구가 만든 zip)');
   n++; console.log('✓ zip 에서 기판 파일 꺼내기: 무압축·deflate·안쪽 zip, 거버 zip 은 건너뜀');
 }
 

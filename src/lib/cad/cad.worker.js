@@ -6,7 +6,8 @@ import * as R from 'replicad';
 import { buildAssembly } from './builders.js';
 import { checkInterference } from './interference.js';
 import { skipPcbPair } from './pcbParts.js';
-import { MATERIALS, stepName } from './catalog.js';
+import { MATERIALS, stepName, DRAWING_VIEWS } from './catalog.js';
+import { buildStdParts } from './stdParts.js';
 
 let ready = null;
 let current = null; // 마지막으로 만든 조립 { parts: [{... shape}], motion, view: [{id, V, F}] }
@@ -19,7 +20,7 @@ function init() {
   return ready;
 }
 
-const DENSITY = { ...Object.fromEntries(Object.entries(MATERIALS).map(([k, m]) => [m.label, m.density])), 'PC 확산': 1.2, 'PC 유백': 1.2, '아연 다이캐스트': 6.6, 강판: 7.85, 스테인리스: 7.9, '알루미늄 1.5T×2': 2.7, MCPCB: 2.2, 'FR-4 1.6T': 1.85 };
+const DENSITY = { ...Object.fromEntries(Object.entries(MATERIALS).map(([k, m]) => [m.label, m.density])), 강철: 7.85, 황동: 8.5, 네오디뮴: 7.5, 전지: 2.6, 부품: 1.5, 'PC 확산': 1.2, 'PC 유백': 1.2, '아연 다이캐스트': 6.6, 강판: 7.85, 스테인리스: 7.9, '알루미늄 1.5T×2': 2.7, MCPCB: 2.2, 'FR-4 1.6T': 1.85 };
 
 function meshOf(shape, tolerance, angular) { // angular: 라디안
   const m = shape.mesh({ tolerance, angularTolerance: angular });
@@ -40,7 +41,11 @@ self.onmessage = async (event) => {
       await init();
       post({ id, progress: '솔리드 만드는 중' });
       const t0 = Date.now();
-      const asm = buildAssembly(R, data.template, data.params);
+      const asm = buildAssembly(R, data.template, data.params, data.program || null);
+      // 표준 부품(나사·자석·전지 등)은 템플릿·형상 프로그램 어디에나 덧붙인다
+      if (data.std?.length) asm.parts.push(...buildStdParts(R, data.std));
+      // 나사·인서트·너트(직접 넣은 것과 보강이 자동으로 넣은 것)는 간섭 검사에서 뺀다
+      asm.fasteners = new Set(asm.parts.filter((p) => p.fastener).map((p) => p.id));
       free(current);
       const view = [];
       const parts = asm.parts.map((p) => {
@@ -65,7 +70,8 @@ self.onmessage = async (event) => {
       // extra: 기판 부품 상자 (회로 단계 배치 결과). 기판이 속한 묶음을 따라 움직이게 group 을 맞춘다
       const pcbGroup = current.view.find((v) => v.id === 'pcb')?.group;
       const extra = (data.extra || []).map((e) => ({ ...e, group: pcbGroup }));
-      const r = checkInterference([...current.view, ...extra], { motion: current.motion, skip: skipPcbPair });
+      const fast = current.fasteners || new Set();
+      const r = checkInterference([...current.view, ...extra], { motion: current.motion, skip: (a, b) => skipPcbPair(a, b) || fast.has(a) || fast.has(b) });
       post({ id, done: true, result: r });
       return;
     }
@@ -74,6 +80,24 @@ self.onmessage = async (event) => {
       if (!p) throw new Error('부품을 찾을 수 없습니다');
       const m = meshOf(p.shape, data.tolerance || 0.05, 0.1);
       post({ id, done: true, result: { positions: m.V, indices: m.F } }, [m.V.buffer, m.F.buffer]);
+      return;
+    }
+    if (cmd === 'drawing') {
+      // 부품별 3면 정투영(위·앞·오른쪽): 보이는 선·숨은 선 SVG 경로와 범위 (도면용)
+      post({ id, progress: '도면 선 뽑는 중' });
+      const ids = new Set(data.ids || []);
+      const flat = (x) => (Array.isArray(x) ? x.flat(Infinity) : [x]).filter(Boolean);
+      const out = {};
+      for (const p of current.parts.filter((x) => ids.has(x.id))) {
+        const views = {};
+        for (const v of ['top', 'front', 'right']) {
+          const pr = R.drawProjection(p.shape, DRAWING_VIEWS[v]);
+          const bb = pr.visible.boundingBox.bounds;
+          views[v] = { vis: flat(pr.visible.toSVGPaths()), hid: flat(pr.hidden.toSVGPaths()), bb: [[bb[0][0], bb[0][1]], [bb[1][0], bb[1][1]]] };
+        }
+        out[p.id] = views;
+      }
+      post({ id, done: true, result: out });
       return;
     }
     if (cmd === 'step') {

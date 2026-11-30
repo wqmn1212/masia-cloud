@@ -8,7 +8,11 @@ import { defaultCadParams, topCutouts, solidcraftScript, mcpBrief, conceptBounds
 import { Simulator } from '../src/lib/circuit/solver.js';
 import { defaultRules, applyPress, effectiveLevels, describeRule } from '../src/lib/devkit/rules.js';
 import { createSim, stepSim, setInput, appWrite, appValues, runtimeHours, ocv, refill, turnDial, setClock, clockText, pivotClearance } from '../src/lib/devkit/deviceSim.js';
-import { shellParts, mainShellId, partParams, partCutouts } from '../src/lib/devkit/solidcraft.js';
+import { shellParts, mainShellId, partParams, partCutouts, housingScript, housingParams, housingBossSpots, housingSummary } from '../src/lib/devkit/solidcraft.js';
+import { existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { drawingSvg, pickScale } from '../src/lib/devkit/drawing.js';
 import { DEFAULT_SIM_PARAMS, SIM_PARAMS, caseThermal, monthlyCost } from '../src/lib/devkit/thermal.js';
 import { setParams, lampModes, lampModeText } from '../src/lib/devkit/deviceSim.js';
@@ -465,6 +469,137 @@ ok('설계 도면: A3 3면도·치수·구멍 표·표제란, 척도 자동, 글
   assert.deepEqual(pickScale(20, 15, 10), [5, '5:1']);
   assert.deepEqual(pickScale(600, 400, 900)[1], '1:10');
 });
+
+// ── 사출 상·하 케이스 스크립트 (solidcraft-cli 0.51 명령 규격) ──
+// 명령별로 쓰는 인자: `solidcraft-cli commands --id <명령>` 의 입력 규격에 있는 이름만
+const HOUSING_ALLOWED = {
+  'parameters.change': ['name', 'expression'],
+  'solid.box': ['corner', 'length', 'width', 'height', 'body_name', 'operation', 'targets'],
+  'solid.cylinder': ['base', 'axis', 'diameter', 'height', 'body_name', 'operation', 'targets'],
+  'solid.fillet': ['body', 'edges', 'radius'],
+  'solid.draft': ['body', 'faces', 'angle', 'neutral', 'pull'],
+  'solid.shell': ['body', 'faces', 'thickness'],
+  'solid.combine': ['target', 'tools', 'operation'],
+  'plastic.boss': ['body', 'name', 'position', 'direction', 'diameter', 'height', 'hole_diameter', 'hole_depth'],
+};
+const hhBox = { shape: 'box', width: 80, depth: 50, height: 30, wall: 2, corner: 6 };
+const hhCuts = [
+  { id: 'a', name: '버튼', face: 'top', kind: 'circle', x: 0, y: 0, d: 10 },
+  { id: 'b', name: '창', face: 'top', kind: 'rect', x: -20, y: 5, w: 16, h: 8 },
+  { id: 'c', name: 'USB', face: 'front', kind: 'rect', x: 10, z: -20, w: 9.5, h: 3.5 },
+  { id: 'd', name: 'LED', face: 'back', kind: 'circle', x: -10, z: -8, d: 3 },
+];
+const hhRound = { shape: 'round', width: 70, depth: 70, height: 50, wall: 2, corner: 0 };
+const hhRoundCuts = [{ id: 'a', name: '버튼', face: 'front', kind: 'circle', x: 0, z: -25, d: 8 }, { id: 'b', name: 'USB', face: 'back', kind: 'rect', x: 18, z: -40, w: 9.5, h: 3.5 }];
+
+ok('상·하 케이스 스크립트: 확인한 명령·인자만, 순서(필렛 → 구배 → 속 비우기 → 턱/홈 → 보스 → 구멍)', () => {
+  for (const [p, cuts] of [[hhBox, hhCuts], [hhRound, hhRoundCuts]]) {
+    const s = housingScript(p, cuts);
+    s.commands.forEach((c) => {
+      assert.ok(HOUSING_ALLOWED[c.command], c.command);
+      Object.keys(c.params).forEach((k) => assert.ok(HOUSING_ALLOWED[c.command].includes(k), `${c.command}.${k}`));
+    });
+    const idx = (name) => s.commands.findIndex((c) => c.command === name);
+    const last = (name) => s.commands.map((c) => c.command).lastIndexOf(name);
+    if (p.shape === 'box') assert.ok(s.commands.findIndex((c) => c.command === 'solid.fillet' && c.params.body === 'Upper') < idx('solid.draft'), '몸통 모서리 R 을 구배보다 먼저');
+    // 턱: 띠(Lip)를 따로 만들어 아래 케이스에 붙인다 (0.51 의 plastic.lip 은 원형·스플라인 테두리에서 실패)
+    const lipAt = s.commands.findIndex((c) => c.command === 'solid.combine' && c.params.tools[0] === 'Lip');
+    assert.equal(idx('plastic.lip'), -1);
+    assert.ok(last('solid.draft') < idx('solid.shell') && last('solid.shell') < lipAt && lipAt < idx('plastic.boss'));
+    assert.ok(!/NaN|undefined|null/.test(JSON.stringify(s)));
+  }
+});
+
+ok('상·하 케이스: 파팅·보스 자리·구배 방향·구멍 대상', () => {
+  const s = housingScript(hhBox, hhCuts);
+  const hp = housingParams(hhBox);
+  assert.equal(hp.split, 18); // 기본 파팅 = 높이 60 %
+  const boxes = s.commands.filter((c) => c.command === 'solid.box' && ['Lower', 'Upper'].includes(c.params.body_name));
+  assert.deepEqual(boxes.map((c) => [c.params.body_name, c.params.corner[2], c.params.height]), [['Lower', -30, 18], ['Upper', -12, 12]]);
+  const drafts = s.commands.filter((c) => c.command === 'solid.draft');
+  assert.deepEqual(drafts.map((c) => [c.params.body, c.params.pull[2], c.params.faces.length]), [['Lower', -1, 8], ['Upper', 1, 8]]);
+  assert.deepEqual(drafts[0].params.neutral, { origin: [0, 0, -12], normal: [0, 0, 1] });
+  const spots = housingBossSpots(hhBox);
+  assert.equal(spots.length, 4);
+  spots.forEach(([x, y]) => assert.ok(Math.abs(x) < 40 - 2 - 3 && Math.abs(y) < 25 - 2 - 3, `보스가 벽 안쪽 (${x}, ${y})`));
+  const bosses = s.commands.filter((c) => c.command === 'plastic.boss');
+  assert.equal(bosses.length, 8);
+  const [u, l] = bosses;
+  assert.deepEqual([u.params.body, u.params.direction, u.params.hole_diameter, u.params.position[2]], ['Upper', [0, 0, -1], 2.2, -2]);
+  assert.deepEqual([l.params.body, l.params.direction, l.params.hole_diameter, l.params.position[2]], ['Lower', [0, 0, 1], 2.8, -28]);
+  assert.ok(u.params.height + l.params.height < 30 - 4, '위·아래 보스 사이에 틈');
+  const cuts = s.commands.filter((c) => c.params.operation === 'cut' && c.params.targets && !(c.params.targets.length === 1 && c.params.targets[0] === 'Lower' && c.command === 'solid.cylinder' && c.params.axis === 'z'));
+  assert.deepEqual(cuts.map((c) => c.params.targets.join('+')), ['Upper', 'Upper', 'Lower', 'Upper']); // 윗면 2 · 앞면 USB(아래) · 뒷면 LED(위)
+  const usb = cuts[2];
+  assert.ok(usb.params.corner[1] < -25 && usb.params.corner[1] + usb.params.width > -23, '앞 벽을 관통');
+  // 턱 = 벽 가운데(76×46, R5) − 안쪽 벽보다 0.05 바깥(76.1−… R4.05) 띠, 파팅면 아래 0.3 mm 묻음. 홈 = 위 케이스를 턱보다 0.1 mm 크게
+  const lipBox = s.commands.find((c) => c.command === 'solid.box' && c.params.body_name === 'Lip');
+  assert.deepEqual([lipBox.params.corner, lipBox.params.length, lipBox.params.width, lipBox.params.height], [[-39, -24, -12.3], 78, 48, 'lip + 0.3 mm']);
+  const cutBox = s.commands.find((c) => c.command === 'solid.box' && c.params.body_name === 'Lip cut');
+  assert.deepEqual([cutBox.params.length, cutBox.params.width], [76.1, 46.1]);
+  const groove = s.commands.find((c) => c.command === 'solid.box' && c.params.body_name === 'Groove');
+  assert.deepEqual([groove.params.length, groove.params.width], [78.2, 48.2]);
+  assert.deepEqual(s.commands.filter((c) => c.command === 'solid.combine').map((c) => [c.params.target, c.params.tools[0], c.params.operation]), [['Lip', 'Lip cut', 'cut'], ['Lower', 'Lip', 'join'], ['Upper', 'Groove', 'cut']]);
+  const radii = s.commands.filter((c) => c.command === 'solid.fillet').map((c) => [c.params.body, c.params.radius]);
+  assert.deepEqual(radii, [['Lower', 6], ['Upper', 6], ['Lip', 5], ['Lip cut', 4.05], ['Groove', 5.1]]);
+});
+
+ok('상·하 케이스: 원통·좁은 몸통·얇은 벽·겹치는 구멍 안내', () => {
+  const r = housingScript(hhRound, hhRoundCuts);
+  assert.ok(!r.commands.some((c) => c.command === 'solid.fillet'));
+  // 원통: 턱 = Ø68 − Ø66.1 띠를 붙이고, 홈 = 위 케이스 Ø68.2 깎기
+  const rings = r.commands.filter((c) => c.command === 'solid.cylinder' && c.params.base[0] === 0 && c.params.base[1] === 0 && c.params.operation !== undefined && !['Lower', 'Upper'].includes(c.params.body_name));
+  assert.deepEqual(rings.map((c) => [c.params.operation, c.params.body_name || c.params.targets[0], c.params.diameter]), [['new', 'Lip', 68], ['new', 'Lip cut', 66.1], ['cut', 'Upper', 68.2]]);
+  const back = r.commands.filter((c) => c.command === 'solid.box' && c.params.operation === 'cut').at(-1);
+  assert.ok(back.params.corner[1] + back.params.width > Math.sqrt(35 ** 2 - 18 ** 2), '가운데서 벗어난 뒷면 구멍도 바깥까지');
+  const narrow = housingSummary({ shape: 'box', width: 18, depth: 14, height: 20, wall: 2, corner: 2 });
+  assert.equal(narrow.bosses, 0);
+  assert.ok(narrow.notes[0].includes('4개 중 0개'));
+  const thin = housingSummary({ ...hhBox, wall: 1 });
+  assert.equal(thin.lip, 0); assert.ok(thin.notes.some((t) => t.includes('맞물림 턱')));
+  assert.ok(!housingScript({ ...hhBox, wall: 1 }).commands.some((c) => c.params.body_name === 'Lip'));
+  // 모서리 R 이 살두께·구배에 비해 작으면 키운다 (R2, 살두께 2.5, 구배 2°, 높이 103 → 3.75 + 2.16 → R6)
+  const small = housingParams({ shape: 'box', width: 117, depth: 26, height: 103, wall: 2.5, corner: 2, draft: 2 });
+  assert.deepEqual([small.corner, small.corner_from], [6, 2]);
+  assert.ok(housingSummary({ shape: 'box', width: 117, depth: 26, height: 103, wall: 2.5, corner: 2, draft: 2 }).notes.some((t) => t.includes('R2') && t.includes('R6')));
+  assert.equal(housingParams({ ...hhBox, corner: 0 }).corner, 0, '각진 모서리는 그대로');
+  assert.equal(housingParams(hhBox).corner_from, null);
+  const clash = housingSummary(hhBox, [{ id: 'x', name: '큰 창', face: 'top', kind: 'rect', x: 30, y: 15, w: 10, h: 10 }]);
+  assert.ok(clash.notes.some((t) => t.includes('큰 창') && t.includes('보스'))); assert.equal(clash.bosses, 3, '겹친 보스 하나는 뺀다');
+  assert.deepEqual(housingSummary({ ...hhBox, bosses: 0 }).spots, []);
+  assert.equal(housingParams({ ...hhBox, split: 29.5 }).split, 18, '파팅이 너무 위면 기본값');
+  assert.equal(housingParams({ ...hhBox, split: 10 }).split, 10);
+});
+
+// solidcraft-cli 가 있으면 실제로 돌려 STEP 이 나오는지 본다 (없으면 건너뜀). SOLIDCRAFT_CLI 로 경로 지정
+const cli = process.env.SOLIDCRAFT_CLI || '/root/.cache/solidcraft/cli/0.51.2/solidcraft-cli';
+if (existsSync(cli)) {
+  ok('solidcraft-cli 로 상·하 케이스 실행 → STEP·닫힌 솔리드 2개', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sc-'));
+    try {
+      // 가습기 본체(구배 1.5° + R8: 0.51 의 턱 명령이 스플라인 테두리로 실패하던 조합), 물탱크(뚜껑 구멍이 보스 자리를 지남)도 같이 돌린다
+      const hh = { shape: 'box', width: 180, depth: 180, height: 110, wall: 2, corner: 8, split: 50, draft: 1.5, bosses: 2 };
+      const tank = { shape: 'round', width: 172, height: 150, wall: 2, split: 90, draft: 1.5 };
+      for (const [name, p, cuts] of [['box', hhBox, hhCuts], ['round', hhRound, hhRoundCuts], ['hh', hh, [{ id: 'a', name: '전원', face: 'front', kind: 'circle', x: 22, z: -48, d: 14 }]], ['tank', tank, [{ id: 'b', name: '뚜껑', face: 'top', kind: 'circle', x: -40, y: 40, d: 70 }]]]) {
+        writeFileSync(join(dir, `${name}.json`), JSON.stringify(housingScript(p, cuts)));
+        execFileSync(cli, ['run', join(dir, `${name}.json`), '--out', join(dir, `${name}.step`), '--param-check', 'strict', '--quiet'], { stdio: 'pipe', timeout: 120000 });
+        assert.ok(existsSync(join(dir, `${name}.step`)), `${name}.step`);
+        execFileSync(cli, ['eval', join(dir, `${name}.json`), '--json-out', join(dir, `${name}.eval.json`), '--quiet'], { stdio: 'pipe', timeout: 120000 });
+        const ev = JSON.parse(execFileSync('cat', [join(dir, `${name}.eval.json`)]).toString());
+        assert.deepEqual(ev.bodies.map((b) => [b.name, b.closed]), [['Lower', true], ['Upper', true]]);
+        const lo = ev.bodies[0].bbox;
+        assert.ok(Math.abs(lo.max[2] - (-p.height + housingParams(p).split + 1.2)) < 0.05, `${name}: 아래 케이스 턱이 파팅면 위로 1.2 mm`);
+        // 위·아래 케이스가 서로 파고들지 않는다 (턱이 홈에 들어감): 교집합이 비어야 한다
+        const ix = housingScript(p, cuts);
+        ix.commands.push({ command: 'solid.combine', params: { target: 'Lower', tools: ['Upper'], operation: 'intersect', keep_tools: true } });
+        writeFileSync(join(dir, `${name}.ix.json`), JSON.stringify(ix));
+        let empty = false;
+        try { execFileSync(cli, ['run', join(dir, `${name}.ix.json`), '--out', join(dir, `${name}.ix.step`), '--quiet'], { stdio: 'pipe', timeout: 120000 }); } catch (e) { empty = /intersection is empty/.test(String(e.stderr)); }
+        assert.ok(empty, `${name}: 위·아래 케이스 간섭 없음`);
+      }
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+} else console.log('- solidcraft-cli 가 없어 실제 실행 검산은 건너뜀');
 
 // ── 발열·소비전력·부품 값 수정 ──
 const heatSim = (params = {}, power = {}) => {

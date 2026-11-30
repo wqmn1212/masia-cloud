@@ -1,14 +1,14 @@
 // 고객과 공유하는 미팅 내용: 내부 정보(핀·부품·원가 세부·공장 견적)는 빼고 진행 단계·외장·기능 이름·결정 사항·할 일만 담는다.
 import { meetingSteps } from './meetingReport.js';
 import { FEATURE_KINDS } from './features.js';
-import { TEMPLATES } from '../cad/catalog.js';
+import { templateOf } from '../cad/catalog.js';
 
 const lines = (s) => String(s || '').split('\n').map((x) => x.replace(/^[-·]\s*/, '').trim()).filter(Boolean);
 
 export function shareSnapshot(project, dev, { concept, circuits = [] } = {}) {
   const m = dev.meeting || {};
   const md = dev.mold_design;
-  const T = md?.template ? TEMPLATES[md.template] : null;
+  const T = templateOf(md);
   const summary = [
     ...(T ? [`외장: ${T.label}${md.summary ? ` · 사출 부품 ${md.summary.parts.filter((p) => p.mold).length}개` : ''}`] : []),
     ...(T ? [`주요 치수: ${(T.params || []).filter((p) => md.params?.[p.key] != null).slice(0, 6).map((p) => `${p.label} ${md.params[p.key]}${p.unit ? ` ${p.unit}` : ''}`).join(', ')}`] : []),

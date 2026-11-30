@@ -92,6 +92,15 @@
     "offline_file_uri": {
       "type": "string",
       "description": "\uc885\uc774 \uacc4\uc57d \uc2a4\uce94\ubcf8 (\ube44\uacf5\uac1c)"
+    },
+    "template_key": {
+      "type": "string",
+      "description": "계약서 양식 키 (src/lib/contractTemplates.js). 비어 있으면 견적 기반 기본 양식"
+    },
+    "template_fields": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "양식 입력 값 (당사자·품목·금액·결제 조건 등). 다시 열어 고치고 본문을 새로 만들 때 쓴다"
     }
   },
   "required": [

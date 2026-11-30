@@ -1,4 +1,5 @@
 // 금형용 설계 템플릿 목록과 치수 항목 (화면용 — CAD 엔진을 끌어오지 않는다)
+import { programParams, cleanProgramParams } from './program.js';
 // 각 템플릿은 치수만 넣으면 살두께·상하 분할·구배·모서리 R·나사 보스·리브·구멍이 들어간 솔리드를 만든다 (builders.js).
 
 export const MATERIALS = {
@@ -192,3 +193,23 @@ export function handheldAsBox(p) {
   const corner = Math.max(2, Math.min(p.width / 2 - 1, 40));
   return { ...p, width: p.width, depth: p.length, corner, button_axis: 'y', pcb_w: Math.max(10, Math.round(p.width - 2 * p.wall - 8)), pcb_d: Math.max(10, Math.round(p.length - 2 * p.wall - 2 * corner * 0.6 - 4)) };
 }
+
+/** 사진·손그림에서 만든 형상 프로그램의 화면 이름 */
+export const PROGRAM_LABEL = '사진·스케치에서 만든 형상';
+
+/** 저장된 금형용 설계(dev.mold_design)의 형태 정보: 템플릿이든 형상 프로그램이든 { label, hint, params } */
+export function templateOf(md) {
+  if (md?.template === 'program') {
+    return { label: md.program_title ? `${md.program_title} (${PROGRAM_LABEL})` : PROGRAM_LABEL, hint: '사진·손그림·문장에서 AI 가 적은 도형 조립. 치수를 바꾸면 다시 만든다', params: programParams(md.program) };
+  }
+  return md?.template ? TEMPLATES[md.template] || null : null;
+}
+
+/** 템플릿·형상 프로그램 공통 치수 정리 */
+export function cleanAnyParams(template, params, program) {
+  return template === 'program' ? cleanProgramParams(program, params) : cleanParams(template, params);
+}
+
+/** 도면 3면 → replicad drawProjection 카메라 이름. replicad 의 'bottom' 이 위에서 내려다본 평면도(앞 −Y 가 아래),
+ *  'left' 가 +X 쪽에서 본 3각법 우측면도(앞이 왼쪽)다 (검산 check:quick-cad 가 구멍 위치로 확인한다) */
+export const DRAWING_VIEWS = { top: 'bottom', front: 'front', right: 'left' };

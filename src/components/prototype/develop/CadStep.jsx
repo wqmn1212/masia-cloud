@@ -8,7 +8,7 @@ import { toast } from '@/components/ui/use-toast';
 import ProtoFiles from '@/components/prototype/ProtoFiles';
 import ConceptCanvas from '@/components/prototype/concept/ConceptCanvas';
 import { Card, CopyButton, DownloadButton, CommandLine, CodeView, Field } from '@/components/prototype/develop/DevBits';
-import { defaultCadParams, solidcraftScript, mcpBrief, scriptFileName, cliCommand, MCP_SETUP, shellParts, mainShellId, partParams, partCutouts } from '@/lib/devkit/solidcraft';
+import { defaultCadParams, solidcraftScript, housingScript, housingParams, housingSummary, HOUSING_BOSS, mcpBrief, scriptFileName, cliCommand, MCP_SETUP, shellParts, mainShellId, partParams, partCutouts } from '@/lib/devkit/solidcraft';
 import { drawingSvg, drawingFileName, sizeText, posText } from '@/lib/devkit/drawing';
 import { errorText, uploadProtoFile, addProtoFiles, protoAction } from '@/lib/prototypeApi';
 
@@ -21,6 +21,9 @@ const OPTIONS = [
 ];
 
 const NUMS = [['width', '폭 (X)'], ['depth', '깊이 (Y)'], ['height', '높이 (Z)'], ['wall', '살두께'], ['corner', '모서리 R'], ['pocket', '윗면 자리 깊이']];
+// 사출 상·하 케이스 스크립트에만 쓰는 치수
+const HOUSING_NUMS = [['split', '파팅 높이 (바닥에서)', 'mm', 0.5], ['draft', '빼기 구배', '°', 0.5], ['lip', '맞물림 턱 높이 (0 = 없음)', 'mm', 0.1]];
+const SCRIPT_KINDS = [['housing', '사출 상·하 케이스 (구배·살두께·턱/홈·나사 보스·구멍)'], ['solid', '외형 몸통만 (속이 찬 덩어리 + 윗면·앞면 자리)']];
 
 // 2단계: 컨셉 → 파라메트릭 3D 도면. SolidCraft 를 세 가지 방식으로 쓴다
 export default function CadStep({ project, concept, dev, change, user, onSaved }) {
@@ -39,8 +42,11 @@ export default function CadStep({ project, concept, dev, change, user, onSaved }
   const skip = new Set(params.skip_cutouts || []);
   const cuts = allCuts.filter((c) => !skip.has(c.id));
   const outBase = scriptFileName(`${project.title}${params.part_name ? `-${params.part_name}` : ''}`);
-  const script = JSON.stringify(solidcraftScript(params, cuts), null, 2);
-  const brief = mcpBrief({ project, concept, params, cutouts: cuts, features: dev.features, outBase, otherParts: shells.filter((p) => p.id !== partId).map((p) => p.name) });
+  const scriptKind = params.script_kind === 'solid' ? 'solid' : 'housing';
+  const hp = housingParams(params);
+  const hs = scriptKind === 'housing' ? housingSummary(params, cuts) : null;
+  const script = JSON.stringify(scriptKind === 'housing' ? housingScript(params, cuts) : solidcraftScript(params, cuts), null, 2);
+  const brief = mcpBrief({ project, concept, params, cutouts: cuts, features: dev.features, outBase, otherParts: shells.filter((p) => p.id !== partId).map((p) => p.name), scriptKind });
   const today = new Date().toISOString().slice(0, 10);
   const drawing = useMemo(() => drawingSvg({ title: project.title, partName: params.part_name, material: params.material, params, cutouts: cuts, date: today, docNo: `${(dev.device_name || 'AEGIS').slice(0, 12)}-${today.replace(/-/g, '')}-${String(Math.max(1, shells.findIndex((p) => p.id === partId) + 1)).padStart(2, '0')}` }), [project.title, JSON.stringify(params), JSON.stringify(cuts), dev.device_name, partId, shells.length]);  
   const [drawingUrl, setDrawingUrl] = useState('');
@@ -103,12 +109,31 @@ export default function CadStep({ project, concept, dev, change, user, onSaved }
                 </select>
               </Field>
               <div className="grid grid-cols-2 gap-2">
-                {NUMS.filter(([k]) => !(params.shape === 'round' && (k === 'depth' || k === 'corner'))).map(([k, l]) => (
+                {NUMS.filter(([k]) => !(params.shape === 'round' && (k === 'depth' || k === 'corner')) && !(k === 'pocket' && scriptKind === 'housing')).map(([k, l]) => (
                   <Field key={k} label={`${k === 'width' && params.shape === 'round' ? '지름' : l} mm`}>
                     <Input type="number" min={0} step="0.5" value={params[k]} onChange={(e) => setParam(k, Math.max(0, Number(e.target.value) || 0))} className="h-9 tabular-nums" />
                   </Field>
                 ))}
               </div>
+              <Field label="스크립트 종류">
+                <select value={scriptKind} onChange={(e) => setParam('script_kind', e.target.value)} className="h-9 w-full rounded-md border bg-background px-2 text-label" aria-label="스크립트 종류">
+                  {SCRIPT_KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                </select>
+              </Field>
+              {scriptKind === 'housing' && (
+                <div className="grid grid-cols-2 gap-2">
+                  {HOUSING_NUMS.map(([k, l, u, st]) => (
+                    <Field key={k} label={`${l} ${u}`}>
+                      <Input type="number" min={0} step={st} value={hp[k]} onChange={(e) => setParam(k, Math.max(0, Number(e.target.value) || 0))} className="h-9 tabular-nums" />
+                    </Field>
+                  ))}
+                  <Field label="나사 보스">
+                    <select value={hp.bosses} onChange={(e) => setParam('bosses', Number(e.target.value))} className="h-9 w-full rounded-md border bg-background px-2 text-label" aria-label="나사 보스 수">
+                      {[0, 2, 4].map((n) => <option key={n} value={n}>{n ? `${n}개 (${HOUSING_BOSS.screw})` : '없음'}</option>)}
+                    </select>
+                  </Field>
+                </div>
+              )}
             </div>
           </div>
           {allCuts.length > 0 && (
@@ -199,12 +224,24 @@ export default function CadStep({ project, concept, dev, change, user, onSaved }
       {option === 'script' && (
         <div className="grid gap-4 lg:grid-cols-[360px_1fr]">
           <Card title="스크립트 실행" icon={FileCode2}>
-            <p className="text-caption text-muted-foreground">위 치수로 외장 몸통 → 세로 모서리 R → 윗면 조작부 자리까지 만드는 명령 목록입니다. 치수를 바꾸면 스크립트도 바로 바뀝니다.</p>
+            {hs ? (
+              <>
+                <p className="text-caption text-muted-foreground">위 치수로 바로 사출할 수 있는 위·아래 케이스 두 덩어리를 만듭니다. 치수를 바꾸면 스크립트도 바로 바뀝니다.</p>
+                <ul className="space-y-1 rounded-lg bg-secondary px-3 py-2 text-caption tabular-nums">
+                  <li>아래 케이스 {hs.split} mm · 위 케이스 {hs.upper} mm (파팅면에서 갈라짐)</li>
+                  <li>빼기 구배 {hs.draft}° · 살두께 {hp.wall} mm{params.shape !== 'round' && hs.corner > 0 ? ` · 모서리 R${hs.corner}` : ''}</li>
+                  <li>{hs.lip ? `맞물림 턱 ${hs.lip} mm (아래) + 홈 (위)` : '맞물림 턱 없음'}</li>
+                  <li>{hs.bosses ? `나사 보스 ${hs.bosses}곳: 위 Ø${HOUSING_BOSS.od}·구멍 Ø${HOUSING_BOSS.pilot}, 아래 통과 Ø${HOUSING_BOSS.through}·머리 자리 Ø${HOUSING_BOSS.head}` : '나사 보스 없음'}</li>
+                  <li>구멍·개구부 {hs.holes}곳 (윗면·앞면·뒷면 벽 관통)</li>
+                </ul>
+                {hs.notes.map((n) => <p key={n} className="text-caption text-warning-text">{n}</p>)}
+              </>
+            ) : <p className="text-caption text-muted-foreground">위 치수로 외장 몸통 → 세로 모서리 R → 윗면·앞면 자리까지 만드는 명령 목록입니다 (속이 찬 덩어리).</p>}
             <CommandLine label="스크립트를 받은 폴더에서" cmd={cliCommand(outBase)} />
             <ul className="list-disc space-y-1 pl-5 text-caption text-muted-foreground">
-              <li>SolidCraft 공개 예제에서 확인한 명령만 씁니다: 매개변수, 스케치(선·원), 돌출(추가·자르기), 필렛.</li>
-              <li>속 비우기(shell)·보스·리브·파팅은 방식 2 (AI 작업)나 설계자가 이어서 넣습니다.</li>
-              <li>처음 쓰는 SolidCraft 버전이면 한 번 실행해 모양을 확인하세요.</li>
+              <li>{hs ? 'solidcraft-cli 0.51 에서 명령 규격을 확인하고 직접 돌려 STEP 이 나오는 것을 확인한 명령만 씁니다: 상자·원기둥, 필렛, 구배, 속 비우기, 턱/홈, 보스.' : 'SolidCraft 공개 예제에서 확인한 명령만 씁니다: 매개변수, 스케치(선·원), 돌출(추가·자르기), 필렛.'}</li>
+              <li>{hs ? 'SolidCraft 에서 열면 기능 목록(타임라인)이 그대로 남아 살두께·턱·보스·구배를 매개변수로 바로 고칠 수 있습니다.' : '속 비우기(shell)·보스·리브·파팅은 방식 2 (AI 작업)나 설계자가 이어서 넣습니다.'}</li>
+              <li>리브·스냅 핏·게이트 위치는 금형 업체와 협의해 이어서 넣으세요.</li>
             </ul>
           </Card>
           <Card title={`${outBase}.json`} actions={<><CopyButton text={script} /><DownloadButton text={script} name={`${outBase}.json`} type="application/json" variant="default" /></>}>

@@ -4,7 +4,7 @@ import { useLanguage } from '@/lib/LanguageContext';
 import {
   LayoutDashboard, Factory, FileText, Shield, Users,
   Clock, Wrench, Package, ChevronLeft, ChevronRight, ChevronDown, Cloud, Calculator, ListChecks, Kanban,
-  ShieldCheck, ClipboardCheck, UserCog, BarChart3, KeyRound, Bot, FolderOpen, FileSignature, BookMarked, Boxes, Inbox, Images, BookOpen, Megaphone, CalendarOff, ScanSearch, Palette, Handshake, Ship, ScanBarcode, FolderKanban, Cpu, CircuitBoard, Layers, Archive, Briefcase, MailPlus } from 'lucide-react';
+  ShieldCheck, ClipboardCheck, UserCog, BarChart3, KeyRound, Bot, FolderOpen, FileSignature, BookMarked, Boxes, Inbox, Images, BookOpen, Megaphone, CalendarOff, ScanSearch, Palette, Handshake, Ship, ScanBarcode, FolderKanban, Cpu, CircuitBoard, Layers, Archive, Briefcase, MailPlus, Wand2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { canAccessPath, CLIENT_MENU_OPTIONS } from '@/lib/menuPermissions';
 import { getViewCompanyId, isDemoView } from '@/lib/clientView';
@@ -54,6 +54,7 @@ const STAFF_GROUPS = [
     key: 'dev', labelKey: 'nav.g.dev',
     items: [
       { path: '/prototypes', icon: Cpu, labelKey: 'nav.prototypes' },
+      { path: '/quick-cad', icon: Wand2, labelKey: 'nav.quickCad' },
       { path: '/circuit-lab', icon: CircuitBoard, labelKey: 'nav.circuitLab' },
       { path: '/pcb-studio', icon: Layers, labelKey: 'nav.pcbStudio' },
       { path: '/bom-extractor', icon: Boxes, labelKey: 'nav.bom' },

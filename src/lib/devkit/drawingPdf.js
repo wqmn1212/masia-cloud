@@ -27,3 +27,15 @@ export async function drawingPdfBlob(svg) {
   pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, SHEET.w, SHEET.h, undefined, 'FAST');
   return pdf.output('blob');
 }
+
+/** 여러 장의 도면 SVG → 한 PDF (A3 가로, 장마다 한 쪽) */
+export async function drawingsPdfBlob(svgs) {
+  const { jsPDF } = await import('jspdf');
+  const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3' });
+  for (const [i, svg] of svgs.entries()) {
+    if (i) pdf.addPage('a3', 'landscape');
+    const canvas = await svgToCanvas(svg);
+    pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, SHEET.w, SHEET.h, undefined, 'FAST');
+  }
+  return pdf.output('blob');
+}
