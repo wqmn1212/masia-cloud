@@ -39,6 +39,19 @@ function renderLine(line) {
   return `<div style="margin:3px 0;font-size:11px;line-height:1.75;color:#1e2a3b;">${text}</div>`;
 }
 
+// PDF 크기 목표(9MB)와 [축소 비율, JPEG 화질] 단계 — 앞 단계가 목표를 넘으면 다음 단계로 다시 만든다
+const PDF_TARGET_BYTES = 9 * 1024 * 1024;
+const PDF_PRESETS = [[1, 0.9], [1, 0.75], [0.75, 0.7], [0.6, 0.6]];
+
+function pageJpeg(canvas, shrink, quality) {
+  if (shrink === 1) return canvas.toDataURL('image/jpeg', quality);
+  const c = document.createElement('canvas');
+  c.width = Math.round(canvas.width * shrink);
+  c.height = Math.round(canvas.height * shrink);
+  c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', quality);
+}
+
 // returnFile: true 면 내려받지 않고 { base64, pages } 를 돌려준다 (전자서명 요청 때 서버에 올려 고정)
 export async function generateContractPDF(contract, { returnFile = false } = {}) {
   const PAGE_W = 794;
@@ -99,11 +112,18 @@ export async function generateContractPDF(contract, { returnFile = false } = {})
     });
     measure.remove();
 
-    const pdf = new jsPDF('p', 'mm', 'a4');
-    for (let i = 0; i < pageDivs.length; i++) {
-      const canvas = await html2canvas(pageDivs[i], { scale: 2, backgroundColor: '#ffffff', logging: false });
-      if (i > 0) pdf.addPage();
-      pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, 210, 297);
+    const canvases = [];
+    for (const div of pageDivs) canvases.push(await html2canvas(div, { scale: 2, backgroundColor: '#ffffff', logging: false }));
+
+    // 쪽 그림을 JPEG 로 넣는다 (PNG 는 쪽마다 수 MB). 그래도 크면 화질·크기를 단계적으로 낮춰 서명 요청 한도(10MB) 안에 맞춘다.
+    let pdf;
+    for (const [shrink, quality] of PDF_PRESETS) {
+      pdf = new jsPDF('p', 'mm', 'a4');
+      canvases.forEach((canvas, i) => {
+        if (i > 0) pdf.addPage();
+        pdf.addImage(pageJpeg(canvas, shrink, quality), 'JPEG', 0, 0, 210, 297);
+      });
+      if (pdf.output('arraybuffer').byteLength <= PDF_TARGET_BYTES) break;
     }
 
     if (returnFile) {
