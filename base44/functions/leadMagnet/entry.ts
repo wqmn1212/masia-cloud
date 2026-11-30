@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { appUrl } from '../../shared/emailLayout.ts';
+import { allowPublicMail } from '../../shared/publicMailGuard.ts';
 import { sentPatch } from '../../shared/salesMail.ts';
 import { normEmail, mimeMail, gmailSend, gmailToken, newToken } from '../../shared/outreach.ts';
 import {
@@ -127,7 +128,9 @@ export default async function (req: Request) {
       if (mine && Date.now() - Date.parse(mine.at) < PER_EMAIL_MS) return json({ ok: true, again: true, email_sent: true });
       if (recentLogs.filter((r: any) => new Date(Date.parse(r.at) + 9 * 3600000).toISOString().slice(0, 10) === todayKst).length >= (DAILY_CAP[m.kind] || 500)) return json({ error: '오늘 신청이 많아 잠시 마감했습니다. 내일 다시 신청해 주세요', code: 'limit' }, 429);
       const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim();
-      const r = await ingest(m, input, { source: `landing:${m.slug}${input.ref ? `:${input.ref}` : ''}`, ipHash: await sha(ip), ua: req.headers.get('user-agent') || '' });
+      // 자료 메일은 접속지·전체 발송 한도 안에서만 바로 보낸다 (넘으면 신청은 받고 직원이 '다시 보내기')
+      const send = await allowPublicMail(svc, req, 'lead_magnet', input.email);
+      const r = await ingest(m, input, { source: `landing:${m.slug}${input.ref ? `:${input.ref}` : ''}`, ipHash: await sha(ip), ua: req.headers.get('user-agent') || '', send });
       await bump(m, { signups: 1, opt_ins: input.marketing ? 1 : 0 });
       if (m.notify_email) {
         svc.integrations.Core.SendEmail({ to: m.notify_email, from_name: 'AEGIS', subject: `[자료 신청] ${input.name}${input.company ? ` · ${input.company}` : ''} — ${m.title}`, body: `<p>${[`이름: ${input.name}`, `회사: ${input.company || '-'}`, `이메일: ${input.email}`, `전화: ${input.phone || '-'}`, `광고 수신 동의: ${input.marketing ? '예' : '아니오'}`, input.idea ? `아이디어: ${input.idea}` : ''].filter(Boolean).map((l) => l.replace(/[<>&]/g, '')).join('<br>')}</p><p><a href="${appUrl(`/outreach?tab=leads&m=${m.id}`)}">신청자 보기</a></p>` }).catch(() => null);

@@ -27,6 +27,7 @@ export default function EmailProposalRow({ proposal, cards, onApply, onReject, b
 
       {open && (
         <div className="space-y-2 pl-8">
+          <p className="text-micro text-warning-text">외부 메일에서 AI가 뽑은 내용입니다. 원본 메일과 맞는지 확인한 뒤 적용하세요.</p>
           {proposal.summary && <p className="text-micro text-muted-foreground whitespace-pre-wrap">{proposal.summary}</p>}
           {proposal.client_requirements && (
             <div>

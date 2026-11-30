@@ -4,9 +4,10 @@ import { processMessageIds } from '../../shared/clientEmailProposals.ts';
 export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
-    // 로그인 사용자가 직접 호출하는 경우 마스터만 허용 (웹훅 워크플로 호출은 사용자 없음)
+    // 워크플로는 만든 사람(앱 관리자) 계정으로 부른다 — 로그인 없는 호출은 받지 않는다
     const user = await base44.auth.me().catch(() => null);
-    if (user && user.account_tier !== 'master') return Response.json({ error: 'Forbidden' }, { status: 403 });
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (user.account_tier !== 'master' && user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
     const body = await req.json();
     const raw = body?.data?.new_message_ids;
     const messageIds = (Array.isArray(raw) ? raw : [])

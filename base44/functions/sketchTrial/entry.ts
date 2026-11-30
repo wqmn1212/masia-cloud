@@ -6,6 +6,7 @@ import { applyIntake } from '../../shared/intakeServer.ts';
 import { linkCardAttachments } from '../../shared/privateAttachments.ts';
 import { emailLayout, p, facts, esc, heading, textToHtml, button } from '../../shared/emailLayout.ts';
 import { inquiryReceivedEmail } from '../../shared/inquiryEmail.ts';
+import { allowPublicMail } from '../../shared/publicMailGuard.ts';
 
 // 메인페이지 '스케치 → 디자인 시안 3장' 체험 — 비로그인 호출. 서버가 본사 팀과 한도를 정한다.
 // create : 연락처 + 스케치 한 장 → 문의 접수 목록에 '스케치 시안' 문의로 남기고 정면 시안 3장을 만든다
@@ -103,7 +104,7 @@ export default async function (req) {
       }
       try {
         const lang = lead.lang || 'ko';
-        await svc.integrations.Core.SendEmail({
+        if (await allowPublicMail(svc, req, 'sketch_trial', lead.email)) await svc.integrations.Core.SendEmail({
           to: lead.email, from_name: 'AEGIS',
           subject: lang === 'en' ? 'We received your request — AEGIS' : lang === 'zh' ? '已收到您的询价 — AEGIS' : '문의가 접수되었습니다 — AEGIS',
           body: inquiryReceivedEmail(lang, { company, typeLabel: lang === 'en' ? 'Development & production' : lang === 'zh' ? '开发·量产' : '개발·양산 의뢰', categories: [], quantity, attachments: attachments.length }),

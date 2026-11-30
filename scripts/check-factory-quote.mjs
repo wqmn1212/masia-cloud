@@ -86,8 +86,8 @@ const RAW = {
 };
 let llmCalls = 0;
 globalThis.__llm = async () => { llmCalls++; return RAW; };
-globalThis.fetch = async (url) => (String(url).startsWith('https://files.example/') ? new Response('품목,수량,단가\n본체,1,16000\n금형,5,200\n') : new Response('nope', { status: 404 }));
-globalThis.__signed = (uri) => `https://files.example/${uri.replace('private://', '')}?sig=1`;
+globalThis.fetch = async (url) => (String(url).startsWith('https://media.base44.com/') ? new Response('품목,수량,단가\n본체,1,16000\n금형,5,200\n') : new Response('nope', { status: 404 }));
+globalThis.__signed = (uri) => `https://media.base44.com/${uri.replace('private://', '')}?sig=1`;
 const quoteItems = F.cleanItems([{ kind: 'QUOTE', label_ko: '공장 견적서', label_cn: '报价单' }]);
 globalThis.__db = {
   TaskCard: [card], User: [STAFF, OTHER], Notification: [], ProjectAuditLog: [], Quotation: [], CardAttachment: [],
@@ -103,8 +103,11 @@ assert.equal((await call('importFactoryQuote', { request_id: 'fr1' })).status, 4
 globalThis.__user = { id: 'c', account_tier: 'client' };
 assert.equal((await call('importFactoryQuote', { request_id: 'fr1' })).status, 403);
 
-// 워크플로우(로그인 없음)로 읽기
+// 로그인 없는 호출은 받지 않는다
 globalThis.__user = null;
+assert.equal((await call('importFactoryQuote', { request_id: 'fr1' })).status, 401);
+// 워크플로우는 만든 사람(마스터) 계정으로 읽는다
+globalThis.__user = { id: 'm', account_tier: 'master', role: 'admin' };
 let r = await call('importFactoryQuote', { request_id: 'fr1' });
 assert.equal(r.status, 200, JSON.stringify(r.data));
 assert.equal(r.data.created, 1, JSON.stringify(r.data));

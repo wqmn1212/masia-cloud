@@ -26,7 +26,7 @@ globalThis.__llm = async () => ({ issuer: '예시관세사', bl_no: 'SZXICN-2610
 // ── 도착 비용 ──
 let r = await call('assistantDestCost', { action: 'find', card_query: '상판' });
 assert.deepEqual(r.data.shipments.map((s) => s.shipment_id), ['s1'], '도착했고 비어 있는 우리 팀 선적만');
-r = await call('assistantDestCost', { action: 'parse', file_url: 'https://files.example/invoice.pdf' });
+r = await call('assistantDestCost', { action: 'parse', file_url: 'https://media.base44.com/invoice.pdf' });
 assert.equal(r.data.shipment.shipment_id, 's1', 'B/L 로 우리 팀 선적을 찾는다 (남의 팀 선적은 제외)');
 assert.equal(r.data.ex_vat, 1902600); assert.equal(r.data.import_vat, 1512000); assert.deepEqual(r.data.warnings, []);
 assert.equal(globalThis.__db.Shipment[0].dest_cost_actual, undefined, 'parse 는 저장하지 않는다');
@@ -34,7 +34,7 @@ r = await call('assistantDestCost', { action: 'apply', shipment_id: 's9', actual
 assert.equal(r.status, 404, '남의 팀 선적 거부');
 r = await call('assistantDestCost', { action: 'apply', shipment_id: 's1', actual_ex_vat: -5 });
 assert.equal(r.status, 400);
-r = await call('assistantDestCost', { action: 'apply', shipment_id: 's1', actual_ex_vat: 1902600, actual_vat: 1512000, file_url: 'https://files.example/invoice.pdf', file_name: '정산서.pdf' });
+r = await call('assistantDestCost', { action: 'apply', shipment_id: 's1', actual_ex_vat: 1902600, actual_vat: 1512000, file_url: 'https://media.base44.com/invoice.pdf', file_name: '정산서.pdf' });
 assert.equal(r.data.ok, true); assert.equal(r.data.file_saved, true);
 const s1 = globalThis.__db.Shipment[0];
 assert.deepEqual([s1.dest_cost_actual, s1.dest_cost_actual_vat, s1.dest_cost_actual_by_name], [1902600, 1512000, '이호민 (AI 비서)']);
