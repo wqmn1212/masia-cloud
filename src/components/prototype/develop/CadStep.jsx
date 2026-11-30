@@ -229,7 +229,7 @@ export default function CadStep({ project, concept, dev, change, user, onSaved }
                 <p className="text-caption text-muted-foreground">위 치수로 바로 사출할 수 있는 위·아래 케이스 두 덩어리를 만듭니다. 치수를 바꾸면 스크립트도 바로 바뀝니다.</p>
                 <ul className="space-y-1 rounded-lg bg-secondary px-3 py-2 text-caption tabular-nums">
                   <li>아래 케이스 {hs.split} mm · 위 케이스 {hs.upper} mm (파팅면에서 갈라짐)</li>
-                  <li>빼기 구배 {hs.draft}° · 살두께 {hp.wall} mm{params.shape !== 'round' && Number(params.corner) > 0 ? ` · 모서리 R${params.corner}` : ''}</li>
+                  <li>빼기 구배 {hs.draft}° · 살두께 {hp.wall} mm{params.shape !== 'round' && hs.corner > 0 ? ` · 모서리 R${hs.corner}` : ''}</li>
                   <li>{hs.lip ? `맞물림 턱 ${hs.lip} mm (아래) + 홈 (위)` : '맞물림 턱 없음'}</li>
                   <li>{hs.bosses ? `나사 보스 ${hs.bosses}곳: 위 Ø${HOUSING_BOSS.od}·구멍 Ø${HOUSING_BOSS.pilot}, 아래 통과 Ø${HOUSING_BOSS.through}·머리 자리 Ø${HOUSING_BOSS.head}` : '나사 보스 없음'}</li>
                   <li>구멍·개구부 {hs.holes}곳 (윗면·앞면·뒷면 벽 관통)</li>

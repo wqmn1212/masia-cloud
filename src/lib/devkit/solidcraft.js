@@ -193,7 +193,12 @@ export function housingParams(params) {
   const p = { ...HOUSING_DEFAULTS, ...params };
   const height = num(p.height, 40), wall = Math.max(0.8, num(p.wall, 2));
   const split = num(p.split) > wall * 2 && num(p.split) < height - wall * 2 ? r1(p.split) : r1(height * 0.6);
-  return { ...p, wall, split, draft: Math.min(5, Math.max(0, num(p.draft, 1))), bosses: [0, 2, 4].includes(Number(p.bosses)) ? Number(p.bosses) : 4, lip: Math.min(3, Math.max(0, num(p.lip, 1.2))) };
+  const draft = Math.min(5, Math.max(0, num(p.draft, 1)));
+  // 모서리 R 이 살두께·구배에 비해 작으면 속 비우기·구배가 안 된다 (안쪽 R 이 0 아래로 내려가거나 구배 면이 닫힘).
+  // 금형 기준(바깥 R ≥ 살두께 × 1.5)과 구배로 줄어드는 양만큼은 키운다. 0 (각진 모서리) 은 그대로 둔다
+  const corner = num(p.corner, 0);
+  const cornerMin = p.shape !== 'round' && corner > 0 ? Math.ceil((1.5 * wall + Math.tan(rad(draft)) * Math.max(split, height - split)) * 2) / 2 : 0;
+  return { ...p, wall, split, draft, corner: Math.max(corner, cornerMin), corner_from: corner > 0 && corner < cornerMin ? corner : null, bosses: [0, 2, 4].includes(Number(p.bosses)) ? Number(p.bosses) : 4, lip: Math.min(3, Math.max(0, num(p.lip, 1.2))) };
 }
 
 /** 보스 자리 (XY, 몸통 중심 기준). 안쪽 둥근 모서리와 빼기 구배를 피해 모서리 쪽에 둔다 */
@@ -216,6 +221,15 @@ export function housingBossSpots(params) {
   }
   return spots.slice(0, p.bosses);
 }
+
+// 윗면 구멍이 나사 보스 자리를 지나면 보스가 잘려 조각이 떨어져 나간다 → 그 보스는 넣지 않는다
+const clashesTop = (c, [x, y]) => {
+  const rx = c.kind === 'circle' ? c.d / 2 : c.w / 2, ry = c.kind === 'circle' ? c.d / 2 : c.h / 2;
+  return Math.abs(x - c.x) < rx + HOUSING_BOSS.pinOd / 2 + 0.5 && Math.abs(y - c.y) < ry + HOUSING_BOSS.pinOd / 2 + 0.5;
+};
+const topCuts = (cutouts) => cutouts.filter((c) => (c.face || 'top') === 'top');
+/** 스크립트에 실제로 넣는 보스 자리 (윗면 구멍과 겹치는 자리는 뺀다) */
+export const housingUsedSpots = (params, cutouts = []) => housingBossSpots(params).filter((s) => !topCuts(cutouts).some((c) => clashesTop(c, s)));
 
 /**
  * ④ SolidCraft 스크립트: 사출 상·하 케이스 (구배·모서리 R·살두께·맞물림 턱/홈·나사 보스·구멍)
@@ -269,15 +283,39 @@ export function housingScript(params, cutouts = []) {
   cmd('solid.shell', { body: 'Lower', faces: [[0, 0, zs]], thickness: 'wall' });
   cmd('solid.shell', { body: 'Upper', faces: [[0, 0, zs]], thickness: 'wall' });
   // 맞물림: 아래 케이스 테두리 안쪽에 턱, 위 케이스에 같은 자리 홈 (살두께의 절반 폭)
+  // 턱 띠는 파팅면 아래로 LIP_SINK 만큼 벽 속에 묻어 붙인다 (면끼리만 맞닿으면 합치기가 거부된다). 안쪽 면은 안쪽 벽보다 0.05 mm 바깥
+  const LIP_SINK = 0.3;
+  // 0.51 의 턱·홈 명령(plastic.lip)은 파팅면 테두리가 직선·원호일 때만 되는데, 원형 테두리나 구배 + 모서리 R 조합에서는
+  // 크기에 따라 실패한다("pick the planar rim face", "a rim edge that is a spline"). 그래서 상자·원기둥을 붙이고 깎아 같은 모양을 만든다.
   if (p.lip > 0 && t >= 1.2) {
-    const rim = [0, r1(-D / 2 + t / 2), zs];
-    cmd('plastic.lip', { body: 'Lower', face: rim, width: r1(t / 2), height: 'lip' });
-    // 원형 테두리에는 홈(groove)을 낼 수 없어서(0.51 에서 "pick the planar rim face") 원판으로 안쪽 벽을 깎는다. 보스를 넣기 전이라 보스는 다치지 않는다
-    if (round) cmd('solid.cylinder', { base: [0, 0, r1(zs - 0.5)], axis: 'z', diameter: r1(W - t + 0.2), height: r1(p.lip + 0.7), operation: 'cut', targets: ['Upper'] });
-    else cmd('plastic.lip', { body: 'Upper', face: rim, width: r1(t / 2), height: 'lip', type: 'groove', gap: 0.1 });
+    const q = (v) => Math.round(v * 100) / 100;
+    if (round) {
+      // 턱: 지름 (W − t) 띠를 따로 만들어 아래 케이스에 붙인다 (아래 보스는 파팅면 아래라 다치지 않는다)
+      cmd('solid.cylinder', { base: [0, 0, q(zs - LIP_SINK)], axis: 'z', diameter: q(W - t), height: `lip + ${LIP_SINK} mm`, body_name: 'Lip', operation: 'new' });
+      cmd('solid.cylinder', { base: [0, 0, q(zs - 1)], axis: 'z', diameter: q(W - 2 * (t - 0.05)), height: q(p.lip + 2), body_name: 'Lip cut', operation: 'new' });
+      cmd('solid.combine', { target: 'Lip', tools: ['Lip cut'], operation: 'cut' });
+      cmd('solid.combine', { target: 'Lower', tools: ['Lip'], operation: 'join' });
+      // 홈: 위 케이스 안쪽 벽을 턱보다 0.1 mm 크게 깎는다. 보스를 넣기 전이라 보스는 다치지 않는다
+      cmd('solid.cylinder', { base: [0, 0, r1(zs - 0.5)], axis: 'z', diameter: q(W - t + 0.2), height: r1(p.lip + 0.7), operation: 'cut', targets: ['Upper'] });
+    } else {
+      // 모서리 R 사각 상자를 따로 만들어(body) 합치거나 뺀다. 파팅면에서는 구배가 0 이라 벽과 정확히 맞는다
+      const rbox = (name, inset, z0, h, r, hExpr = h) => {
+        const a = q(W / 2 - inset), b = q(D / 2 - inset), zm = q(z0 + h / 2);
+        cmd('solid.box', { corner: [-a, -b, z0], length: q(2 * a), width: q(2 * b), height: hExpr, body_name: name, operation: 'new' });
+        if (r > 0.05) cmd('solid.fillet', { body: name, edges: [[a, b, zm], [-a, b, zm], [-a, -b, zm], [a, -b, zm]], radius: q(Math.min(r, Math.min(a, b) - 0.05)) });
+      };
+      // 턱: 바깥 (벽 가운데) − 안쪽 (안쪽 벽) 띠를 아래 케이스에 붙인다
+      rbox('Lip', t / 2, q(zs - LIP_SINK), p.lip + LIP_SINK, rc - t / 2, `lip + ${LIP_SINK} mm`);
+      rbox('Lip cut', t - 0.05, q(zs - 1), q(p.lip + 2), rc - t + 0.05);
+      cmd('solid.combine', { target: 'Lip', tools: ['Lip cut'], operation: 'cut' });
+      cmd('solid.combine', { target: 'Lower', tools: ['Lip'], operation: 'join' });
+      // 홈: 위 케이스 안쪽 벽을 턱보다 0.1 mm 크게, 0.2 mm 깊게 깎는다. 보스를 넣기 전이라 보스는 다치지 않는다
+      rbox('Groove', q(t / 2 - 0.1), r1(zs - 0.5), r1(p.lip + 0.7), rc - t / 2 + 0.1);
+      cmd('solid.combine', { target: 'Upper', tools: ['Groove'], operation: 'cut' });
+    }
   }
   // 나사 보스: 위 케이스 천장에서 아래로(태핑), 아래 케이스 바닥에서 위로(통과) + 바닥 나사 머리 자리
-  const spots = housingBossSpots(p);
+  const spots = housingUsedSpots(p, cutouts);
   spots.forEach(([x, y], i) => {
     const hu = r1(up - t - 0.2), hl = r1(p.split - t - 0.3);
     cmd('plastic.boss', { body: 'Upper', name: `Boss U${i + 1}`, position: [x, y, r1(-t)], direction: [0, 0, -1], diameter: 'boss_od', height: hu, hole_diameter: HOUSING_BOSS.pilot, hole_depth: r1(Math.min(hu, 8)) });
@@ -311,18 +349,15 @@ export function housingScript(params, cutouts = []) {
 /** 상·하 케이스 스크립트 요약 (화면·지시서용) */
 export function housingSummary(params, cutouts = []) {
   const p = housingParams(params);
-  const spots = housingBossSpots(p);
+  const all = housingBossSpots(p), spots = housingUsedSpots(p, cutouts);
   return {
-    split: p.split, upper: r1(p.height - p.split), draft: p.draft, lip: p.lip > 0 && p.wall >= 1.2 ? p.lip : 0,
+    split: p.split, upper: r1(p.height - p.split), draft: p.draft, lip: p.lip > 0 && p.wall >= 1.2 ? p.lip : 0, corner: p.corner,
     bosses: spots.length, spots, holes: cutouts.length,
     notes: [
-      p.bosses && spots.length < p.bosses ? `안쪽 공간이 좁아 나사 보스를 ${p.bosses}개 중 ${spots.length}개만 넣었습니다.` : null,
+      p.bosses && all.length < p.bosses ? `안쪽 공간이 좁아 나사 보스를 ${p.bosses}개 중 ${all.length}개만 넣었습니다.` : null,
       p.lip > 0 && p.wall < 1.2 ? `살두께 ${p.wall} mm 로는 맞물림 턱을 넣기 어려워 뺐습니다.` : null,
-      ...cutouts.filter((c) => (c.face || 'top') === 'top').filter((c) => spots.some(([x, y]) => {
-        // 윗면 구멍이 나사 보스 자리를 지나면 보스가 잘린다
-        const rx = c.kind === 'circle' ? c.d / 2 : c.w / 2, ry = c.kind === 'circle' ? c.d / 2 : c.h / 2;
-        return Math.abs(x - c.x) < rx + HOUSING_BOSS.od / 2 && Math.abs(y - c.y) < ry + HOUSING_BOSS.od / 2;
-      })).map((c) => `윗면 ${c.name} 자리가 나사 보스와 겹칩니다. 구멍 위치나 보스 수를 바꾸세요.`),
+      p.corner_from ? `모서리 R${p.corner_from} 은 살두께·구배에 비해 작아 스크립트에서는 R${p.corner} 로 키웠습니다 (바깥 R 은 살두께의 1.5배 + 구배로 줄어드는 양 이상이어야 속 비우기·구배가 됩니다).` : null,
+      ...topCuts(cutouts).filter((c) => all.some((sp) => clashesTop(c, sp))).map((c) => `윗면 ${c.name} 자리가 나사 보스와 겹쳐 그 보스는 뺐습니다. 구멍 위치를 옮기거나 다른 고정 방식을 정하세요.`),
     ].filter(Boolean),
   };
 }
