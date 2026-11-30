@@ -12,6 +12,18 @@ const BLUE = [37, 99, 235], INK = [15, 23, 42], MUTED = [100, 116, 139], LINE = 
 const LOGO_URL = 'https://media.base44.com/images/public/6a0c1b56a385588fbd4454f5/b5bab8215_2x.png';
 const W = 210, H = 297, M = 15, CW = W - M * 2;
 
+// 제품 사진: 인쇄용 약 300dpi(최대 폭 약 126mm)로 넣고, 사진 한 장이 3MB 를 넘으면 단계적으로 줄인다 (PDF 10MB 이하 유지)
+const IMG_PRESETS = [[1800, 0.9], [1400, 0.86], [1000, 0.8]];
+const IMG_MAX_CHARS = 4 * 1024 * 1024; // base64 약 4MB ≈ 실제 3MB
+async function productImage(url) {
+  let img = null;
+  for (const [w, q] of IMG_PRESETS) {
+    img = await imageToJpeg(url, w, null, q).catch(() => null);
+    if (!img || img.data.length <= IMG_MAX_CHARS) return img;
+  }
+  return img;
+}
+
 export async function generateQuotationPDF(quotation) {
   const quotationId = typeof quotation === 'string' ? quotation : quotation?.id;
   const res = await base44.functions.invoke('getQuotationPresentation', { quotation_id: quotationId });
@@ -56,7 +68,7 @@ export async function generateQuotationPDF(quotation) {
   }
 
   if (p.product_image_url) {
-    const img = await imageToJpeg(p.product_image_url).catch(() => null);
+    const img = await productImage(p.product_image_url);
     if (img) {
       const ih = Math.min(55, (img.h / img.w) * CW * 0.7), iw = ih * (img.w / img.h);
       pdf.addImage(img.data, 'JPEG', (W - iw) / 2, y, iw, ih);

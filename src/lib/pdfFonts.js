@@ -22,7 +22,7 @@ export async function loadPdfFonts(pdf) {
   pdf.setFont('Nanum', 'normal');
 }
 
-export async function imageToJpeg(url, maxW = 900, crop = null) {
+export async function imageToJpeg(url, maxW = 900, crop = null, quality = 0.82) {
   const img = new Image();
   img.crossOrigin = 'anonymous';
   await new Promise((ok, fail) => { img.onload = ok; img.onerror = fail; img.src = url; });
@@ -36,6 +36,7 @@ export async function imageToJpeg(url, maxW = 900, crop = null) {
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, c.width, c.height);
+  ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
-  return { data: c.toDataURL('image/jpeg', 0.82), w: c.width, h: c.height };
+  return { data: c.toDataURL('image/jpeg', quality), w: c.width, h: c.height };
 }
