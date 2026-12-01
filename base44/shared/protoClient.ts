@@ -28,6 +28,8 @@ export function modelSnapshot(input: any) {
       device_name: str(dev.device_name, 60), supply_v: num(dev.supply_v), mcu: str(dev.mcu, 30), features,
       rules: plain(Array.isArray(dev.rules) ? dev.rules.slice(0, 200) : undefined), power: plain(dev.power), sim_params: plain(dev.sim_params),
       pivot: plain(dev.pivot), lid_part_id: dev.lid_part_id ? str(dev.lid_part_id, 80) : null,
+      // 기구 관절 (뚜껑·문·팬이 실제 축대로 움직이게). 시험 결과·부품 무게는 내부용이라 보내지 않는다
+      mech: Array.isArray(dev.mech?.joints) && dev.mech.joints.length ? { joints: plain(dev.mech.joints.slice(0, 40)) } : undefined,
     },
     parts,
     render_url: /^https:\/\//.test(String(input?.render_url || '')) ? String(input.render_url).slice(0, 1000) : '',

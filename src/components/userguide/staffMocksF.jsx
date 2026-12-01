@@ -131,6 +131,18 @@ export function WbDemoMock({ zh }) {
   );
 }
 
+export function WbMechMock({ zh }) {
+  return (
+    <Frame title={L(zh, '개발 워크벤치 → 동작 시뮬레이션 → 기구 관절 · 시험 작동', '开发工作台 → 动作仿真 → 机构关节 · 试运行')} badge={Ex(zh)}>
+      <Mark n={1}><div className="space-y-0.5 p-1"><div className="flex flex-wrap items-center gap-1"><span className="font-semibold">{L(zh, '기구 관절', '机构关节')}</span><Badge tone="blue">{L(zh, '자동 추정', '自动识别')}</Badge><Btn>{L(zh, '자동으로 찾기', '自动查找')}</Btn><Btn primary>{L(zh, '이대로 저장', '按此保存')}</Btn></div><div className="text-muted-foreground">{L(zh, '상단 뚜껑 열기 · 힌지 · 뚜껑 조작 / 사료 트레이 빼기 · 슬라이드 / 배출 플랩 · 서보 각도', '打开顶盖 · 铰链 · 盖子操作 / 拉出料盘 · 滑动 / 出料挡板 · 舵机角度')}</div></div></Mark>
+      <Mark n={2} className="mt-1.5"><div className="flex flex-wrap items-center gap-1 p-1"><span className="text-muted-foreground">{L(zh, '움직이게 하는 것', '驱动方式')}</span><Badge>{L(zh, '직접', '手动')}</Badge><Badge>{L(zh, '뚜껑 조작', '盖子操作')}</Badge><Badge tone="blue">{L(zh, '배출 플랩 (각도)', '出料挡板（角度）')}</Badge></div></Mark>
+      <Mark n={3} className="mt-1.5"><div className="space-y-1 p-1"><div className="text-destructive">{L(zh, '60°에서 배출 플랩 ↔ 사료 트레이 1 mm 겹침 (걸림 없이 0° ~ 57.5°)', '60°时 出料挡板 ↔ 料盘 重叠1 mm（无干涉 0° ~ 57.5°）')}</div><div className="flex flex-wrap items-center gap-1 rounded bg-warning/10 px-1 py-0.5 text-warning-text">{L(zh, '힌지 축을 앞으로 6 mm 옮기면 0° ~ 90° 걸림 없음', '铰链轴向前移6 mm则 0° ~ 90° 无干涉')}<Btn>{L(zh, '적용', '应用')}</Btn></div></div></Mark>
+      <Mark n={4} className="mt-1.5"><div className="flex flex-wrap items-center gap-1 p-1"><Badge>{L(zh, '추정 무게 914 g', '估算重量 914 g')}</Badge><Badge tone="blue">{L(zh, '닫힘 앞 29.7°', '关闭 前 29.7°')}</Badge><Badge tone="blue">{L(zh, '다 연 상태 앞 29.2°', '全开 前 29.2°')}</Badge></div></Mark>
+      <Mark n={5} className="mt-1.5"><div className="space-y-0.5 p-1"><div className="flex flex-wrap items-center gap-1"><Btn primary>{L(zh, '시험 작동 시작', '开始试运行')}</Btn><Badge tone="green">{L(zh, '합격 8', '合格 8')}</Badge><Badge tone="red">{L(zh, '불합격 1', '不合格 1')}</Badge><Btn>3D</Btn></div><div className="text-muted-foreground">{L(zh, '버튼 동작 · 안전 조건 · 1시간 연속 · 배터리 · USB 0.5 A', '按键动作 · 安全条件 · 连续1小时 · 电池 · USB 0.5 A')}</div></div></Mark>
+    </Frame>
+  );
+}
+
 export function TeardownMock({ zh }) {
   return (
     <Frame title={L(zh, '컨셉 스튜디오 · 워크벤치 → 작동 원리', '概念工作室 · 工作台 → 工作原理')} badge={Ex(zh)}>

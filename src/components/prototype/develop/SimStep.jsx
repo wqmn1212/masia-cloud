@@ -16,8 +16,13 @@ import { hhmm } from '@/lib/devkit/rules';
 import { DEFAULT_SIM_PARAMS } from '@/lib/devkit/thermal';
 import { mainShellId, partParams } from '@/lib/devkit/solidcraft';
 import { PowerPanel, HeatPanel, PartParamsPanel } from '@/components/prototype/develop/PowerHeatPanels';
+import MechPanel from '@/components/prototype/develop/MechPanel';
+import TestRunPanel from '@/components/prototype/develop/TestRunPanel';
+import { suggestJoints, normalizeJoint, homeValue } from '@/lib/devkit/mechanism';
+import { actorName } from '@/lib/prototypeApi';
 
 const SPEEDS = [1, 10, 60, 600];
+const EMPTY = Object.freeze({}); // 빈 값도 같은 객체로 (다시 그릴 때 계산이 반복되지 않게)
 const BOOL_TEXT = { button: ['—', '눌림'], lid: ['닫힘', '열림'], tilt: ['바로 섬', '기울어짐'], water: ['물 있음', '물 부족'], switch: ['꺼짐', '켜짐'] };
 const minus = (t, min) => { const m = (hhmm(t) - min + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 const fmtA = (i) => (i >= 1 ? `${i.toFixed(2)} A` : `${Math.round(i * 1000)} mA`);
@@ -26,7 +31,7 @@ const unit = (f) => FEATURE_KINDS[f.kind]?.ble.unit || '';
 
 // 6단계: 동작 시뮬레이션 — 전원·버튼·뚜껑·기울기·센서·앱 명령을 넣으면 규칙대로 움직이고 전압·전류·온도를 계산한다
 // viewer: 고객 포털 보기 (설정 편집 칸 숨김, 바꾼 값은 저장 안 됨). pin: 위치 의견 {mode, onPick, pins}
-export default function SimStep({ concept, dev, change, viewer = false, pin = null }) {
+export default function SimStep({ concept, dev, change, viewer = false, pin = null, user = null }) {
   const features = dev.features || [];
   const rules = useMemo(() => validRules(dev.rules ?? defaultRules(features), features), [dev.rules, features]);
   const power = useMemo(() => ({ ...defaultPower(features), ...(dev.power || {}) }), [dev.power, features]);
@@ -45,6 +50,17 @@ export default function SimStep({ concept, dev, change, viewer = false, pin = nu
   const usingFallback = !conceptParts?.length;
   const lidPartId = usingFallback ? 'lid-plate' : (dev.lid_part_id ?? findLidPart(conceptParts)?.id ?? null);
   const links = useMemo(() => simLinks(features, parts, usingFallback), [features, parts, usingFallback]);
+  // 기구 관절: 저장된 것이 없으면 부품 이름·위치로 자동 추정 (고치면 저장)
+  const mech = dev.mech || {};
+  const autoJoints = useMemo(() => (usingFallback && !features.length ? [] : suggestJoints(parts, features, { links, lidPartId })), [parts, features, links, lidPartId, usingFallback]);
+  const savedJoints = Array.isArray(mech.joints) ? mech.joints : null;
+  const joints = useMemo(() => (savedJoints || autoJoints).map(normalizeJoint), [savedJoints, autoJoints]);
+  const [hits, setHits] = useState([]);
+  const [view, setView] = useState(null); // 시험 결과 3D 로 보기 {pose, marks}
+  const viewRef = useRef(null);
+  const setMech = (patch) => change?.((d) => ({ mech: { ...(d.mech || {}), ...patch } }));
+  const testDev = useMemo(() => ({ ...dev, features, rules, power }), [dev, features, rules, power]); // 0.1초마다 다시 그려도 시험 계획은 그대로
+  const testParts = useMemo(() => (usingFallback ? [] : parts), [usingFallback, parts]);
 
   const simRef = useRef(null);
   const [, setFrame] = useState(0);
@@ -68,9 +84,8 @@ export default function SimStep({ concept, dev, change, viewer = false, pin = nu
   }, [running, speed]);
 
   const s = simRef.current;
-  if (!features.length) return <Card title="동작 시뮬레이션" icon={Cpu}><p className="text-caption text-muted-foreground">3단계에서 기능을 먼저 추가하세요. 버튼·센서·구동부를 넣으면 전원과 함께 실제처럼 움직여 볼 수 있습니다.</p></Card>;
+  if (!features.length && usingFallback) return <Card title="동작 시뮬레이션" icon={Cpu}><p className="text-caption text-muted-foreground">3단계에서 기능을 먼저 추가하세요. 버튼·센서·구동부를 넣으면 전원과 함께 실제처럼 움직여 볼 수 있습니다. 컨셉 3D 가 있으면 기능 없이도 뚜껑·문·서랍 같은 기구 움직임과 넘어짐을 시험할 수 있습니다.</p></Card>;
   if (!s) return null;
-
   // 조작: 누르는 순간을 놓치지 않게 바로 한 칸 계산한다
   const press = (id, on) => { setInput(s, { pressed: { ...s.input.pressed, [id]: on } }); stepSim(s, 0.02); setFrame((n) => n + 1); };
   const setLid = (v) => { setInput(s, { lid: v }); stepSim(s, 0.02); setFrame((n) => n + 1); };
@@ -92,11 +107,29 @@ export default function SimStep({ concept, dev, change, viewer = false, pin = nu
   const clearance = dev.pivot ? pivotClearance(dev.pivot, s.input.pivot || 0) : null;
   const blockedName = (id) => (s.blockedBy[id] ? '안전 조건으로 꺼짐' : '');
 
-  return (
-    <div className="space-y-4">
-      <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
-        <div className="relative min-h-[460px] overflow-hidden rounded-xl border bg-gradient-to-b from-secondary to-card">
-          <SimCanvas parts={parts} links={links} lidPartId={lidPartId} simRef={simRef} onPress={press} onLid={() => setLid(s.input.lid > 0.5 ? 0 : 1)} onSwitch={flip} pivot={dev.pivot} pinMode={!!pin?.mode} onPickPart={pin?.onPick} pins={pin?.pins} onHover={pin?.onHover} />
+  // 직접 움직이는 관절: 슬라이더 값, 3D 에서 그 부품을 누르면 열림 ↔ 닫힘
+  const setJoint = (id, v) => { setInput(s, { joints: { ...(s.input.joints || {}), [id]: v } }); setFrame((n) => n + 1); };
+  const toggleJoint = (id) => {
+    const j = joints.find((x) => x.id === id);
+    if (!j) return;
+    if (j.type === 'spin') { setJoint(id, (s.input.joints?.[id] || 0) > 0 ? 0 : 60); return; }
+    const cur = s.input.joints?.[id] ?? homeValue(j);
+    setJoint(id, Math.abs(cur - j.max) < Math.abs(cur - j.min) ? j.min : j.max);
+  };
+  const saveJoints = (next) => setMech({ joints: next });
+  const fixJoint = (id, patch) => saveJoints(joints.map((j) => (j.id === id ? { ...j, ...patch } : j)));
+  const showResult = (v) => { setView(v); viewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+  const canvas = (
+    <div ref={viewRef} className="relative min-h-[460px] overflow-hidden rounded-xl border bg-gradient-to-b from-secondary to-card">
+      <SimCanvas parts={parts} links={links} lidPartId={lidPartId} simRef={simRef} onPress={(id, on) => press(id, on)} onLid={() => setLid(s.input.lid > 0.5 ? 0 : 1)} onSwitch={(id) => flip(id)} pivot={dev.pivot} pinMode={!!pin?.mode} onPickPart={pin?.onPick} pins={pin?.pins} onHover={pin?.onHover}
+        joints={joints} pose={view?.pose} marks={view?.marks} onCollide={setHits} onJoint={toggleJoint} />
+      {view && (
+        <div className="absolute inset-x-3 top-12 z-10 mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-2 rounded-full bg-card/95 px-3 py-1.5 text-caption shadow backdrop-blur">
+          <span>시험 결과 자세 · <span className="text-warning-text">주황 관련 부품</span> · <span className="text-destructive">빨강 닿는 곳</span></span>
+          <Button size="sm" variant="outline" className="h-7" onClick={() => setView(null)}>원래대로</Button>
+        </div>
+      )}
+      {features.length > 0 && (<>
           <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap gap-1.5">
             <span className={`rounded-full px-2.5 py-1 text-caption font-medium backdrop-blur ${s.mcu.on ? 'bg-success/15 text-success-text' : 'bg-destructive/15 text-destructive'}`}>{s.mcu.on ? 'MCU 동작' : 'MCU 꺼짐·재부팅'}</span>
             <span className="rounded-full bg-card/85 px-2.5 py-1 text-caption tabular-nums backdrop-blur">입력 {s.rails.vin.toFixed(2)} V · {fmtA(s.rails.i)}</span>
@@ -114,7 +147,33 @@ export default function SimStep({ concept, dev, change, viewer = false, pin = nu
           {pin?.mode
             ? <p className="pointer-events-none absolute right-3 top-3 max-w-[240px] rounded-lg bg-primary px-2.5 py-1.5 text-micro text-primary-foreground">의견을 남길 곳을 누르세요. 드래그는 회전입니다.</p>
             : <p className="pointer-events-none absolute right-3 top-3 hidden max-w-[220px] rounded-lg md:block bg-card/85 px-2.5 py-1.5 text-micro text-muted-foreground backdrop-blur">{usingFallback ? '컨셉이 없어 기본 상자 모형으로 보여 줍니다. ' : ''}파란 버튼 부품을 누르고 있으면 눌림, 뚜껑을 누르면 열림·닫힘. 드래그로 회전.</p>}
-        </div>
+      </>)}
+    </div>
+  );
+  const mechSection = (
+    <div className={`grid gap-4 ${viewer ? '' : 'xl:grid-cols-2'}`}>
+      <MechPanel parts={parts} features={features} links={links} lidPartId={lidPartId} joints={joints} auto={!savedJoints} onChange={viewer ? null : saveJoints}
+        s={s} onValue={setJoint} hits={hits} mass={mech.mass_g || EMPTY}
+        onMass={viewer ? null : (id, g) => setMech({ mass_g: Object.fromEntries(Object.entries({ ...(mech.mass_g || {}), [id]: g }).filter(([, v]) => v != null)) })} />
+      {!viewer && (
+        <TestRunPanel dev={testDev} parts={testParts} joints={joints} simParams={simParams} mass={mech.mass_g || EMPTY} targets={mech.targets || EMPTY}
+          onTargets={(p) => setMech({ targets: { ...(mech.targets || {}), ...p } })} lastRun={mech.last_run}
+          onSave={(run) => setMech({ last_run: { ...run, by: user ? actorName(user) : '' } })} onShow={showResult} onFix={fixJoint} />
+      )}
+    </div>
+  );
+  if (!features.length) return (
+    <div className="space-y-4">
+      <Card title="동작 시뮬레이션" icon={Cpu}><p className="text-caption text-muted-foreground">기능이 아직 없어 기구 움직임(뚜껑·문·서랍·팬)과 넘어짐만 시험합니다. 3단계에서 버튼·센서·구동부를 넣으면 전원과 함께 동작까지 시험할 수 있습니다.</p></Card>
+      {canvas}
+      {mechSection}
+    </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
+        {canvas}
 
         <div className="space-y-3">
           <Card title="조작" icon={Hand}>
@@ -214,6 +273,8 @@ export default function SimStep({ concept, dev, change, viewer = false, pin = nu
           )}
         </div>
       </div>
+
+      {mechSection}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <PowerPanel s={s} />

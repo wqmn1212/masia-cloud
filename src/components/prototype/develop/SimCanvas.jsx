@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildConceptGroup, disposeGroup } from '@/lib/conceptScene';
 import { lightSpec } from '@/lib/devkit/features';
 import { clockText } from '@/lib/devkit/deviceSim';
+import { normalizeJoint, jointFrames, partOwners, driveValue, makeChecker, homeValue } from '@/lib/devkit/mechanism';
 
 const rad = (d) => (d * Math.PI) / 180;
 /** 색온도(K) → RGB (근사) */
@@ -35,10 +36,13 @@ function drawClock(ctx, text, on, base) {
  */
 // pins: [{point, color?, resolved?, active?}] 위치 점, onHover({part_id, point}|null): 실시간 리뷰 커서
 // night: 방을 어둡게 해 빛이 잘 보이게 (고객 시연), camera: 처음 보는 방향 [x, y, z] (앞 = +z)
-export default function SimCanvas({ parts, links, lidPartId, simRef, onPress, onLid, onSwitch, pivot, pinMode = false, onPickPart, pins, onHover, night = false, camera: camDir = null }) {
+// joints: 기구 관절 (mechanism.js) — 뚜껑·서보·모터·릴레이·버튼·직접 조작 값으로 부품을 실제 축대로 움직이고, 닿는 부품을 빨갛게 표시한다
+// pose: {joint_id: 값} 이 있으면 그 자세로 고정 (시험 결과 '3D 로 보기'), marks: 강조할 부품 id, onCollide(hits), onJoint(joint_id): 직접 조작 관절 부품을 눌렀을 때
+// checkHits: 닿는 부품 검사·빨간 표시 (고객 시연 화면은 끈다)
+export default function SimCanvas({ parts, links, lidPartId, simRef, onPress, onLid, onSwitch, pivot, pinMode = false, onPickPart, pins, onHover, night = false, camera: camDir = null, joints = null, pose = null, marks = null, onCollide = null, onJoint = null, checkHits = true }) {
   const hostRef = useRef(null);
   const cb = useRef({});
-  cb.current = { links, lidPartId, onPress, onLid, onSwitch, pinMode, onPickPart, onHover, night };
+  cb.current = { links, lidPartId, onPress, onLid, onSwitch, pinMode, onPickPart, onHover, night, joints, pose, marks, onCollide, onJoint, checkHits };
   const drawPinsRef = useRef(null);
   const pinsRef = useRef(pins);
   pinsRef.current = pins;
@@ -115,7 +119,20 @@ export default function SimCanvas({ parts, links, lidPartId, simRef, onPress, on
     });
     const center = built.center.clone();
     const meshToId = new Map(built.items.map((it) => [it.mesh, it.id]));
-    built.items.forEach((it) => { it.baseColor = it.mesh.material.color.clone(); it.mesh.material.depthWrite = true; });
+    built.items.forEach((it) => { it.baseColor = it.mesh.material.color.clone(); it.mesh.material.depthWrite = true; it.homeQ = it.mesh.quaternion.clone(); });
+    // 기구 관절: 관절 목록이 바뀌면 다시 준비한다 (장면은 그대로)
+    const mech = { key: '', joints: [], owners: new Map(), st: {}, checker: null, lastCheck: 0, hits: [], hitKey: '', moved: new Set(), painted: new Set(), shown: {}, xray: false };
+    const syncMech = () => {
+      const raw = cb.current.joints || [];
+      const key = JSON.stringify(raw);
+      if (key === mech.key) return;
+      mech.key = key;
+      mech.joints = raw.map(normalizeJoint).filter((j) => j.part_ids.some((id) => items.has(id) && !pivot?.part_ids?.includes(id)));
+      mech.owners = partOwners(mech.joints);
+      mech.checker = null; mech.hitKey = '';
+      if (mech.hits.length) { mech.hits = []; cb.current.onCollide?.([]); }
+    };
+    const tq = new THREE.Quaternion(), tm = new THREE.Matrix4();
     // 고객 위치 의견 표시: 부품 위 점 (부품 좌표계 = built.group 기준)
     const markers = new THREE.Group();
     built.group.add(markers);
@@ -156,9 +173,14 @@ export default function SimCanvas({ parts, links, lidPartId, simRef, onPress, on
       const link = cb.current.links?.[id];
       if (link?.kind === 'button' || link?.kind === 'encoder') return { type: 'button', id: link.feature_id };
       if (link?.kind === 'switch') return { type: 'switch', id: link.feature_id };
+      // 관절로 움직이는 부품: 뚜껑 조작 관절이면 뚜껑, 직접 조작 관절이면 열고 닫기
+      const j = jointOf(id);
+      if (j?.drive === 'lid') return { type: 'lid' };
+      if (j && (j.drive || 'manual') === 'manual' && cb.current.onJoint) return { type: 'joint', id: j.id };
       if (id === cb.current.lidPartId) return { type: 'lid' };
       return null;
     };
+    const jointOf = (pid) => { const js = mech.joints; const owner = mech.owners.get(pid); return owner ? js.find((j) => j.id === owner) : null; };
     let holding = null;
     const down = (e) => {
       if (cb.current.pinMode) {
@@ -177,6 +199,7 @@ export default function SimCanvas({ parts, links, lidPartId, simRef, onPress, on
       if (p.type === 'button') { holding = p.id; cb.current.onPress?.(p.id, true); }
       if (p.type === 'lid') cb.current.onLid?.();
       if (p.type === 'switch') cb.current.onSwitch?.(p.id);
+      if (p.type === 'joint') cb.current.onJoint?.(p.id);
     };
     const up = () => { if (holding) cb.current.onPress?.(holding, false); holding = null; controls.enabled = true; };
     let lastHover = 0;
@@ -208,8 +231,9 @@ export default function SimCanvas({ parts, links, lidPartId, simRef, onPress, on
         pivot.rotation.x += (rad(s.input.tilt.pitch) - pivot.rotation.x) * 0.2;
         pivot.rotation.z += (rad(-s.input.tilt.roll) - pivot.rotation.z) * 0.2;
         tilt.rotation.x += (rad(s.input.pivot || 0) - tilt.rotation.x) * 0.2;
+        syncMech();
         const lid = items.get(cb.current.lidPartId);
-        if (lid) {
+        if (lid && !mech.owners.has(lid.id)) {
           const h = lid.mesh.geometry.boundingBox || (lid.mesh.geometry.computeBoundingBox(), lid.mesh.geometry.boundingBox);
           const lift = (h.max.y - h.min.y) * 0.45 + size.y * 0.08;
           lid.mesh.position.y += (lid.home.y + s.input.lid * lift - lid.mesh.position.y) * 0.25;
@@ -245,18 +269,81 @@ export default function SimCanvas({ parts, links, lidPartId, simRef, onPress, on
             it.mesh.position.lerp(tmp, 0.4);
             if (on) m.emissive.setHex(0x0a3d91);
           }
-          if (l.kind === 'button' || l.kind === 'encoder') {
+          if ((l.kind === 'button' || l.kind === 'encoder') && !mech.owners.has(pid)) {
             const pressed = !!s.input.pressed[l.feature_id];
             tmp.copy(it.home).sub(center).normalize().multiplyScalar(pressed ? -Math.min(2, radius * 0.02) : 0).add(it.home);
             it.mesh.position.lerp(tmp, 0.5);
             if (pressed) m.emissive.setHex(0x0a3d91);
           }
           if (l.kind === 'led' && v > 0) { m.emissive.copy(it.baseColor.clone().lerp(new THREE.Color(0x7cff9a), 0.5)); m.emissiveIntensity = 0.4 + (v / 100) * 2.2; }
-          if (l.kind === 'motor') it.mesh.rotation.y += (s.phys.motor[l.feature_id] || 0) * dt * 25;
+          if (l.kind === 'motor' && !mech.owners.has(pid)) it.mesh.rotation.y += (s.phys.motor[l.feature_id] || 0) * dt * 25;
           if (l.kind === 'heater') { const k = Math.max(0, Math.min(1, (s.phys.heaterT - 30) / 70)); m.emissive.setRGB(k * 0.9, k * 0.2, 0); m.emissiveIntensity = 1; }
-          if (l.kind === 'servo') it.mesh.rotation.y = rad(s.phys.servo[l.feature_id] || 0);
+          if (l.kind === 'servo' && !mech.owners.has(pid)) it.mesh.rotation.y = rad(s.phys.servo[l.feature_id] || 0);
           if (l.kind === 'buzzer') { const k = v > 0 ? 1 + Math.sin(now / 30) * 0.04 : 1; it.mesh.scale.setScalar(k); }
           if (l.kind === 'relay' && v > 0) m.emissive.setHex(0x3b2a00);
+        });
+        // 기구 관절: 관절 값 → 부품 위치·방향 (닫힌 자세 기준으로 관절 변환을 곱한다)
+        if (mech.joints.length || mech.moved.size) {
+          const fixed = cb.current.pose;
+          // 회전 관절은 그대로, 나머지는 목표 값으로 부드럽게 (클릭으로 여닫을 때 툭 튀지 않게)
+          const values = Object.fromEntries(mech.joints.map((j) => {
+            // 시험 결과 보기: 그 관절만 결과 값, 나머지는 시험할 때처럼 닫힌 자세
+            const target = fixed ? (fixed[j.id] ?? homeValue(j)) : driveValue(j, s, mech.st, dt);
+            if (j.type === 'spin') return [j.id, target];
+            const prev = mech.shown[j.id] ?? target;
+            const v = Math.abs(target - prev) < 0.01 ? target : prev + (target - prev) * Math.min(1, dt * 9);
+            mech.shown[j.id] = v;
+            return [j.id, v];
+          }));
+          const frames = jointFrames(mech.joints, values);
+          const active = new Set();
+          mech.owners.forEach((jid, pid) => {
+            const it = items.get(pid); const T = frames.get(jid);
+            if (!it || !T) return;
+            const R = T.R;
+            tm.set(R[0], R[1], R[2], T.t[0], R[3], R[4], R[5], T.t[1], R[6], R[7], R[8], T.t[2], 0, 0, 0, 1);
+            it.mesh.position.copy(it.home).applyMatrix4(tm);
+            it.mesh.quaternion.copy(it.homeQ).premultiply(tq.setFromRotationMatrix(tm));
+            active.add(pid);
+          });
+          // 관절에서 빠진 부품은 제자리로
+          mech.moved.forEach((pid) => { if (!active.has(pid)) { const it = items.get(pid); if (it) { it.mesh.position.copy(it.home); it.mesh.quaternion.copy(it.homeQ); } } });
+          mech.moved = active;
+          // 닿는 부품 검사 (0.25초마다)
+          if (mech.joints.length && cb.current.checkHits && now - mech.lastCheck > 250) {
+            mech.lastCheck = now;
+            try {
+              mech.checker ||= makeChecker(parts, mech.joints);
+              mech.hits = mech.checker.check(values).hits;
+            } catch { mech.hits = []; }
+            const key = mech.hits.map((h) => `${h.a}-${h.b}-${h.depth}`).join('|');
+            if (key !== mech.hitKey) { mech.hitKey = key; cb.current.onCollide?.(mech.hits); }
+          }
+        }
+        // 닿는 부품은 빨갛게 깜빡이고, 시험 결과에서 고른 부품은 주황으로. 표시가 끝난 부품은 원래대로
+        const red = new Set(mech.joints.length ? mech.hits.flatMap((h) => [h.a, h.b]) : []);
+        const marked = new Set(cb.current.marks || []);
+        mech.painted.forEach((id) => {
+          if (red.has(id) || marked.has(id) || cb.current.links?.[id]) return;
+          const m = items.get(id)?.mesh.material;
+          if (m) { m.emissive.setHex(0x000000); m.emissiveIntensity = 1; }
+        });
+        mech.painted = new Set([...red, ...marked]);
+        // 안쪽 부품이 닿거나 강조되면 외장을 비쳐 보이게 (외장에 가려 안 보이므로)
+        const xray = [...mech.painted].some((id) => items.get(id) && items.get(id).layer !== 'SHELL');
+        if (xray || mech.xray) built.items.forEach((it) => {
+          if (it.layer !== 'SHELL' || mech.painted.has(it.id)) return;
+          const m = it.mesh.material;
+          const goal = xray ? Math.min(it.baseOpacity, 0.2) : it.baseOpacity;
+          m.opacity += (goal - m.opacity) * 0.2;
+          m.depthWrite = m.opacity > 0.9;
+        });
+        mech.xray = xray || built.items.some((it) => it.layer === 'SHELL' && Math.abs(it.mesh.material.opacity - it.baseOpacity) > 0.01);
+        mech.painted.forEach((id) => {
+          const m = items.get(id)?.mesh.material;
+          if (!m) return;
+          if (red.has(id)) { m.emissive.setHex(0xdc2626); m.emissiveIntensity = 0.55 + Math.sin(now / 120) * 0.2; }
+          else { m.emissive.setHex(0xf59e0b); m.emissiveIntensity = 0.45; }
         });
       }
       controls.update();
