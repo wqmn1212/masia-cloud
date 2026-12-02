@@ -5,27 +5,23 @@ const B = { type: 'boolean' };
 const list = (items) => ({ type: 'array', items });
 const obj = (properties) => ({ type: 'object', properties });
 
-export const SCHEMA = obj({
-  title: S,
-  analysis: obj({
-    product_summary: S,
-    functions: list(obj({ name: S, detail: S, source: S, status: { type: 'string', enum: ['MODELED', 'NOT_MODELED'] }, reason: S })),
-    open_questions: list(S),
-    assumptions: list(S),
-  }),
-  clock: obj({ enabled: B, start: S }),
-  vars: list(obj({ id: S, label: S, type: { type: 'string', enum: ['bool', 'number', 'enum'] }, initial: S, min: N, max: N, step: N, options: list(S), unit: S, show: B, group: S })),
-  inputs: list(obj({ id: S, label: S, kind: { type: 'string', enum: ['button', 'switch', 'event'] }, group: S, var: S, long_sec: N, hint: S })),
-  rules: list(obj({
-    id: S, label: S, note: S,
-    trigger: obj({ type: { type: 'string', enum: ['input', 'clock', 'timer', 'change', 'start'] }, input: S, gesture: { type: 'string', enum: ['tap', 'double', 'long', 'press', 'release'] }, time: S, days: list(N), timer: S, var: S }),
-    conditions: list(obj({ var: S, op: { type: 'string', enum: ['eq', 'ne', 'gt', 'gte', 'lt', 'lte'] }, value: S })),
-    actions: list(obj({ type: { type: 'string', enum: ['set', 'add', 'toggle', 'cycle', 'ramp', 'stop_ramp', 'start_timer', 'stop_timer', 'log'] }, var: S, value: S, sec: N, timer: S, text: S })),
-  })),
-  outputs: list(obj({ id: S, label: S, kind: { type: 'string', enum: ['light', 'indicator', 'display', 'motor', 'sound', 'heater', 'text'] }, on_var: S, level_var: S, level_max: N, text_var: S, color: S })),
-  scenarios: list(obj({ id: S, title: S, start_time: S, steps: list(obj({ wait_sec: N, action: { type: 'string', enum: ['input', 'set', 'clock'] }, input: S, gesture: S, var: S, value: S, time: S, speed: N, caption: S })) })),
-  issues: list(obj({ severity: { type: 'string', enum: ['HIGH', 'MEDIUM', 'LOW'] }, title: S, detail: S, suggestion: S })),
-});
+// 응답 형식은 겉모양만 정한다 (세부 필드까지 정하면 AI 쪽 문법이 너무 커져 거절된다). 세부 형식은 FORMAT 문장으로 알려 주고 normalizeSpec 이 검사한다
+// 빈 객체 형식은 AI 가 {} 로 채우므로, 정의 전체를 JSON 문자열(spec_json) 하나로 받는다
+export const SCHEMA = obj({ spec_json: S });
+export function parseSpecJson(text: string) {
+  const t = String(text || '').replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+  try { return JSON.parse(t); } catch { return null; }
+}
+
+export const FORMAT = `응답: spec_json 에 아래 형식의 JSON 객체 하나를 문자열로 넣는다. 최상위 키: title, analysis{product_summary, functions[], open_questions[], assumptions[]}, clock{enabled, start}, vars[], inputs[], rules[], outputs[], scenarios[], issues[]
+필드 형식:
+- analysis.functions[]: {name, detail, source, status: "MODELED"|"NOT_MODELED", reason}
+- vars[]: {id, label, type: "bool"|"number"|"enum", initial(문자열), min, max, step, options[문자열], unit, show(bool), group}
+- inputs[]: {id, label, kind: "button"|"switch"|"event", group, var(switch 일 때 bool 상태 id), long_sec(숫자), hint}
+- rules[]: {id, label, note, trigger: {type: "input"|"clock"|"timer"|"change"|"start", input, gesture: "tap"|"double"|"long"|"press"|"release", time: "HH:MM", days[0~6 숫자], timer, var}, conditions[]: {var, op: "eq"|"ne"|"gt"|"gte"|"lt"|"lte", value(문자열)}, actions[]: {type: "set"|"add"|"toggle"|"cycle"|"ramp"|"stop_ramp"|"start_timer"|"stop_timer"|"log", var, value(문자열), sec(숫자), timer, text}}
+- outputs[]: {id, label, kind: "light"|"indicator"|"display"|"motor"|"sound"|"heater"|"text", on_var, level_var, level_max(숫자), text_var, color("#rrggbb")}
+- scenarios[]: {id, title, start_time: "HH:MM", steps[]: {wait_sec(숫자), action: "input"|"set"|"clock", input, gesture, var, value, time, speed(숫자), caption}}
+- issues[]: {severity: "HIGH"|"MEDIUM"|"LOW", title, detail, suggestion}`;
 
 const str = (v, n = 300) => (typeof v === 'string' ? v.trim().slice(0, n) : v == null ? '' : String(v).slice(0, n));
 const num = (v) => (Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : null);

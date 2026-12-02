@@ -18,7 +18,7 @@ import FeaturesStep from '@/components/prototype/develop/FeaturesStep';
 import CircuitStep from '@/components/prototype/develop/CircuitStep';
 import BleStep from '@/components/prototype/develop/BleStep';
 import TestStep from '@/components/prototype/develop/TestStep';
-import ModelShowcase from '@/components/prototype/develop/ModelShowcase';
+import SimWorkspace from '@/components/prototype/develop/SimWorkspace';
 import MeetingBar from '@/components/prototype/develop/MeetingBar';
 import ProtoCardLink from '@/components/prototype/develop/ProtoCardLink';
 
@@ -164,7 +164,7 @@ export default function PrototypeDevelop() {
       {step === 'features' && <FeaturesStep {...props} />}
       {step === 'circuit' && <CircuitStep {...props} />}
       {step === 'ble' && <BleStep {...props} />}
-      {step === 'sim' && <ModelShowcase {...props} viewer={false} initial="detail" labels={['고객 시연 미리보기', '동작 시뮬레이션']} onConceptChanged={() => qc.invalidateQueries({ queryKey: conceptKey(projectId) })} />}
+      {step === 'sim' && <SimWorkspace {...props} onConceptChanged={() => qc.invalidateQueries({ queryKey: conceptKey(projectId) })} />}
       {step === 'test' && <TestStep {...props} />}
     </div>
   );
