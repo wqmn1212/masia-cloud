@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { summarizeInvoice, matchShipment, WARNING_TEXT, LINE_KINDS } from '../../shared/destCostInvoice.ts';
-import { assertPublicHttpUrl } from '../../shared/safeUrl.ts';
+import { assertPublicHttpUrl, safeFetch } from '../../shared/safeUrl.ts';
 
 // AI 비서용: 관세사·포워더 정산서로 선적의 '한국 도착 실제 비용'을 기록한다.
 //  find  — 도착했는데 실제 비용이 비어 있는 선적 (card_query 로 좁히기)
@@ -87,8 +87,7 @@ export default async function (req: Request) {
       let fileNote = '';
       if (body.file_url) {
         try {
-          await assertPublicHttpUrl(body.file_url);
-          const res = await fetch(body.file_url);
+          const res = await safeFetch(body.file_url);
           if (res.ok) {
             const bytes = new Uint8Array(await res.arrayBuffer());
             if (bytes.length <= 15 * 1024 * 1024) {

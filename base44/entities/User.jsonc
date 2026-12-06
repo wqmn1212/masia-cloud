@@ -10,22 +10,22 @@
         "sub",
         "client"
       ],
-      "description": "master=\uc2dc\uc2a4\ud15c \ub9c8\uc2a4\ud130, service=\ud300 \uad00\ub9ac\uc790, sub=\ud300\uc6d0, client=\uace0\uac1d\uc0ac \uacc4\uc815",
+      "description": "master=\uc2dc\uc2a4\ud15c \ub9c8\uc2a4\ud130, service=\ud300 \uad00\ub9ac\uc790, sub=\ud300\uc6d0, client=\uace0\uac1d\uc0ac \uacc4\uc815. \uc11c\ubc84 \ud568\uc218(\ucd08\ub300 \uc218\ub77d\u00b7\ud300 \uad00\ub9ac)\ub9cc \ubc14\uafbc\ub2e4",
       "rls": {
-        "write": {
+        "update": {
           "user_condition": {
-            "data.account_tier": "master"
+            "collaborator_role": "editor"
           }
         }
       }
     },
     "tenant_id": {
       "type": "string",
-      "description": "\uc18c\uc18d \ud300 ID",
+      "description": "\uc18c\uc18d \ud300 ID. \uc11c\ubc84 \ud568\uc218(\ucd08\ub300 \uc218\ub77d\u00b7\ud300 \uad00\ub9ac)\ub9cc \ubc14\uafbc\ub2e4",
       "rls": {
-        "write": {
+        "update": {
           "user_condition": {
-            "data.account_tier": "master"
+            "collaborator_role": "editor"
           }
         }
       }

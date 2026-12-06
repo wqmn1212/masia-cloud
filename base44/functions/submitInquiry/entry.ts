@@ -3,6 +3,7 @@ import { applyIntake } from '../../shared/intakeServer.ts';
 import { uploadPrivateAttachments, linkCardAttachments } from '../../shared/privateAttachments.ts';
 import { emailLayout, p, facts, esc, heading, textToHtml, button } from '../../shared/emailLayout.ts';
 import { inquiryReceivedEmail } from '../../shared/inquiryEmail.ts';
+import { allowPublicMail } from '../../shared/publicMailGuard.ts';
 
 // 랜딩 페이지 공개 문의 접수 — 비로그인 호출. 사용자 토큰을 신뢰하지 않고 서버가 tenant_id 를 결정한다.
 const REQUIRED = ['company', 'contact_name', 'phone', 'email'];
@@ -139,9 +140,9 @@ export default async function (req) {
       } catch (_e) { /* 알림 실패는 접수 자체를 막지 않음 */ }
     }
 
-    // 문의자 안내 (미등록 주소는 플랜/도메인 조건에 따라 미발송 가능)
+    // 문의자 안내 (미등록 주소는 플랜/도메인 조건에 따라 미발송 가능) — 접속지·전체 발송 한도 안에서만
     try {
-      await svc.integrations.Core.SendEmail({
+      if (await allowPublicMail(svc, req, 'inquiry', email)) await svc.integrations.Core.SendEmail({
         to: email,
         from_name: 'AEGIS',
         subject: lang === 'en' ? 'We received your request — AEGIS' : lang === 'zh' ? '已收到您的询价 — AEGIS' : '문의가 접수되었습니다 — AEGIS',

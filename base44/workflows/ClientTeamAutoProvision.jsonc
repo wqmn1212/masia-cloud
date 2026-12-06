@@ -1,0 +1,50 @@
+{
+  "name": "\uace0\uac1d \ubb38\uc758 \u2192 \uace0\uac1d\uc0ac \ud300 \uc790\ub3d9 \uc0dd\uc131",
+  "description": "\ub79c\ub529\uc5d0\uc11c \uace0\uac1d\uc774 \ubb38\uc758(\uac00\uc785)\ud558\uba74 \uace0\uac1d\uc0ac \ud300\uc744 \ubc14\ub85c \ub9cc\ub4e4\uace0 \ubb38\uc758\ud55c \uc774\uba54\uc77c\ub85c \uace0\uac1d \ud3ec\ud138 \ucd08\ub300\ub97c \ubcf4\ub0c5\ub2c8\ub2e4. \uc5c5\ubb34 \uce74\ub4dc\uc5d0\ub3c4 \uace0\uac1d\uc0ac\uac00 \uc5f0\uacb0\ub418\uc5b4 \ubcf4\uace0\uc11c\ub97c \ubc14\ub85c \uacf5\uac1c\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4.",
+  "trigger": {
+    "config": {
+      "trigger_type": "entity",
+      "entity_name": "ManufacturingLead",
+      "events": [
+        "create"
+      ]
+    },
+    "condition": "${ (.trigger.data.is_sample != true) and ((.trigger.data.email // \"\") != \"\") and ((.trigger.data.client_id // \"\") == \"\") }"
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "client_team_auto_provision",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "wait_card": {
+          "wait": "PT1M",
+          "then": "provision_team",
+          "x-base44": {
+            "title": "\uc5c5\ubb34 \uce74\ub4dc \uc5f0\uacb0 \ub300\uae30",
+            "description": "1\ubd84"
+          }
+        }
+      },
+      {
+        "provision_team": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "provisionClientTeam",
+            "args": {
+              "lead_id": "${ .trigger.entity_id }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "\uace0\uac1d\uc0ac \ud300 \uc0dd\uc131 + \ud3ec\ud138 \ucd08\ub300",
+            "description": "\uce74\ub4dc\uc5d0 \uace0\uac1d\uc0ac \uc5f0\uacb0"
+          }
+        }
+      }
+    ]
+  }
+}

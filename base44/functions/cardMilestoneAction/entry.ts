@@ -55,6 +55,18 @@ Deno.serve(async (req) => {
       return Response.json({ list: [...list, row] });
     }
 
+    if (input.action === 'reorder') {
+      if (!manager) return deny('단계 순서 변경은 대표·팀 관리자만 할 수 있습니다.');
+      const ids = Array.isArray(input.order) ? input.order.map(String) : [];
+      if (ids.length !== list.length || new Set(ids).size !== ids.length || ids.some((id) => !list.find((x) => x.id === id))) {
+        return Response.json({ error: '단계 목록이 바뀌었습니다. 새로고침 후 다시 시도하세요.' }, { status: 400 });
+      }
+      const next = ids.map((id, i) => ({ ...list.find((x) => x.id === id), seq: i }));
+      const changed = next.filter((x) => list.find((y) => y.id === x.id).seq !== x.seq);
+      if (changed.length) await db.CardMilestone.bulkUpdate(changed.map((x) => ({ id: x.id, seq: x.seq })));
+      return Response.json({ list: next });
+    }
+
     const m = list.find((x) => x.id === input.milestone_id);
     if (!m) return Response.json({ error: '단계를 찾을 수 없습니다.' }, { status: 404 });
     const isOwner = (m.owner_id && m.owner_id === user.id) || (m.owner_ids || []).includes(user.id);
@@ -78,6 +90,11 @@ Deno.serve(async (req) => {
         patch.owner_ids = owners.map((o) => o.id);
         patch.owner_names = owners.map((o) => o.full_name || o.email);
         patch.owner_id = patch.owner_ids[0] || null; patch.owner_name = patch.owner_names[0] || null;
+      }
+      if ('start_date' in p) {
+        if (!manager) return deny('계획일·담당 변경은 대표·팀 관리자만 할 수 있습니다.');
+        if (p.start_date && !validDate(p.start_date)) return Response.json({ error: '시작일을 확인하세요.' }, { status: 400 });
+        patch.start_date = p.start_date || null;
       }
       if ('planned_date' in p || 'owner_id' in p) { if (!manager) return deny('계획일·담당 변경은 대표·팀 관리자만 할 수 있습니다.'); }
       else if (!meta.length && !('owner_ids' in p) && !manager && !isOwner) return deny('이 단계의 담당자가 아닙니다.');

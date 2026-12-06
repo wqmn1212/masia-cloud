@@ -5,7 +5,7 @@ import MilestoneEditDialog from './MilestoneEditDialog';
 import { useToast } from '@/components/ui/use-toast';
 import useCardMilestones from './useCardMilestones';
 import MilestonePlanCreator from './MilestonePlanCreator';
-import MilestoneRow from './MilestoneRow';
+import MilestoneDragList from './MilestoneDragList';
 import MilestoneCompleteDialog from './MilestoneCompleteDialog';
 import ScheduleNoticeDialog from './ScheduleNoticeDialog';
 import { MILESTONE_TEMPLATES, delayDays, deliveryMilestone } from '@/lib/milestones';
@@ -16,7 +16,7 @@ export default function MilestoneTab({ card, user }) {
   // 납품일이 바뀌면 사유·고객 안내문을 확인받는다 (Promise 로 훅에 사유를 돌려준다)
   const [notice, setNotice] = useState(null);
   const askNotice = (ctx) => new Promise((resolve) => setNotice({ ...ctx, resolve }));
-  const { list, isLoading, create, update, confirm, complete, reset, team, addStep, removeStep, reopen } = useCardMilestones(card, { askNotice });
+  const { list, isLoading, create, update, confirm, complete, reset, team, addStep, removeStep, reopen, reorder } = useCardMilestones(card, { askNotice });
   const [editing, setEditing] = useState(null);
   const { tr, label } = useWorkT();
   const [busy, setBusy] = useState(false);
@@ -46,9 +46,9 @@ export default function MilestoneTab({ card, user }) {
       </div>
       {!confirmed && <p className="text-caption text-muted-foreground bg-muted/40 rounded p-2">{tr('계획 확정 전입니다. 날짜·담당자를 조정한 뒤 확정하면 기준일이 잠기고 지연이 계산됩니다.')}</p>}
       <div className="border rounded-lg p-3 overflow-x-auto"><div className="min-w-[480px]"><GanttChart milestones={list} start={card.created_date} labelOf={label} /></div></div>
-      <div className="space-y-2">
-        {list.map((m) => <MilestoneRow key={m.id} m={m} confirmed={confirmed} onChange={update} onComplete={setCompleting} onEdit={(x) => setEditing({ m: x })} onRemove={removeStep} onReopen={reopen} canManage={canManage} userId={user?.id} team={team} />)}
-      </div>
+      {canManage && <p className="text-micro text-muted-foreground">{tr('왼쪽 손잡이를 끌어 순서를 바꿀 수 있습니다. 시작일·종료일은 단계마다 따로 정하며 겹쳐도 됩니다.')}</p>}
+      <MilestoneDragList list={list} planStart={card.created_date} canManage={canManage} onReorder={(ids) => run(() => reorder(ids))} onChange={update}
+        confirmed={confirmed} onComplete={setCompleting} onEdit={(x) => setEditing({ m: x })} onRemove={removeStep} onReopen={reopen} userId={user?.id} team={team} />
       {canManage && <Button size="sm" variant="outline" className="w-full h-8 text-caption gap-1" onClick={() => setEditing({ m: null })}><Plus className="w-3 h-3" />{tr('단계 추가')}</Button>}
       <MilestoneEditDialog open={!!editing} milestone={editing?.m} onClose={() => setEditing(null)}
         onSave={async (f) => {

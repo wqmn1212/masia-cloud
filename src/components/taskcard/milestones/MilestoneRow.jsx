@@ -6,7 +6,8 @@ import { delayDays, todayStr } from '@/lib/milestones';
 import { useWorkT } from '@/lib/workI18n';
 import OwnerMultiSelect from '@/components/gantt/OwnerMultiSelect';
 
-export default function MilestoneRow({ m, confirmed, onChange, onComplete, onEdit, onRemove, onReopen, canManage, userId, team }) {
+// start: 시작일(직전 단계 종료일). onStartChange 가 없으면 시작일은 읽기 전용 (첫 단계·직전 단계 완료)
+export default function MilestoneRow({ m, start, onStartChange, dragHandle, confirmed, onChange, onComplete, onEdit, onRemove, onReopen, canManage, userId, team }) {
   const { tr, label } = useWorkT();
   const delay = delayDays(m);
   const done = m.status === 'done';
@@ -16,6 +17,7 @@ export default function MilestoneRow({ m, confirmed, onChange, onComplete, onEdi
   return (
     <div className={`border rounded-lg p-2.5 space-y-2 ${done ? 'bg-muted/30' : ''}`}>
       <div className="flex items-center gap-2">
+        {dragHandle}
         <span className="text-micro text-muted-foreground w-5">{m.seq + 1}</span>
         <p className={`text-body font-medium flex-1 min-w-0 truncate ${done ? 'line-through text-muted-foreground' : ''}`}>{label(m)}</p>
         {!m.client_visible && <EyeOff className="w-3.5 h-3.5 text-muted-foreground" title={tr('고객 비공개')} />}
@@ -30,10 +32,14 @@ export default function MilestoneRow({ m, confirmed, onChange, onComplete, onEdi
         {canManage && <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive" title={tr('단계 삭제')} onClick={() => window.confirm(tr('이 단계를 삭제할까요?')) && onRemove(m)}><Trash2 className="w-3.5 h-3.5" /></Button>}
       </div>
       {m.factory_reported_at && !done && <p className="whitespace-pre-line rounded bg-primary/5 px-2 py-1 text-micro"><span className="font-medium text-primary">{tr('공장 완료 보고')} {String(m.factory_reported_at).slice(5, 10).replace('-', '/')}</span> · {m.factory_report_note}</p>}
-      <div className="grid grid-cols-3 gap-2 text-micro">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-micro">
         <div><p className="text-muted-foreground">{tr('기준일')}</p><p>{m.baseline_date || tr('미확정')}</p></div>
         <div>
-          <p className="text-muted-foreground">{tr('계획일')}</p>
+          <p className="text-muted-foreground">{tr('시작일')}</p>
+          <Input key={start || ''} type="date" disabled={!canManage || !onStartChange} defaultValue={start || ''} onBlur={(e) => onStartChange && e.target.value && e.target.value !== (start || '') && onStartChange(e.target.value)} className="h-7 text-micro px-1" />
+        </div>
+        <div>
+          <p className="text-muted-foreground">{tr('종료일')}</p>
           <Input key={m.planned_date || ''} type="date" disabled={!canManage} defaultValue={m.planned_date || ''} onBlur={(e) => e.target.value && e.target.value !== (m.planned_date || '') && onChange(m, { planned_date: e.target.value })} className="h-7 text-micro px-1" />
         </div>
         <div>

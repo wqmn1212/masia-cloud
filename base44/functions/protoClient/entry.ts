@@ -8,6 +8,7 @@ import { DOCS, ECO_DECISIONS, DOC_DECISIONS, modelSnapshot, clientView, hasShare
 // 직원 (master·service·sub, 같은 팀):
 //   share_model  {project_id, on, snapshot:{dev, parts, render_url}}  3D·동작 시뮬레이션 공개(갱신)·중단
 //   share_doc    {project_id, doc:'nameplate'|'manual', text}          명판·설명서 초안 확인 요청 (보낼 때마다 판 번호 +1)
+//   share_report {project_id, text | on:false}                          설계·금형·제조 검토 보고서 공개(새 판)·중단
 //   share_eco    {project_id, no}                                       고객 확인이 필요한 변경 요청서(ECO) 보내기 (dev.ecos 에 있는 것만)
 //   resolve_comment {project_id, comment_id, resolved}                  고객 위치 의견 처리 표시
 //   staff_view   {project_id}                                           직원 화면용: 공개 내용과 고객 결정
@@ -31,7 +32,7 @@ export default async function (req: Request) {
     if (!me) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     // ── 직원 ──
-    if (['share_model', 'share_doc', 'share_eco', 'resolve_comment', 'staff_view'].includes(action)) {
+    if (['share_model', 'share_doc', 'share_eco', 'share_report', 'resolve_comment', 'staff_view'].includes(action)) {
       if (me.is_active === false || !STAFF.includes(me.account_tier)) return Response.json({ error: 'Forbidden' }, { status: 403 });
       const p = await svc.entities.ProtoProject.get(String(body.project_id || '')).catch(() => null);
       if (!p || (me.account_tier !== 'master' && p.tenant_id !== me.tenant_id)) return Response.json({ error: '시제품을 찾을 수 없습니다' }, { status: 404 });
@@ -55,6 +56,19 @@ export default async function (req: Request) {
           const first = !share.model?.on;
           share.model = { on: true, at: nowIso(), by: nameOf(me), ...snap };
           notice = { title: `[시제품] ${p.title} 3D·동작 시뮬레이션 ${first ? '공개' : '갱신'}`, body: '고객 포털 업무 카드의 “개발” 탭에서 3D 를 돌려 보고 버튼·조명을 눌러 볼 수 있습니다. 고칠 곳은 부품을 눌러 의견을 남겨 주세요.' };
+        }
+      } else if (action === 'share_report') {
+        // 검토 보고서: 담당자가 공개를 눌러야만 고객에게 보인다. 고쳐 다시 공개하면 판 번호 +1, 예전 판은 남긴다
+        if (body.on === false) share.report = { ...(share.report || {}), on: false, off_at: nowIso(), off_by: nameOf(me) };
+        else {
+          const text = clip(body.text, 60000);
+          if (!text) return Response.json({ error: '공개할 보고서 내용이 없습니다' }, { status: 400 });
+          const prev = share.report;
+          if (prev?.on && prev.text === text) return Response.json({ error: '지금 공개 중인 내용과 같습니다' }, { status: 409 });
+          const version = (prev?.version || 0) + 1;
+          if (prev?.text) share.report_history = [...(share.report_history || []), { version: prev.version, text: prev.text, at: prev.at, by: prev.by }].slice(-20);
+          share.report = { on: true, version, text, at: nowIso(), by: nameOf(me) };
+          notice = { title: `[보고서] ${p.title} 검토 보고서 v${version}`, body: '고객 포털 업무 카드의 “개발” 탭에서 설계·금형·제조 검토 보고서를 확인할 수 있습니다.' };
         }
       } else if (action === 'share_doc') {
         const doc = String(body.doc || '');

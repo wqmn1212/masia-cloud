@@ -94,6 +94,13 @@ export default function useCardMilestones(card, { askNotice } = {}) {
   const addStep = (data) => structural({ action: 'add', ...data });
   const removeStep = (m) => structural({ action: 'remove', milestone_id: m.id });
   const reopen = (m) => structural({ action: 'reopen', milestone_id: m.id });
+  // 끌어서 순서 변경: 화면에 먼저 반영하고 서버에 저장한다 (실패하면 다시 불러온다)
+  const reorder = async (ids) => {
+    qc.setQueryData(key, ids.map((id, i) => ({ ...list.find((x) => x.id === id), seq: i })));
+    const ok = await structural({ action: 'reorder', order: ids });
+    if (!ok) qc.invalidateQueries({ queryKey: key });
+    return ok;
+  };
 
-  return { list, isLoading, create, update, confirm, complete, reset, team, act, addStep, removeStep, reopen };
+  return { list, isLoading, create, update, confirm, complete, reset, team, act, addStep, removeStep, reopen, reorder };
 }

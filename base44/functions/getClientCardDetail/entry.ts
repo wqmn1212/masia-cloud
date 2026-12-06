@@ -116,7 +116,7 @@ export default async function (req) {
         })),
       milestones: milestones.map((m) => ({
         id: m.id, seq: Number(m.seq) || 0, label: m.label, label_cn: m.label_cn || '', status: m.status,
-        planned_date: m.planned_date || '', actual_date: m.actual_date || '',
+        start_date: m.start_date || '', planned_date: m.planned_date || '', actual_date: m.actual_date || '',
         delay_reason: m.delay_reason_public ? (m.delay_reason || '') : '',
       })),
       // 결제 단계: 결제 요청(금액·기한·받는 계좌)과 고객 송금 알림 상태까지

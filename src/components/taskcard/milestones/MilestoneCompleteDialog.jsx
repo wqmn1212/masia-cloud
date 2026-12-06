@@ -14,7 +14,7 @@ const RESULT = { PASS: '합격', CONDITIONAL_PASS: '조건부 합격', FAIL: '�
 export default function MilestoneCompleteDialog({ milestone, cardId, onClose, onConfirm }) {
   const { tr, label } = useWorkT();
   const [actual, setActual] = useState('');
-  const [shift, setShift] = useState(true);
+  const [shift, setShift] = useState(false);
   const [qcId, setQcId] = useState('');
   const [busy, setBusy] = useState(false);
   const needsQc = !!milestone?.needs_qc_report;

@@ -97,7 +97,9 @@ globalThis.__db.FactoryRequest = [{ id: 'fr1', tenant_id: 't1', card_id: 'c1', f
 globalThis.__db.ExchangeRate = [];
 globalThis.__llm = async () => ({ items: [{ name_ko: '본체', quantity: 1, unit_price: 16000, amount: 16000 }, { name_ko: '도금', quantity: 1, unit_price: 500, amount: 500, in_total: false }], stated_total: 16000 });
 globalThis.fetch = async () => new Response('품목,단가\n본체,16000\n');
-globalThis.__user = null;
+globalThis.__signed = (uri) => `https://media.base44.com/${uri.replace('private://', '')}?sig=1`;
+// 워크플로우는 만든 사람(마스터) 계정으로 부른다
+globalThis.__user = { id: 'm', account_tier: 'master', role: 'admin' };
 r = await call('importFactoryQuote', { request_id: 'fr1' });
 assert.equal(r.data.created, 1, JSON.stringify(r.data));
 const draft = globalThis.__db.Quotation.at(-1);

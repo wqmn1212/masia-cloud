@@ -13,8 +13,10 @@ const STAFF = ['master', 'service', 'sub'];
 export default async function (req: Request) {
   try {
     const base44 = createClientFromRequest(req);
+    // 워크플로도 만든 사람(마스터) 계정으로 부른다 — 로그인 없는 호출은 받지 않는다
     const user = await base44.auth.me().catch(() => null);
-    if (user && (user.is_active === false || !STAFF.includes(user.account_tier))) return Response.json({ error: 'Forbidden' }, { status: 403 });
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (user.is_active === false || !STAFF.includes(user.account_tier)) return Response.json({ error: 'Forbidden' }, { status: 403 });
     const body = await req.json().catch(() => ({}));
     const svc = base44.asServiceRole;
     const db = svc.entities;

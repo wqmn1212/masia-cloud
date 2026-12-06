@@ -9,6 +9,7 @@ import { base44 } from '@/api/base44Client';
 import { userManualDraft, nameplateDraft } from '@/lib/devkit/meetingReport';
 import { callRoom } from '@/lib/designRoomLive';
 import { openDesignRoom } from '@/lib/designRoom';
+import ReviewReportShare from '@/components/prototype/develop/ReviewReportShare';
 
 const DOCS = [
   { key: 'nameplate', label: '명판·라벨 문구', draft: nameplateDraft, hint: '제품 바닥·뒷면에 찍을 문구입니다. □ 는 정해지면 채우세요.' },
@@ -76,6 +77,8 @@ export default function ClientSharePanel({ project, dev, concept }) {
               <Button size="sm" variant="outline" onClick={openRoom} disabled={!!busy || !(dev.features || []).length}>{busy === 'room' ? <Loader2 className="w-4 h-4 animate-spin" /> : <MessagesSquare className="w-4 h-4" />}3D 실시간 리뷰 방</Button>
             </div>
           </div>
+
+          <ReviewReportShare project={project} report={share.report} draft={share.report_draft} busy={busy} run={run} />
 
           {DOCS.map((d) => {
             const cur = share.docs?.[d.key];

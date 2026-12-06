@@ -1,4 +1,4 @@
-// 마일스톤 → 간트 막대. 시작 = 직전 단계 종료일(첫 단계는 카드 생성일), 종료 = 완료일 또는 계획일.
+// 마일스톤 → 간트 막대. 시작 = 단계 시작일(없으면 직전 단계 종료일, 첫 단계는 카드 생성일), 종료 = 완료일 또는 계획일.
 const DAY = 86400000;
 const toMs = (d) => (d ? new Date(`${String(d).slice(0, 10)}T00:00:00`).getTime() : null);
 // 로컬(한국) 기준 오늘 날짜 YYYY-MM-DD
@@ -13,7 +13,9 @@ export function buildBars(milestones, fallbackStart) {
   let prev = fallbackStart ? String(fallbackStart).slice(0, 10) : '';
   return sorted.map((m) => {
     const end = endOf(m);
-    const start = prev && end && prev <= end ? prev : end;
+    // 단계마다 정한 시작일이 있으면 그대로 쓴다 (단계끼리 겹쳐도 된다). 없으면 직전 단계 종료일.
+    const own = m.start_date && (!end || m.start_date <= end) ? m.start_date : '';
+    const start = own || (prev && end && prev <= end ? prev : end);
     if (end) prev = end;
     return { m, start, end };
   });

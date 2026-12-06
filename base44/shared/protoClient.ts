@@ -63,9 +63,10 @@ export function clientView(p: any) {
     model: share.model?.on ? { at: share.model.at, dev: share.model.dev, parts: share.model.parts, render_url: share.model.render_url || '', title: share.model.title || '', overall_mm: share.model.overall_mm, tour: share.model.tour || null } : null,
     docs: Object.fromEntries(Object.keys(DOCS).filter((k) => share.docs?.[k]).map((k) => [k, { version: share.docs[k].version, text: share.docs[k].text, at: share.docs[k].at, decisions: review.docs?.[k] || [] }])),
     ecos: (share.ecos || []).filter((e: any) => !e.withdrawn).map((e: any) => ({ no: e.no, reason: e.reason, changes: e.changes || [], impact: e.impact || [], from_version: e.from_version, at: e.at, decision: review.ecos?.[e.no] || null })),
+    report: share.report?.on ? { version: share.report.version, text: share.report.text, at: share.report.at } : null,
     comments: (review.comments || []).slice(-200),
     pending: pendingForClient(share, review),
   };
 }
 
-export const hasShare = (p: any) => !!(p?.client_share && (p.client_share.model?.on || Object.keys(p.client_share.docs || {}).length || (p.client_share.ecos || []).some((e: any) => !e.withdrawn)));
+export const hasShare = (p: any) => !!(p?.client_share && (p.client_share.model?.on || p.client_share.report?.on || Object.keys(p.client_share.docs || {}).length || (p.client_share.ecos || []).some((e: any) => !e.withdrawn)));

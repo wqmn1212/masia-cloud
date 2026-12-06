@@ -1,42 +1,37 @@
-// 사용자가 준 파일 URL 을 서버에서 받기 전 검사 (parseQuotationExcel 과 같은 규칙).
-// 사설/내부망 대역 차단 (SSRF 방지) — 리터럴 IP 호스트와 DNS 조회 결과 IP 모두 검사
-const PRIVATE_IPV4_RANGES = [
-  [/^127\./],
-  [/^0\./],
-  [/^10\./],
-  [/^169\.254\./],
-  [/^192\.168\./],
-  [/^172\.(1[6-9]|2\d|3[0-1])\./],
-];
-const isPrivateIPv4 = (ip) => PRIVATE_IPV4_RANGES.some(([re]) => re.test(ip));
-const isPrivateIPv6 = (ip) => {
-  const lower = ip.toLowerCase();
-  return lower === '::1' || lower.startsWith('fe80:') || lower.startsWith('fc') || lower.startsWith('fd');
-};
+// 사용자가 준 파일 URL 을 서버에서 받기 전 검사 (SSRF 방지).
+// 앱이 올린 파일(플랫폼 저장소) 주소만 받는다 — 외부 호스트는 DNS 를 바꿔치기(리바인딩)해 내부망을 노릴 수 있어 아예 막는다.
+// 리다이렉트도 한 단계씩 같은 규칙으로 다시 검사한다.
+const ALLOWED_HOSTS = ['base44.app', 'base44.com'];
+const BLOCKED = '허용되지 않은 파일 URL입니다';
 
-export async function assertPublicHttpUrl(fileUrl) {
-  let url;
+const allowedHost = (hostname: string) => ALLOWED_HOSTS.some((h) => hostname === h || hostname.endsWith(`.${h}`));
+
+export async function assertPublicHttpUrl(fileUrl: string) {
+  let url: URL;
   try {
     url = new URL(fileUrl);
   } catch {
     throw new Error('올바르지 않은 파일 URL입니다');
   }
   if (url.protocol !== 'https:') throw new Error('https 파일 URL만 허용됩니다');
-  const hostname = url.hostname.toLowerCase();
-  if (hostname === 'localhost' || hostname.endsWith('.local')) throw new Error('허용되지 않은 파일 URL입니다');
-  if (/^\d+\.\d+\.\d+\.\d+$/.test(hostname)) {
-    if (isPrivateIPv4(hostname)) throw new Error('허용되지 않은 파일 URL입니다');
-    return;
+  if (url.username || url.password || url.port) throw new Error(BLOCKED);
+  if (!allowedHost(url.hostname.toLowerCase())) throw new Error('앱에 올린 파일만 읽을 수 있습니다');
+  return url;
+}
+
+// 검사한 주소만 받는다 (리다이렉트는 최대 3번, 매번 다시 검사)
+export async function safeFetch(fileUrl: string): Promise<Response> {
+  let current = fileUrl;
+  for (let hop = 0; hop < 4; hop++) {
+    await assertPublicHttpUrl(current);
+    const res = await fetch(current, { redirect: 'manual' });
+    if (res.status >= 300 && res.status < 400) {
+      const next = res.headers.get('location');
+      if (!next) return res;
+      current = new URL(next, current).toString();
+      continue;
+    }
+    return res;
   }
-  if (hostname.includes(':')) {
-    if (isPrivateIPv6(hostname)) throw new Error('허용되지 않은 파일 URL입니다');
-    return;
-  }
-  try {
-    const records = await Deno.resolveDns(hostname, 'A');
-    if (records.some(isPrivateIPv4)) throw new Error('허용되지 않은 파일 URL입니다');
-  } catch (e) {
-    if (e instanceof Error && e.message === '허용되지 않은 파일 URL입니다') throw e;
-    // DNS 조회 자체가 실패하면 이후 fetch 단계에서 자연스럽게 오류 처리됨
-  }
+  throw new Error(BLOCKED);
 }

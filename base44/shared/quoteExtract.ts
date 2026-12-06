@@ -1,6 +1,6 @@
 // 견적서 파일 → 글 → AI 추출 → 우리 양식 정리 (parseQuotationFile·parseQuotationExcel 공용).
 //  엑셀·CSV: 시트를 줄 단위 표로 · 워드: 본문 글과 표 · PDF·이미지: AI 가 파일을 직접 본다
-import { assertPublicHttpUrl } from './safeUrl.ts';
+import { safeFetch } from './safeUrl.ts';
 import { docxToText, fileKind } from './docxText.ts';
 import { EXTRACT_PROMPT, EXTRACT_SCHEMA, normalizeImport, legacyShape } from './quoteImport.ts';
 
@@ -26,8 +26,7 @@ export async function workbookText(bytes: Uint8Array) {
 }
 
 export async function extractQuotation(svc: any, { file_url, file_name }: { file_url: string; file_name?: string }) {
-  await assertPublicHttpUrl(file_url);
-  const res = await fetch(file_url);
+  const res = await safeFetch(file_url);
   if (!res.ok) throw new Error('파일을 가져올 수 없습니다');
   const bytes = new Uint8Array(await res.arrayBuffer());
   if (bytes.length > MAX_BYTES) throw new Error('파일은 20MB 이하여야 합니다');
