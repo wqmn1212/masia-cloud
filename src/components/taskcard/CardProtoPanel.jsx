@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import NewPrototypeDialog from '@/components/prototype/NewPrototypeDialog';
+import CardFilesImportButton from '@/components/prototype/CardFilesImportButton';
 import { cardToRequirements } from '@/lib/protoFromCard';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Cpu, Link2, Loader2, Plus, AlertTriangle, Lock, Box, FlaskConical, ScanSearch } from 'lucide-react';
@@ -15,7 +16,7 @@ import { linkProtoCard } from '@/lib/protoCardApi';
 
 const day = (iso) => (iso ? String(iso).slice(0, 10) : '');
 
-function ProtoRow({ project, units }) {
+function ProtoRow({ project, units, by }) {
   const { data: concepts = [] } = useQuery({ queryKey: ['proto-concepts-card', project.id], queryFn: () => base44.entities.ProtoConcept.filter({ project_id: project.id }, '-version_no', 30), staleTime: 60_000 });
   const sum = protoSummary(project, { concepts, units });
   const todo = protoAttention(sum);
@@ -34,8 +35,9 @@ function ProtoRow({ project, units }) {
         {sum.tests.total > 0 && <span className="flex items-center gap-1"><FlaskConical className="h-3.5 w-3.5 text-muted-foreground" />공장 시험 합격 {sum.tests.pass}/{sum.tests.total}</span>}
       </div>
       {todo.length > 0 && <ul className="space-y-0.5">{todo.map((t) => <li key={t} className="flex items-center gap-1.5 text-caption text-warning-text"><AlertTriangle className="h-3.5 w-3.5" />{t}</li>)}</ul>}
-      <div className="flex flex-wrap gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         {protoLinks(project.id).map((l) => <Link key={l.key} to={l.to} className="rounded border px-2 py-0.5 text-micro hover:bg-muted">{l.label}</Link>)}
+        <CardFilesImportButton projectId={project.id} cardId={project.card_id} by={by} className="ml-auto h-7" />
       </div>
     </li>
   );
@@ -89,7 +91,7 @@ export default function CardProtoPanel({ card }) {
       )}
       {protos.length === 0
         ? <p className="text-caption text-muted-foreground">연결된 시제품이 없습니다. 개발 워크벤치 머리의 “카드 연결” 이나 위 “시제품 연결” 로 묶으면 컨셉·설계 확정·설계 변경·공장 시험 현황이 여기에 모입니다.</p>
-        : <ul className="space-y-2">{protos.map((p) => <ProtoRow key={p.id} project={p} units={units} />)}</ul>}
+        : <ul className="space-y-2">{protos.map((p) => <ProtoRow key={p.id} project={p} units={units} by={actorName(user)} />)}</ul>}
     </div>
   );
 }

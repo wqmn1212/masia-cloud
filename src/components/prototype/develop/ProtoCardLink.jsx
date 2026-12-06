@@ -9,6 +9,7 @@ import { toast } from '@/components/ui/use-toast';
 import { base44 } from '@/api/base44Client';
 import { protoKeys, actorName } from '@/lib/prototypeApi';
 import { linkProtoCard } from '@/lib/protoCardApi';
+import CardFilesImportButton from '@/components/prototype/CardFilesImportButton';
 
 const STATUS = { TODO: '대기', IN_PROGRESS: '소싱', REVIEW: '견적 검토', PRODUCTION: '발주·제작', DONE: '완료' };
 
@@ -69,6 +70,7 @@ export default function ProtoCardLink({ project, user }) {
         </div>
         <div className="flex flex-wrap gap-1.5 border-t pt-2">
           <Button size="sm" variant="outline" onClick={create} disabled={!!busy}>{busy === 'new' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}새 카드{q.trim() ? ` “${q.trim().slice(0, 14)}”` : ''} 만들기</Button>
+          {project.card_id && <CardFilesImportButton projectId={project.id} cardId={project.card_id} by={by} />}
           {project.card_id && <Button size="sm" variant="ghost" onClick={() => apply('off', null, '업무 카드 연결을 풀었습니다')} disabled={!!busy}><Unlink className="h-4 w-4" />연결 풀기</Button>}
         </div>
       </PopoverContent>
