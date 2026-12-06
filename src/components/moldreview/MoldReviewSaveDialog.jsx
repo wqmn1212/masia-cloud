@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -12,8 +12,9 @@ import { Loader2 } from 'lucide-react';
 const NO_CARD = 'none';
 
 /** 검토 결과를 저장한다. 업무 카드 연결은 선택 */
-export default function MoldReviewSaveDialog({ open, onOpenChange, onConfirm, isSaving, partName }) {
+export default function MoldReviewSaveDialog({ open, onOpenChange, onConfirm, isSaving, partName, defaultCardId }) {
   const [cardId, setCardId] = useState(NO_CARD);
+  useEffect(() => { if (open && defaultCardId) setCardId(defaultCardId); }, [open, defaultCardId]);
   const [note, setNote] = useState('');
   const [withSnapshot, setWithSnapshot] = useState(true);
 

@@ -23,6 +23,7 @@ import MoldIssueList from '@/components/moldreview/MoldIssueList';
 import MoldSpecBox from '@/components/moldreview/MoldSpecBox';
 import MoldPartPicker from '@/components/moldreview/MoldPartPicker';
 import MoldReviewSaveDialog from '@/components/moldreview/MoldReviewSaveDialog';
+import CardDrawingPicker from '@/components/moldreview/CardDrawingPicker';
 import MoldReviewHistory from '@/components/moldreview/MoldReviewHistory';
 import MoldReviewRequestDialog, { moldReviewSummary } from '@/components/moldreview/MoldReviewRequestDialog';
 
@@ -61,6 +62,7 @@ export default function MoldReview() {
   const isClient = user?.account_tier === 'client';
   const inputBlocked = () => parsingRef.current || !!jobRef.current || savingRef.current;
 
+  const [drawCardId, setDrawCardId] = useState(() => new URLSearchParams(window.location.search).get('card') || '');
   const [source, setSource] = useState(null); // { kind: 'step'|'stl'|'sample', fileName, parts }
   const [partIndex, setPartIndex] = useState(null);
   const [stlUnit, setStlUnit] = useState('mm');
@@ -326,6 +328,7 @@ export default function MoldReview() {
             )}
           </div>
         </DropZone>
+        {!isClient && <div className="mt-3"><CardDrawingPicker cardId={drawCardId} onCardChange={setDrawCardId} onFile={handleFile} disabled={busy} /></div>}
         <p className="mt-2 text-micro text-muted-foreground">올린 도면 원본은 검토 결과와 함께 이지스 서버에 비공개로 보관되어, 담당자가 이어서 확인할 수 있습니다.</p>
         {parsing && (
           <div className="mt-3 flex items-center gap-3 text-caption text-muted-foreground">
@@ -462,6 +465,7 @@ export default function MoldReview() {
         onConfirm={handleSave}
         isSaving={saving}
         partName={part?.part_name}
+        defaultCardId={drawCardId}
       />}
       {isClient && result && report && <MoldReviewRequestDialog
         open={requestOpen}

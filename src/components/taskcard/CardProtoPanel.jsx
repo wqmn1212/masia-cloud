@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import NewPrototypeDialog from '@/components/prototype/NewPrototypeDialog';
 import { cardToRequirements } from '@/lib/protoFromCard';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Cpu, Link2, Loader2, Plus, AlertTriangle, Lock, Box, FlaskConical } from 'lucide-react';
+import { Cpu, Link2, Loader2, Plus, AlertTriangle, Lock, Box, FlaskConical, ScanSearch } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { toast } from '@/components/ui/use-toast';
@@ -80,6 +80,7 @@ export default function CardProtoPanel({ card }) {
             )}
           </PopoverContent>
         </Popover>
+        <Button asChild size="sm" variant="ghost" className="h-7"><Link to={`/mold-review?card=${card.id}`}><ScanSearch className="h-3.5 w-3.5" />카드 도면으로 금형 검토</Link></Button>
         <Button size="sm" variant="ghost" className="h-7" onClick={() => setCreating(true)}><Plus className="h-3.5 w-3.5" />이 카드로 시제품 만들기</Button>
       </div>
       {creating && (

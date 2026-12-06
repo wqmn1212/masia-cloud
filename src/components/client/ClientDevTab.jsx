@@ -8,6 +8,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from '@/components/ui/use-toast';
 
+import ClientReportBlock from './ClientReportBlock';
+
 const ClientSimView = lazy(() => import('./ClientSimView'));
 const DOC_LABEL = { nameplate: '명판·라벨 문구', manual: '사용설명서 초안' };
 const DOC_HINT = { nameplate: '제품 바닥·뒷면에 인쇄하거나 새길 문구입니다. 회사명·모델명·표기를 확인해 주세요.', manual: '제품과 함께 들어갈 사용설명서 초안입니다. 문구·주의사항을 확인해 주세요.' };
@@ -63,6 +65,8 @@ export default function ClientDevTab({ cardId, projects }) {
             <h3 className="text-title font-semibold">{p.title}</h3>
             <p className="text-caption text-muted-foreground">개발 중인 시제품입니다. 확인이 필요한 것은 아래에서 승인하거나 의견을 남겨 주세요.</p>
           </div>
+
+          {p.report && <ClientReportBlock title={p.title} report={p.report} />}
 
           {p.ecos.length > 0 && (
             <div className="space-y-3">
