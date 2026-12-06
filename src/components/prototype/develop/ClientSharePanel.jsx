@@ -78,7 +78,7 @@ export default function ClientSharePanel({ project, dev, concept }) {
             </div>
           </div>
 
-          <ReviewReportShare project={project} report={share.report} busy={busy} run={run} />
+          <ReviewReportShare project={project} report={share.report} draft={share.report_draft} busy={busy} run={run} />
 
           {DOCS.map((d) => {
             const cur = share.docs?.[d.key];
