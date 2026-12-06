@@ -91,10 +91,17 @@ export default async function (req: Request) {
         notice = { title: `[승인 요청] ${p.title} 설계 변경 ${no}`, body: `변경 이유: ${clip(eco.reason, 300)}\n고객 포털 업무 카드의 “개발” 탭에서 바뀌는 내용을 보고 승인하거나 반려해 주세요.` };
       }
       await svc.entities.ProtoProject.update(p.id, { client_share: share });
-      if (notice && card.client_visible === true) {
+      // 담당자가 고객에게 공개했으면 카드도 고객 공개로 연다 — 공개했는데 카드가 닫혀 있어 고객이 못 보는 일을 막는다
+      let cardOpened = false;
+      if (notice && card.client_visible !== true) {
+        await svc.entities.TaskCard.update(card.id, { client_visible: true });
+        card.client_visible = true;
+        cardOpened = true;
+      }
+      if (notice) {
         await notifyUsers(svc, await clientUsersOfCompany(svc, card.client_id), { type: 'proto_client_share', ...notice, link: `/client/board?card=${card.id}&tab=dev`, task_card_id: card.id, card_title: card.title }).catch(() => 0);
       }
-      return Response.json({ ok: true, share, notified: !!notice && card.client_visible === true });
+      return Response.json({ ok: true, share, notified: !!notice, card_opened: cardOpened });
     }
 
     // ── 고객 ──

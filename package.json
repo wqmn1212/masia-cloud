@@ -13,6 +13,7 @@
     "check:landed-cost": "node scripts/check-landed-cost.mjs",
     "check:circuit-sim": "node scripts/check-circuit-sim.mjs",
     "check:devkit": "node scripts/check-devkit.mjs",
+    "check:mechanism": "node scripts/check-mechanism.mjs",
     "check:proto-card": "node scripts/check-proto-card.mjs",
     "check:pcb-art": "node scripts/check-pcb-art.mjs",
     "check:teardown": "node --import ./scripts/fnmock/register.mjs scripts/check-teardown.mjs",

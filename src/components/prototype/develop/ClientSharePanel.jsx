@@ -42,7 +42,7 @@ export default function ClientSharePanel({ project, dev, concept }) {
       const res = await base44.functions.invoke('protoClient', { project_id: project.id, ...body });
       if (res.data?.error) throw new Error(res.data.error);
       await qc.invalidateQueries({ queryKey: ['proto-client', project.id] });
-      toast({ title: ok, description: res.data?.notified === false ? '업무 카드가 고객 비공개라 알림은 보내지 않았습니다' : undefined });
+      toast({ title: ok, description: res.data?.card_opened ? '업무 카드도 고객 공개로 열었습니다' : undefined });
     } catch (e) { toast({ title: errText(e), variant: 'destructive' }); }
     setBusy('');
   };
@@ -65,7 +65,7 @@ export default function ClientSharePanel({ project, dev, concept }) {
       {isLoading ? <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" /> : (
         <>
           {card && !card.has_client && <p className="flex items-center gap-1.5 rounded-lg bg-warning/10 px-3 py-2 text-caption text-warning-text"><CircleAlert className="w-4 h-4" />업무 카드에 고객사가 정해지지 않았습니다.</p>}
-          {card && card.has_client && !card.client_visible && <p className="flex items-center gap-1.5 rounded-lg bg-warning/10 px-3 py-2 text-caption text-warning-text"><CircleAlert className="w-4 h-4" />업무 카드가 고객 비공개입니다. 카드 “지금” 탭에서 고객 공개를 켜야 고객이 봅니다.</p>}
+          {card && card.has_client && !card.client_visible && <p className="flex items-center gap-1.5 rounded-lg bg-warning/10 px-3 py-2 text-caption text-warning-text"><CircleAlert className="w-4 h-4" />업무 카드가 아직 고객 비공개입니다. 아래에서 “고객에게 공개” 를 누르면 카드도 함께 고객에게 열립니다.</p>}
 
           <div className="space-y-2 rounded-lg border p-3">
             <p className="flex flex-wrap items-center gap-2 text-label font-semibold"><Box className="w-4 h-4 text-primary" />3D·동작 시뮬레이션

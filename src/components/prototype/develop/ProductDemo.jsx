@@ -112,7 +112,8 @@ export default function ProductDemo({ concept, dev, pin = null, autoPlay = true 
         style={{ background: night ? 'radial-gradient(ellipse at 50% 35%, #1f2633 0%, #0b0e14 75%)' : 'linear-gradient(180deg, hsl(var(--secondary)) 0%, hsl(var(--card)) 100%)', transition: 'background 0.6s' }}>
         <SimCanvas parts={parts} links={links} lidPartId={lidPartId} simRef={simRef} night={night} camera={[1, 0.42, 1.15]}
           onPress={(id, v) => { if (demo.current.playing) stopDemo(); press(id, v); }} onLid={() => manual((x) => setInput(x, { lid: x.input.lid > 0.5 ? 0 : 1 }))} onSwitch={flip}
-          pivot={dev.pivot} pinMode={!!pin?.mode} onPickPart={pin?.onPick} pins={pin?.pins} onHover={pin?.onHover} />
+          pivot={dev.pivot} pinMode={!!pin?.mode} onPickPart={pin?.onPick} pins={pin?.pins} onHover={pin?.onHover}
+          joints={Array.isArray(dev.mech?.joints) && dev.mech.joints.length ? dev.mech.joints : null} checkHits={false} />
         <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap gap-1.5">
           {lights.length > 0 && <span className="rounded-full bg-card/85 px-2.5 py-1 text-caption font-medium backdrop-blur">{lit.length ? `${litText} ${level} %` : '꺼짐'}</span>}
           {hasClock && <span className="rounded-full bg-card/85 px-2.5 py-1 text-caption font-semibold tabular-nums backdrop-blur">{clockText(s)}{sleepSw && s.input.switches[sleepSw.id] ? ' · 수면 모드' : ''}</span>}

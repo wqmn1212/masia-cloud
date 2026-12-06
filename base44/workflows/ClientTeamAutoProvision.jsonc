@@ -9,7 +9,7 @@
         "create"
       ]
     },
-    "condition": "${ (.trigger.data.is_sample != true) and ((.trigger.data.email // \"\") != \"\") and ((.trigger.data.client_id // \"\") == \"\") }"
+    "condition": "${ (.trigger.data.is_sample != true) and ((.trigger.data.source // \"\") != \"sketch_tool\") and ((.trigger.data.email // \"\") != \"\") and ((.trigger.data.client_id // \"\") == \"\") }"
   },
   "definition": {
     "document": {

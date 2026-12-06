@@ -14,7 +14,7 @@ export function modelConcept(model, id) {
 
 // 워크벤치에서는 viewer={false}(설정 편집 가능) + 상세가 먼저, 시연 탭은 '고객 시연 미리보기'
 // '작동 원리' 탭: 컨셉 부품으로 자동 해설 투어 (워크벤치에서는 AI 투어·질문 답변·HTML/영상 저장까지)
-export default function ModelShowcase({ concept, dev, change, pin = null, initial = 'demo', viewer = true, labels = ['시연', '상세 시뮬레이션'], onConceptChanged }) {
+export default function ModelShowcase({ concept, dev, change, pin = null, initial = 'demo', viewer = true, labels = ['시연', '상세 시뮬레이션'], onConceptChanged, user = null }) {
   const [tab, setTab] = useState(initial);
   const hasParts = !!concept?.preview?.parts?.length;
   const tabs = [['demo', labels[0], Sparkles], ['detail', labels[1], Cpu]];
@@ -32,7 +32,7 @@ export default function ModelShowcase({ concept, dev, change, pin = null, initia
       {tab === 'tour' && hasParts
         ? <TeardownView parts={concept.preview.parts} savedTour={concept.preview.tour} dev={dev} title={concept.preview.title} overall={concept.preview.overall_mm}
             conceptId={realConceptId} version={concept.version_no} onChanged={onConceptChanged} staff={!viewer} />
-        : tab === 'demo' ? <ProductDemo key={concept?.id || 'box'} concept={concept} dev={dev} pin={pin} autoPlay={viewer} /> : <SimStep concept={concept} dev={dev} change={change} viewer={viewer} pin={pin} />}
+        : tab === 'demo' ? <ProductDemo key={concept?.id || 'box'} concept={concept} dev={dev} pin={pin} autoPlay={viewer} /> : <SimStep concept={concept} dev={dev} change={change} viewer={viewer} pin={pin} user={user} />}
     </div>
   );
 }
