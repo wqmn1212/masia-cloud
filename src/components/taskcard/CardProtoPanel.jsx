@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import NewPrototypeDialog from '@/components/prototype/NewPrototypeDialog';
+import { cardToRequirements } from '@/lib/protoFromCard';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Cpu, Link2, Loader2, Plus, AlertTriangle, Lock, Box, FlaskConical } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -45,6 +47,9 @@ export default function CardProtoPanel({ card }) {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState('');
+  const [creating, setCreating] = useState(false);
+  const navigate = useNavigate();
+  const initial = useMemo(() => cardToRequirements(card), [card]);
   const { data: protos = [] } = useQuery({ queryKey: ['card-protos', card.id], queryFn: () => base44.entities.ProtoProject.filter({ card_id: card.id }, '-updated_date', 10), staleTime: 60_000 });
   const { data: units = [] } = useQuery({ queryKey: ['card-proto-units', card.id], queryFn: () => base44.entities.ProductionUnit.filter({ card_id: card.id, sheet: WORKBENCH_SHEET }, '-created_date', 500).catch(() => []), enabled: protos.length > 0, staleTime: 60_000 });
   const { data: free = [], isLoading } = useQuery({ queryKey: ['protos-unlinked'], queryFn: async () => (await base44.entities.ProtoProject.list('-updated_date', 100)).filter((p) => !p.card_id), enabled: open, staleTime: 30_000 });
@@ -75,8 +80,12 @@ export default function CardProtoPanel({ card }) {
             )}
           </PopoverContent>
         </Popover>
-        <Button asChild size="sm" variant="ghost" className="h-7"><Link to="/prototypes"><Plus className="h-3.5 w-3.5" />새 시제품</Link></Button>
+        <Button size="sm" variant="ghost" className="h-7" onClick={() => setCreating(true)}><Plus className="h-3.5 w-3.5" />이 카드로 시제품 만들기</Button>
       </div>
+      {creating && (
+        <NewPrototypeDialog open={creating} onOpenChange={setCreating} user={user} cardId={card.id} initial={initial}
+          onCreated={(p) => { setCreating(false); qc.invalidateQueries({ queryKey: ['card-protos', card.id] }); navigate(`/prototypes/${p.id}/develop`); }} />
+      )}
       {protos.length === 0
         ? <p className="text-caption text-muted-foreground">연결된 시제품이 없습니다. 개발 워크벤치 머리의 “카드 연결” 이나 위 “시제품 연결” 로 묶으면 컨셉·설계 확정·설계 변경·공장 시험 현황이 여기에 모입니다.</p>
         : <ul className="space-y-2">{protos.map((p) => <ProtoRow key={p.id} project={p} units={units} />)}</ul>}
