@@ -156,6 +156,7 @@ export default function BomEstimatePanel({ parts, unconfirmedCount }) {
                   <th className="p-2 text-right font-semibold">재료비</th>
                   <th className="p-2 text-right font-semibold">가공비</th>
                   <th className="p-2 text-right font-semibold">후처리</th>
+                  <th className="p-2 text-right font-semibold">실리콘 후가공</th>
                   <th className="p-2 text-right font-semibold">1EA 단가</th>
                   <th className="p-2 text-right font-semibold">세트당</th>
                   <th className="p-2 text-right font-semibold">금형비</th>
@@ -167,10 +168,12 @@ export default function BomEstimatePanel({ parts, unconfirmedCount }) {
                     <td className="p-2 truncate max-w-[200px]">
                       {l.part_name}
                       {l.skipped && <span className="ml-1.5 text-micro text-muted-foreground">구매품</span>}
+                      {l.silicone && <span className="ml-1.5 text-micro text-primary">{l.silicone === 'lsr' ? 'LSR' : 'HTV'}</span>}
                     </td>
                     <td className="p-2 text-right tabular-nums">{l.skipped ? '-' : cny(l.material_cost)}</td>
                     <td className="p-2 text-right tabular-nums">{l.skipped ? '-' : cny(l.machine_cost)}</td>
                     <td className="p-2 text-right tabular-nums">{l.skipped ? '-' : cny(l.finish_cost)}</td>
+                    <td className="p-2 text-right tabular-nums">{l.skipped || !l.silicone ? '-' : cny(l.post_cost)}</td>
                     <td className="p-2 text-right tabular-nums font-medium">{l.skipped ? '-' : cny(l.unit_cost)}</td>
                     <td className="p-2 text-right tabular-nums">{l.skipped ? '-' : cny(l.per_set_cost)}</td>
                     <td className="p-2 text-right tabular-nums text-muted-foreground">{l.skipped ? '-' : cny(l.mold_cost)}</td>

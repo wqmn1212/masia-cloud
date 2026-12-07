@@ -12,7 +12,17 @@ export const DEFAULT_COST_MODEL = {
   mold_base_cost: 9000,
   mold_cost_per_cavity: 3500,
   mold_cost_per_cm2: 90,
+  // 실리콘: 금형은 가열·버 없는 맞춤(0.005mm)·진공으로 일반 금형비에 배율, 공법 설비(콜드 러너·니들 밸브·히터)는 고정 추가
+  lsr_mold_factor: 1.5,
+  lsr_mold_extra: 12000,
+  lsr_post_cost: 0.3, // 후경화(200°C 4h) + 게이트 정리·검사
+  htv_mold_factor: 1.2,
+  htv_mold_extra: 3000,
+  htv_post_cost: 0.8, // 디플래싱(버 제거) + 후경화 + 검사
 };
+
+// 실리콘 공법: LSR(액상 사출) · HTV(고상 압축, 재질명 '실리콘')
+const siliconeKind = (material) => (/^LSR/i.test(material || '') ? 'lsr' : /실리콘|silicone|HTV|HCR/i.test(material || '') ? 'htv' : null);
 
 /** 저장된 CostModel 레코드(부분값)와 기본값을 병합한다 */
 export function mergeCostModel(record) {
@@ -32,8 +42,9 @@ const price = (model, material) =>
 /** 부품 1개(1EA) 사출 단가 내역 */
 export function estimatePart(part, model) {
   if (part.is_purchased) {
-    return { material_cost: 0, machine_cost: 0, finish_cost: 0, unit_cost: 0, mold_cost: 0, skipped: true };
+    return { material_cost: 0, machine_cost: 0, finish_cost: 0, post_cost: 0, unit_cost: 0, mold_cost: 0, silicone: null, skipped: true };
   }
+  const si = siliconeKind(part.material);
 
   const kg = (part.weight_g || 0) / 1000;
   const material_cost = kg * price(model, part.material) * (1 + (model.scrap_rate_percent || 0) / 100);
@@ -46,17 +57,21 @@ export function estimatePart(part, model) {
     (model.finish_cost_per_part?.[part.finish || 'RAW'] ?? 0) +
     (part.insert_count || 0) * model.insert_cost_each;
 
-  const mold_cost =
+  const baseMold =
     model.mold_base_cost +
     cavity * model.mold_cost_per_cavity +
     (part.projected_area_cm2 || 0) * model.mold_cost_per_cm2;
+  const mold_cost = si ? baseMold * (Number(model[`${si}_mold_factor`]) || 1) + (Number(model[`${si}_mold_extra`]) || 0) : baseMold;
+  const post_cost = si ? Number(model[`${si}_post_cost`]) || 0 : 0;
 
   return {
     material_cost,
     machine_cost,
     finish_cost,
-    unit_cost: material_cost + machine_cost + finish_cost,
+    post_cost,
+    unit_cost: material_cost + machine_cost + finish_cost + post_cost,
     mold_cost,
+    silicone: si,
     skipped: false,
   };
 }
@@ -73,6 +88,8 @@ export function estimateBom(parts, orderQty, model) {
       material_cost: e.material_cost,
       machine_cost: e.machine_cost,
       finish_cost: e.finish_cost,
+      post_cost: e.post_cost,
+      silicone: e.silicone,
       unit_cost: e.unit_cost,
       mold_cost: e.mold_cost,
       per_set_cost: perSet,

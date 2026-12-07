@@ -5,6 +5,7 @@ const COEFF_FIELDS = [
   'currency', 'material_price_per_kg', 'default_material_price_per_kg', 'scrap_rate_percent',
   'machine_rate_per_hour', 'finish_cost_per_part', 'insert_cost_each',
   'mold_base_cost', 'mold_cost_per_cavity', 'mold_cost_per_cm2',
+  'lsr_mold_factor', 'lsr_mold_extra', 'lsr_post_cost', 'htv_mold_factor', 'htv_mold_extra', 'htv_post_cost',
 ];
 
 export default async function (req) {
