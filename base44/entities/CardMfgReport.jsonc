@@ -1,0 +1,215 @@
+{
+  "name": "CardMfgReport",
+  "type": "object",
+  "description": "\uc5c5\ubb34 \uce74\ub4dc\uc758 BOM\u00b7\uae08\ud615 \uc0ac\uc804 \uac80\ud1a0\u00b7\uc0ac\ucd9c \uc131\ud615 \ubcf4\uace0\uc11c. \uce74\ub4dc\uc5d0 \uc5f0\uacb0\ub41c \uc800\uc7a5 \uae30\ub85d\uc73c\ub85c \ucd08\uc548\uc744 \ub9cc\ub4e4\uace0, \ub2f4\ub2f9\uc790\uac00 \uace0\uce5c \ub4a4 \uc9c1\uc811 \uacf5\uac1c\ud574\uc57c \uace0\uac1d \ud3ec\ud138\uc5d0 \ubcf4\uc778\ub2e4. \uae08\uc561(\uc6d0\uac00\u00b7\ub9c8\uc9c4)\uc740 \ub123\uc9c0 \uc54a\ub294\ub2e4. \uace0\uac1d \uc870\ud68c\u00b7\uc758\uacac\uc740 mfgReport \ud568\uc218\ub85c\ub9cc",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "\uc18c\uc18d \ud300 ID (\ub370\uc774\ud130 \uaca9\ub9ac \ud0a4)"
+    },
+    "card_id": {
+      "type": "string"
+    },
+    "client_id": {
+      "type": "string",
+      "description": "\uace0\uac1d\uc0ac Company ID (\uacf5\uac1c \ub54c \uce74\ub4dc\uc5d0\uc11c \ubcf5\uc0ac)"
+    },
+    "draft_text": {
+      "type": "string",
+      "description": "\ub0b4\ubd80 \ucd08\uc548 (\uacf5\uac1c \uc804 \uc218\uc815 \uc911)"
+    },
+    "draft_sources": {
+      "type": "object",
+      "description": "\ucd08\uc548\uc744 \ub9cc\ub4e4 \ub54c \ucde8\ud569\ud55c \uae30\ub85d \uc2a4\ub0c5\uc0f7 {bom{set_id, file, revision, parts, at}, molds[{id, part, file, material, at, hi, mid}], built_at}"
+    },
+    "draft_updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "draft_by_name": {
+      "type": "string"
+    },
+    "published": {
+      "type": "boolean",
+      "default": false,
+      "description": "\uace0\uac1d \ud3ec\ud138\uc5d0 \uacf5\uac1c \uc911"
+    },
+    "published_text": {
+      "type": "string"
+    },
+    "published_version": {
+      "type": "number",
+      "default": 0
+    },
+    "published_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "published_by_name": {
+      "type": "string"
+    },
+    "published_sources": {
+      "type": "object",
+      "description": "\uacf5\uac1c\ud55c \ubc84\uc804\uc774 \uae30\uc900\uc73c\ub85c \uc0bc\uc740 \uae30\ub85d \uc2a4\ub0c5\uc0f7"
+    },
+    "history": {
+      "type": "array",
+      "description": "\uacf5\uac1c\ud588\ub358 \ubc84\uc804 \uc774\ub825 (\ucd5c\uadfc 20\uac1c)",
+      "items": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number"
+          },
+          "text": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "comments": {
+      "type": "array",
+      "description": "\uace0\uac1d \ud611\uc758 \uc758\uacac",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "at": {
+            "type": "string"
+          },
+          "resolved": {
+            "type": "boolean"
+          },
+          "resolved_by": {
+            "type": "string"
+          },
+          "reply": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "tenant_id",
+    "card_id"
+  ],
+  "rls": {
+    "create": {
+      "$and": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "data.account_tier": "master"
+              }
+            },
+            {
+              "user_condition": {
+                "data.account_tier": "service"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.account_tier": "master"
+          }
+        },
+        {
+          "$and": [
+            {
+              "data.tenant_id": "{{user.data.tenant_id}}"
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "data.account_tier": "service"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.account_tier": "sub"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.account_tier": "master"
+          }
+        },
+        {
+          "$and": [
+            {
+              "data.tenant_id": "{{user.data.tenant_id}}"
+            },
+            {
+              "user_condition": {
+                "data.account_tier": "service"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.account_tier": "master"
+          }
+        },
+        {
+          "$and": [
+            {
+              "data.tenant_id": "{{user.data.tenant_id}}"
+            },
+            {
+              "user_condition": {
+                "data.account_tier": "service"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

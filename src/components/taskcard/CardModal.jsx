@@ -27,6 +27,7 @@ import MeetingLogPanel from './MeetingLogPanel';
 import TaskInsightPanel from './TaskInsightPanel';
 import DecisionsTab from './DecisionsTab';
 import BomTab from './BomTab';
+import MfgReportPanel from './mfgreport/MfgReportPanel';
 import ProductionTab from './ProductionTab';
 import ClientVisibilityToggle from './ClientVisibilityToggle';
 import QuotationPublishPanel from './QuotationPublishPanel';
@@ -145,6 +146,7 @@ export default function CardModal({ card: initialCard, open, onClose, initialTab
             <QuotationPublishPanel card={card} />
             <QuotationTab card={card} user={user} />
             <Section id="card-bom" title="BOM"><BomTab card={card} /></Section>
+            {isStaff && <Section id="card-mfg-report" title="BOM · 금형 · 사출 검토 보고서"><MfgReportPanel card={card} /></Section>}
           </TabsContent>
 
           {/* 생산: 일정 → 공정·출고 → 금형 → 품질 기준·기준 샘플 */}

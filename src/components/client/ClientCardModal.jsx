@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ClientOverviewPanel from './ClientOverviewPanel';
 import ClientMilestonePanel from './ClientMilestonePanel';
 import ClientQuotationTab from './ClientQuotationTab';
+import ClientMfgReport from './ClientMfgReport';
 import ClientChatPanel from './ClientChatPanel';
 import ClientSettlementPanel from './ClientSettlementPanel';
 import ClientQCPanel from './ClientQCPanel';
@@ -117,6 +118,7 @@ export default function ClientCardModal({ cardId, open, onClose, initialTab, onO
                 <ClientOverviewPanel card={data.card} />
               </TabsContent>
               <TabsContent value="quotation" className="mt-4">
+                <ClientMfgReport cardId={data.card.id} />
                 <ClientQuotationTab cardId={data.card.id} cardTitle={data.card.title} clientName={data.card.client_name || ''} />
               </TabsContent>
               <TabsContent value="qc" className="mt-4">
