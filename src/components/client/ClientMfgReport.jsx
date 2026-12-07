@@ -6,6 +6,7 @@ import { withClientView, getViewCompanyId } from '@/lib/clientView';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/use-toast';
+import MfgReportPdfButton from '@/components/mfgreport/MfgReportPdfButton';
 
 const when = (iso) => String(iso || '').slice(0, 16).replace('T', ' ');
 
@@ -38,7 +39,8 @@ export default function ClientMfgReport({ cardId }) {
   return (
     <section className="mb-5 space-y-3 rounded-xl border p-4">
       <p className="flex flex-wrap items-center gap-2 text-body font-semibold"><ClipboardList className="h-4 w-4 text-primary" />BOM · 금형 · 사출 검토 보고서
-        <span className="rounded-full bg-muted px-2 py-0.5 text-micro text-muted-foreground">v{report.version} · {when(report.at)}</span></p>
+        <span className="rounded-full bg-muted px-2 py-0.5 text-micro text-muted-foreground">v{report.version} · {when(report.at)}</span>
+        <span className="ml-auto"><MfgReportPdfButton text={report.text} subtitle={`v${report.version} · ${String(report.at || '').slice(0, 10)} 공개`} /></span></p>
       <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap rounded-lg bg-muted/40 p-3 font-sans text-caption leading-relaxed">{report.text}</pre>
       {report.comments.length > 0 && (
         <ul className="space-y-1.5">

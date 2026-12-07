@@ -8,6 +8,7 @@ import { toast } from '@/components/ui/use-toast';
 import MfgReportSources from './MfgReportSources';
 import MfgReportComments from './MfgReportComments';
 import MfgReportHistory from './MfgReportHistory';
+import MfgReportPdfButton from '@/components/mfgreport/MfgReportPdfButton';
 
 const when = (iso) => String(iso || '').slice(0, 16).replace('T', ' ');
 const errText = (e) => e?.response?.data?.error || e?.message || '처리하지 못했습니다';
@@ -60,8 +61,15 @@ export default function MfgReportPanel({ card }) {
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-label font-semibold">2. 보고서 초안</p>
           {report?.draft_updated_at && <span className="text-micro text-muted-foreground">마지막 수정 {when(report.draft_updated_at)} · {report.draft_by_name}</span>}
+          <div className="ml-auto" />
+          <MfgReportPdfButton
+            text={text}
+            fileTitle={card.title}
+            subtitle={[card.client_name, samePublished ? `고객 공개본 v${report.published_version}` : '내부 초안 (고객 미공개 내용 포함 가능)'].filter(Boolean).join(' · ')}
+            footer={samePublished ? undefined : 'AEGIS 내부 검토용 초안입니다. 고객에게 공개된 내용과 다를 수 있습니다.'}
+          />
           {canEdit && (
-            <Button size="sm" variant="outline" className="ml-auto" disabled={!!busy} onClick={() => (!dirty || window.confirm('고친 내용이 최신 기록으로 만든 초안으로 바뀝니다. 계속할까요?')) && run('draft', { action: 'draft' }, '최신 기록으로 초안을 만들었습니다')}>
+            <Button size="sm" variant="outline" disabled={!!busy} onClick={() => (!dirty || window.confirm('고친 내용이 최신 기록으로 만든 초안으로 바뀝니다. 계속할까요?')) && run('draft', { action: 'draft' }, '최신 기록으로 초안을 만들었습니다')}>
               {busy === 'draft' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}{report?.draft_text ? '최신 기록으로 다시 만들기' : '초안 만들기'}
             </Button>
           )}

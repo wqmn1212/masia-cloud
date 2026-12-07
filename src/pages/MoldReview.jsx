@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import DropZone from '@/components/ui/drop-zone';
-import { FlaskConical, Loader2, Save, ScanSearch, Send, Upload, X } from 'lucide-react';
+import { FlaskConical, Layers, Loader2, Save, ScanSearch, Send, Upload, X } from 'lucide-react';
 import { parseStepFileFromFile } from '@/lib/stepParser';
 import { guessMaterial } from '@/lib/materialGuess';
 import { parseStl, STL_UNITS } from '@/lib/moldReview/stl';
@@ -26,6 +26,9 @@ import MoldReviewSaveDialog from '@/components/moldreview/MoldReviewSaveDialog';
 import CardDrawingPicker from '@/components/moldreview/CardDrawingPicker';
 import MoldReviewHistory from '@/components/moldreview/MoldReviewHistory';
 import MoldReviewRequestDialog, { moldReviewSummary } from '@/components/moldreview/MoldReviewRequestDialog';
+import MoldBatchPanel from '@/components/moldreview/MoldBatchPanel';
+import useMoldBatch from '@/components/moldreview/useMoldBatch';
+import { moldReviewRecord } from '@/lib/moldReview/reviewRecord';
 
 const MODES = [
   ['all', '종합'],
@@ -60,7 +63,11 @@ export default function MoldReview() {
   const canSave = !!user?.tenant_id && user?.is_active !== false && ['master', 'service'].includes(user?.account_tier);
   // 고객 포털(/client/mold-review): 저장·이력 대신 이지스 담당자에게 검토를 요청한다
   const isClient = user?.account_tier === 'client';
-  const inputBlocked = () => parsingRef.current || !!jobRef.current || savingRef.current;
+  const batch = useMoldBatch();
+  const batchRunningRef = useRef(false);
+  batchRunningRef.current = batch.running;
+  const inputBlocked = () => parsingRef.current || !!jobRef.current || savingRef.current || batchRunningRef.current;
+  const [batchSaveOpen, setBatchSaveOpen] = useState(false);
 
   const [drawCardId, setDrawCardId] = useState(() => new URLSearchParams(window.location.search).get('card') || '');
   const [source, setSource] = useState(null); // { kind: 'step'|'stl'|'sample', fileName, parts }
@@ -151,6 +158,7 @@ export default function MoldReview() {
 
   const handleFile = async (file) => {
     if (!file || inputBlocked()) return;
+    batch.reset();
     parsingRef.current = true;
     setParsing({ label: '도면 읽는 중', percent: 0 });
     const name = (file?.name || '').toLowerCase();
@@ -187,6 +195,7 @@ export default function MoldReview() {
 
   const loadSample = () => {
     if (inputBlocked()) return;
+    batch.reset();
     const parts = [{ part_name: '샘플 하우징 (75 × 46 × 22mm)', sample: true, molded: true }];
     setSource({ kind: 'sample', fileName: null, parts });
     setSettings((s) => ({ ...s, materialKey: 'ABS' }));
@@ -218,51 +227,17 @@ export default function MoldReview() {
         }
       }
       const sourceUri = source?.file ? await uploadSource(source.file) : '';
-      const s = result.summary, c = report.calc;
-      await base44.entities.MoldReview.create({
-        tenant_id: user?.tenant_id,
-        card_id: cardId || undefined,
-        source_file_name: source?.fileName || '',
-        part_name: part?.part_name || '',
-        material: report.material.name,
-        engine_version: result.version,
-        pull_direction: result.pull.label,
-        settings: {
-          draft_min_deg: settings.draftMin,
-          texture_depth_mm: settings.textureDepth,
-          cavities: c.cavities,
-          cosmetic: result.options.cosmetic,
-          sink_ratio: result.options.sinkRatio,
-          pull: result.options.pull,
+      await base44.entities.MoldReview.create(moldReviewRecord({
+        result, report, settings, partName: part?.part_name, fileName: source?.fileName,
+        extra: {
+          tenant_id: user?.tenant_id,
+          card_id: cardId || undefined,
+          snapshot_url: snapshotUrl,
+          source_file_uri: sourceUri || undefined,
+          created_by_name: user?.full_name || user?.email || '',
+          note,
         },
-        summary: {
-          size_mm: s.size.map((v) => Math.round(v * 10) / 10),
-          volume_cm3: Math.round(s.volume) / 1000,
-          weight_g: Math.round(c.weight * 10) / 10,
-          nominal_wall_mm: Math.round(s.nominal * 100) / 100,
-          projected_area_cm2: Math.round(c.projectedCm2 * 10) / 10,
-          tonnage: Math.round(c.tonnage),
-          machine_ton: c.machine,
-          undercut_count: result.undercuts.length,
-          slide_count: result.undercuts.filter((u) => u.type === 'slide').length,
-          lifter_count: result.undercuts.filter((u) => u.type === 'lifter').length,
-          parting_length_mm: Math.round(result.parting.length),
-          gate_plan: report.plan?.id || '',
-          flow_ratio: report.plan ? Math.round(report.plan.lt) : 0,
-          weld_count: report.plan ? report.plan.weldGroups.length : 0,
-        },
-        issues: report.items.map((it) => ({
-          key: it.id, level: it.level, title_ko: it.title.ko, text_ko: it.text.ko, title_zh: it.title.zh, text_zh: it.text.zh,
-        })),
-        high_count: report.counts.hi,
-        caution_count: report.counts.mid,
-        spec_ko: report.spec.ko,
-        spec_zh: report.spec.zh,
-        snapshot_url: snapshotUrl,
-        source_file_uri: sourceUri || undefined,
-        created_by_name: user?.full_name || user?.email || '',
-        note,
-      });
+      }));
       queryClient.invalidateQueries({ queryKey: ['mold-reviews'] });
       setSaveOpen(false);
       toast({ title: '금형 검토를 저장했습니다', description: part?.part_name });
@@ -274,7 +249,59 @@ export default function MoldReview() {
     }
   };
 
-  const busy = !!running || !!parsing || saving;
+  // ── 전체 부품 검토: 모두 검토한 뒤 고른 부품만 한 번에 저장 ──
+  const reportOf = (it) => buildMoldReport(it.result, { ...settings, materialKey: it.materialKey, partName: it.part_name, fileName: source?.fileName });
+  const runBatch = () => {
+    if (inputBlocked() || !source?.parts?.length) return;
+    jobRef.current?.cancel();
+    batch.run(source.parts, { ...DEFAULT_ANALYSIS_OPTIONS, ...analysis }, inputOf);
+  };
+  const viewBatch = (it) => {
+    if (jobRef.current) return;
+    setPartIndex(it.index);
+    setSettings((s) => ({ ...s, materialKey: it.materialKey }));
+    setResult(it.result);
+    setRanAnalysis(analysis);
+    setMode('all');
+    setFocus(null);
+  };
+  const changeSettings = (value) => {
+    if (inputBlocked()) return;
+    setSettings(value);
+    if (batch.items && partIndex != null && batch.items[partIndex]?.result === result) batch.setMaterial(partIndex, value.materialKey);
+  };
+  const handleBatchSave = async ({ cardId, note }) => {
+    const chosen = (batch.items || []).filter((it) => it.selected && it.result);
+    if (!canSave || inputBlocked() || !chosen.length) return;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      const sourceUri = source?.file ? await uploadSource(source.file) : '';
+      const batchId = `MR-${Date.now()}`;
+      await base44.entities.MoldReview.bulkCreate(chosen.map((it) => moldReviewRecord({
+        result: it.result, report: reportOf(it), settings, partName: it.part_name, fileName: source?.fileName,
+        extra: {
+          tenant_id: user?.tenant_id,
+          card_id: cardId || undefined,
+          source_file_uri: sourceUri || undefined,
+          created_by_name: user?.full_name || user?.email || '',
+          note,
+          batch_id: batchId,
+          batch_size: chosen.length,
+        },
+      })));
+      queryClient.invalidateQueries({ queryKey: ['mold-reviews'] });
+      setBatchSaveOpen(false);
+      toast({ title: `${chosen.length}개 부품 검토를 저장했습니다`, description: source?.fileName });
+    } catch (e) {
+      toast({ title: '저장하지 못했습니다', description: e.message, variant: 'destructive' });
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+
+  const busy = !!running || !!parsing || saving || batch.running;
 
   return (
     <div className="mx-auto max-w-[1500px] space-y-5 p-4 md:p-6">
@@ -326,8 +353,15 @@ export default function MoldReview() {
                 <MoldPartPicker parts={source.parts} value={partIndex} onChange={(i) => !inputBlocked() && selectPart(source.parts, i)} disabled={busy} />
               </div>
             )}
+            {canSave && source?.parts?.length > 1 && (
+              <Button type="button" variant="outline" size="sm" onClick={runBatch} disabled={busy}>
+                <Layers className="h-4 w-4" />
+                모든 부품 한 번에 검토 ({source.parts.length}개)
+              </Button>
+            )}
           </div>
         </DropZone>
+        {canSave && <MoldBatchPanel batch={batch} reportOf={reportOf} viewIndex={partIndex} onView={viewBatch} onSave={() => !inputBlocked() && setBatchSaveOpen(true)} busy={busy} />}
         {!isClient && <div className="mt-3"><CardDrawingPicker cardId={drawCardId} onCardChange={setDrawCardId} onFile={handleFile} disabled={busy} /></div>}
         <p className="mt-2 text-micro text-muted-foreground">올린 도면 원본은 검토 결과와 함께 이지스 서버에 비공개로 보관되어, 담당자가 이어서 확인할 수 있습니다.</p>
         {parsing && (
@@ -398,7 +432,7 @@ export default function MoldReview() {
               analysis={analysis}
               onAnalysisChange={(value) => !inputBlocked() && setAnalysis(value)}
               settings={settings}
-              onSettingsChange={(value) => !inputBlocked() && setSettings(value)}
+              onSettingsChange={changeSettings}
               disabled={busy}
               onRerun={rerun}
               canRerun={!!part && !busy}
@@ -465,6 +499,14 @@ export default function MoldReview() {
         onConfirm={handleSave}
         isSaving={saving}
         partName={part?.part_name}
+        defaultCardId={drawCardId}
+      />}
+      {canSave && <MoldReviewSaveDialog
+        open={batchSaveOpen}
+        onOpenChange={setBatchSaveOpen}
+        onConfirm={handleBatchSave}
+        isSaving={saving}
+        count={(batch.items || []).filter((it) => it.selected && it.result).length}
         defaultCardId={drawCardId}
       />}
       {isClient && result && report && <MoldReviewRequestDialog

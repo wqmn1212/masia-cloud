@@ -12,7 +12,7 @@ import { Loader2 } from 'lucide-react';
 const NO_CARD = 'none';
 
 /** 검토 결과를 저장한다. 업무 카드 연결은 선택 */
-export default function MoldReviewSaveDialog({ open, onOpenChange, onConfirm, isSaving, partName, defaultCardId }) {
+export default function MoldReviewSaveDialog({ open, onOpenChange, onConfirm, isSaving, partName, defaultCardId, count = 0 }) {
   const [cardId, setCardId] = useState(NO_CARD);
   useEffect(() => { if (open && defaultCardId) setCardId(defaultCardId); }, [open, defaultCardId]);
   const [note, setNote] = useState('');
@@ -30,7 +30,7 @@ export default function MoldReviewSaveDialog({ open, onOpenChange, onConfirm, is
         <DialogHeader>
           <DialogTitle className="text-title">금형 검토 저장</DialogTitle>
         </DialogHeader>
-        <p className="text-caption text-muted-foreground">{partName} 검토 결과와 지시서(한·중)를 저장합니다.</p>
+        <p className="text-caption text-muted-foreground">{count ? `선택한 ${count}개 부품의 검토 결과와 지시서(한·중)를 한 번에 저장합니다.` : `${partName} 검토 결과와 지시서(한·중)를 저장합니다.`}</p>
 
         <div className="space-y-3">
           <div className="space-y-1.5">
@@ -53,10 +53,12 @@ export default function MoldReviewSaveDialog({ open, onOpenChange, onConfirm, is
             <Label className="text-caption">비고</Label>
             <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} className="text-caption" placeholder="예: 고객 협의 전 1차 검토" />
           </div>
-          <label className="flex items-center gap-2 text-caption">
-            <Checkbox checked={withSnapshot} onCheckedChange={(v) => setWithSnapshot(!!v)} />
-            지금 보이는 3D 화면을 함께 저장
-          </label>
+          {!count && (
+            <label className="flex items-center gap-2 text-caption">
+              <Checkbox checked={withSnapshot} onCheckedChange={(v) => setWithSnapshot(!!v)} />
+              지금 보이는 3D 화면을 함께 저장
+            </label>
+          )}
         </div>
 
         <DialogFooter>
