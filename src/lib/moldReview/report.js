@@ -3,6 +3,7 @@
 
 import { getMaterial, MACHINE_TONNAGES, textureDraftDeg } from './materials.js';
 import { estimateCavityCount } from '../moldEstimate.js';
+import { siliconeCalc, siliconeItems, siliconeSpec } from './silicone.js';
 
 export const DEFAULT_REPORT_SETTINGS = {
   materialKey: 'ABS',
@@ -101,7 +102,8 @@ export function buildMoldReport(result, settings = {}) {
   const st = { ...DEFAULT_REPORT_SETTINGS, ...settings };
   const material = getMaterial(st.materialKey);
   const s = result.summary;
-  const stats = faceStats(result, st, material);
+  // 실리콘은 늘어나서 구배 기준이 낮다 (기본 0.5°)
+  const stats = faceStats(result, material.rubber ? { ...st, draftMin: Math.min(st.draftMin, material.draft) } : st, material);
   const textureExtra = textureDraftDeg(st.textureDepth);
 
   // 성형 조건
@@ -293,8 +295,14 @@ export function buildMoldReport(result, settings = {}) {
   });
 
   const calc = { weight, cavities, cavitiesAuto, projectedCm2, tonnage, machine };
+  if (material.rubber) {
+    // 실리콘: 빼기 방향만 두고 나머지 판정을 실리콘 기준으로 바꾼다
+    calc.silicone = siliconeCalc(material, s, weight, cavities);
+    items.splice(1, items.length - 1, ...siliconeItems({ result, material, stats, s, st, plan, planGates, calc }));
+  }
   const report = { material, settings: st, stats, calc, plan, planGates, gates, items };
-  report.spec = { ko: specText(result, report, 'ko'), zh: specText(result, report, 'zh') };
+  const spec = material.rubber ? siliconeSpec : specText;
+  report.spec = { ko: spec(result, report, 'ko'), zh: spec(result, report, 'zh') };
   report.counts = { hi: items.filter((i) => i.level === 'hi').length, mid: items.filter((i) => i.level === 'mid').length };
   return report;
 }

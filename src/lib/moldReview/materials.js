@@ -16,6 +16,11 @@ export const MOLD_MATERIALS = [
   { key: 'POM', name: 'POM', zh: 'POM', density: 1.41, shrink: [1.8, 2.2], minWall: 0.8, lt: 150, pressure: 450, gateN: 0.7, ribRatio: 0.5 },
   { key: 'PBT', name: 'PBT', zh: 'PBT', density: 1.31, shrink: [1.5, 2.0], minWall: 0.8, lt: 200, pressure: 400, gateN: 0.7, ribRatio: 0.5 },
   { key: 'TPU', name: 'TPU', zh: 'TPU', density: 1.2, shrink: [0.8, 1.8], minWall: 0.8, lt: 150, pressure: 350, gateN: 0.7, ribRatio: 0.6 },
+  // 실리콘(열경화 고무): 뜨거운 금형에서 굳힌다. rubber=true 이면 판정·지시서를 silicone.js 기준으로 바꾼다
+  //   draft 권장 구배(°) · moldTemp 금형 온도(°C) · cureBase/cureSecPerMm 경화 시간 = 기본 + 두께(mm)×계수 (초)
+  //   flashGap 버가 나지 않는 파팅 맞춤·벤트 깊이 (mm)
+  { key: 'LSR', name: '실리콘 LSR (액상 사출)', zh: '液态硅胶 LSR', density: 1.12, shrink: [2.0, 3.5], minWall: 0.3, lt: 400, pressure: 250, gateN: 0.5, ribRatio: 1.0, rubber: true, process: 'LSR', draft: 0.5, moldTemp: [170, 200], cureBase: 5, cureSecPerMm: 5, flashGap: 0.005, postCure: '200°C 4시간', postCureZh: '200°C 4 小时', hardness: 'Shore A 10~80' },
+  { key: 'HCR', name: '실리콘 HTV (고상 압축 · 트랜스퍼)', zh: '固态硅胶 HTV (模压)', density: 1.15, shrink: [2.5, 4.0], minWall: 0.5, lt: 120, pressure: 150, gateN: 0.6, ribRatio: 1.0, rubber: true, process: 'HCR', draft: 0.5, moldTemp: [160, 180], cureBase: 60, cureSecPerMm: 30, flashGap: 0.05, postCure: '200°C 4시간', postCureZh: '200°C 4 小时', hardness: 'Shore A 20~80' },
 ];
 
 export const DEFAULT_MATERIAL_KEY = 'ABS';
@@ -35,7 +40,8 @@ export function materialKeyFromGuess(name) {
   const n = String(name || '').toUpperCase();
   if (n === 'PC/ABS') return { key: 'PCABS', rubber: false };
   if (n === 'NYLON' || n.startsWith('PA')) return { key: 'PA66', rubber: false };
-  if (n === '실리콘' || n === 'LSR' || n === 'SILICONE') return { key: DEFAULT_MATERIAL_KEY, rubber: true };
+  if (n === '실리콘' || n === 'LSR' || n === 'SILICONE') return { key: 'LSR', rubber: true };
+  if (n === 'HTV' || n === 'HCR') return { key: 'HCR', rubber: true };
   const hit = MOLD_MATERIALS.find((m) => m.key === n);
   return { key: hit ? hit.key : DEFAULT_MATERIAL_KEY, rubber: false };
 }

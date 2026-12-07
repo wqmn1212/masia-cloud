@@ -21,7 +21,7 @@ import { keyFits, toleranceRows, toleranceCsv, partDrawingSvg } from '@/lib/devk
 const MoldViewer = React.lazy(() => import('@/components/moldreview/MoldViewer'));
 
 const MOLD_MODES = [['all', '종합'], ['draft', '구배'], ['under', '언더컷 · 파팅'], ['thick', '살 두께']];
-const moldKey = (m) => (/PC\/ABS/i.test(m) ? 'PCABS' : /^PC/i.test(m) ? 'PC' : /^PP/i.test(m) ? 'PP' : 'ABS');
+const moldKey = (m) => (/실리콘|silicone|LSR/i.test(m) ? 'LSR' : /PC\/ABS/i.test(m) ? 'PCABS' : /^PC/i.test(m) ? 'PC' : /^PP/i.test(m) ? 'PP' : 'ABS');
 const fmt = (n, d = 1) => Number(n || 0).toLocaleString('ko-KR', { minimumFractionDigits: d, maximumFractionDigits: d });
 const safe = (s) => String(s || '').replace(/[\\/:*?"<>|\s]+/g, '_').replace(/_+/g, '_').slice(0, 60) || 'design';
 const stamp = () => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`; };

@@ -634,7 +634,9 @@ ${briefText(concept.questions)}
 - recommendation 은 형상·금형에서 어떻게 고치는지 구체적으로 (예: 살 빼기, 리브 두께, 구배 값, 슬라이드 방향).
 - gate_candidates 는 1~3개: 위치, 방식(사이드·핀포인트·서브마린·핫러너 등), 이유, 위치 제약(외관면·웰드라인·두꺼운 곳에서 얇은 곳으로 흐름).
 - 형상이 기본 도형 수준이라 판단할 수 없는 것은 unverified 에, 금형 업체가 실제 금형 설계·유동 해석으로 확인해야 하는 것은 vendor_checks 에 쓰고 해당 finding 은 needs_vendor_check=true.
-- verdict: 그대로 진행 가능 PASS, 보완 후 진행 CONDITIONAL, 형상 재검토 필요 FAIL. 이 결과는 검토 초안이다.`, MOLD_SCHEMA, file_urls);
+- verdict: 그대로 진행 가능 PASS, 보완 후 진행 CONDITIONAL, 형상 재검토 필요 FAIL. 이 결과는 검토 초안이다.${['LSR', 'HCR'].includes(inputs.material) ? `
+- 재질이 실리콘(열경화 고무)이다. 플라스틱 기준을 쓰지 않는다: 싱크·리브 비율 대신 두꺼운 곳의 경화 시간·내부 기포, 버(flash: LSR 은 0.005mm 틈에도 생김, HTV 는 버 홈·후가공), 얇은 날개의 이형 찢김, 언더컷의 강제 이형 가능 여부(늘려서 빼기), 끈적임 때문에 이젝터 핀 대신 에어 이젝트·스트리퍼·로봇, 진공 금형, 금형 가열(160~200°C)·온도 균일, 후경화 수축, 플라스틱과 이중 사출 시 기재 내열·접착을 본다.
+- gate_candidates 는 ${inputs.material === 'LSR' ? '콜드 러너 + 니들 밸브 게이트 기준' : '압축(프리폼 투입 위치) 또는 트랜스퍼 포트 기준'}으로 쓴다.` : ''}`, MOLD_SCHEMA, file_urls);
 
     const partIds = new Set((concept.preview?.parts || []).map((p) => p.id));
     const mold = {

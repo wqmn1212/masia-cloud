@@ -16,6 +16,15 @@ export default function MoldSummary({ result, report, cavitiesManual }) {
     ['형체력 (추정)', `${fmt(c.tonnage, 0)} 톤`],
     ['추천 사출기', `${c.machine}톤급 이상`],
   ];
+  if (c.silicone) {
+    const m = report.material;
+    rows.push(
+      ['금형 온도', `${m.moldTemp[0]}~${m.moldTemp[1]} °C`],
+      ['경화 시간 (추정)', `${fmt(c.silicone.cure, 0)} 초`],
+      ['사이클 (추정)', `${fmt(c.silicone.cycle, 0)} 초`],
+      ['후경화', m.postCure],
+    );
+  }
   return (
     <div>
       <div className="grid grid-cols-2 overflow-hidden rounded-lg border bg-border gap-px">
