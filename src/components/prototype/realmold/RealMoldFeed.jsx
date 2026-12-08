@@ -6,12 +6,13 @@ import { GATE_TYPES } from '@/lib/realMold/feedPlan';
 import { COOL_SIZES } from '@/lib/realMold/coolPlan';
 import { getMaterial } from '@/lib/moldReview/materials';
 import { errorText } from '@/lib/prototypeApi';
+import RealMoldCycle from './RealMoldCycle';
 
 const AX = ['X', 'Y'];
 const Note = ({ t }) => <p className="text-warning-text">{t}</p>;
 
 // 4차: 3차 결과 위에 스프루 · 러너 · 게이트를 파고 냉각 회로 · 버블러를 뚫는다
-export default function RealMoldFeed({ result, materialKey, feed, onBuilt, disabled }) {
+export default function RealMoldFeed({ result, materialKey, feed, mechs, onBuilt, onCycle, disabled }) {
   const [gate, setGate] = useState('auto');
   const [coolDia, setCoolDia] = useState('');
   const [busy, setBusy] = useState('');
@@ -57,6 +58,7 @@ export default function RealMoldFeed({ result, materialKey, feed, onBuilt, disab
             <p>캐비티 {c.lines.filter((l) => l.side === 'cavity').length}줄 · 코어 {c.lines.filter((l) => l.side === 'core').length}줄{c.bubblers.length ? ` · 버블러 ${c.bubblers.length}개 (코어 아래에서 뚫음)` : ''}</p>
             {c.notes.map((t) => <Note key={t} t={t} />)}
           </div>
+          <RealMoldCycle material={mat} materialKey={materialKey} summary={result.summary} feed={feed} mechs={mechs} onResult={onCycle} />
         </div>
       )}
       <p className="text-micro text-muted-foreground">게이트 폭 · 깊이는 Pye 공식(재질 상수 × 겉넓이 · 살 두께), 러너는 무게 · 길이 공식으로 표준 지름에 맞춥니다. 냉각 회로는 핀 · 슬라이드 · 러너에서 3mm 이상 떨어뜨려 블록을 관통해 뚫고, 양 끝은 커플러 · 막음 플러그로 잇습니다(회로끼리 외부 호스 직렬 연결). 단일 캐비티 블록 기준이라 실제 몰드 베이스에서는 스프루가 로케이트 링 가운데 오도록 제품을 옮깁니다. 유동 · 냉각 해석(Moldflow 등)과 금형 업체 확인이 필요합니다.</p>

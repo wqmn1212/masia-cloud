@@ -5,7 +5,7 @@
 
 import {
   weldVertices, refineLongEdges, computeFaceData, signedVolume, buildTopology, unifyWinding, flipTriangle,
-  buildBvh, raycast, countHits, nearestPoint, buildGraph, shortestPaths, weightedMedian, symmetricEigen3,
+  buildBvh, raycast, countHits, nearestPoint, buildGraph, shortestPaths, weightedMedian, weightedQuantile, symmetricEigen3,
 } from './geometry.js';
 import { DEFAULT_ANALYSIS_OPTIONS } from './options.js';
 
@@ -147,7 +147,7 @@ export function analyzeMold(positions, indices, options = {}, onProgress = () =>
       volume: Math.abs(signedVolume(V, F)),
       totalA,
       projectedA: proj,
-      nominal, thickLimit, underA, thickA, thickCosmeticA,
+      nominal, wallMax: weightedQuantile(thick, A, 0.95) || nominal, thickLimit, underA, thickA, thickCosmeticA,
       flippedWinding: mesh.flippedWinding,
       ms: Math.round(now() - t0),
       timing,

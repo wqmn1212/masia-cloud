@@ -95,6 +95,11 @@ export default function RealMoldSplit({ file, blob, part, result, shrinkPct, ucP
       pins: m.pins.map((p) => ({ x: p.x, y: p.y, d: p.d })), eject_stroke: m.eject_stroke, at: new Date().toISOString(),
     } });
   };
+  const cycled = (c) => {
+    if (!lastSaved.feed) return;
+    const { notes, ...rest } = c;
+    if (JSON.stringify(lastSaved.feed.cycle) !== JSON.stringify(rest)) save({ feed: { ...lastSaved.feed, cycle: rest } });
+  };
   const fed = (r) => {
     setFeed(r);
     const { notes: fn, ...fsum } = r.feed;
@@ -137,7 +142,7 @@ export default function RealMoldSplit({ file, blob, part, result, shrinkPct, ucP
           </div>
           <RealMoldMech result={result} ucPlan={ucPlan} mech={mech} onBuilt={built} disabled={!!busy} />
           {mech
-            ? <RealMoldFeed result={result} materialKey={materialKey} feed={feed} onBuilt={fed} disabled={!!busy} />
+            ? <RealMoldFeed result={result} materialKey={materialKey} feed={feed} mechs={mech.mechs} onBuilt={fed} onCycle={cycled} disabled={!!busy} />
             : <p className="rounded-lg border border-dashed px-3 py-2 text-caption text-muted-foreground">4차 게이트 · 러너 · 냉각 회로는 3차 슬라이드 · 이젝터 배치를 마치면 열립니다 (냉각 회로가 핀 · 슬라이드를 피해 가야 하므로).</p>}
         </>
       )}

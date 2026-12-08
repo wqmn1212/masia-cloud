@@ -605,6 +605,11 @@ export function shortestPaths(graph, sources, { withParent = false, withGeo = fa
 
 /** 가중 중앙값 */
 export function weightedMedian(values, weights) {
+  return weightedQuantile(values, weights, 0.5);
+}
+
+// 넓이 가중 분위수 (q = 0.95 면 넓이 95% 가 이 값 이하)
+export function weightedQuantile(values, weights, q) {
   const idx = [];
   for (let i = 0; i < values.length; i++) if (Number.isFinite(values[i])) idx.push(i);
   idx.sort((a, b) => values[a] - values[b]);
@@ -613,7 +618,7 @@ export function weightedMedian(values, weights) {
   let acc = 0;
   for (const i of idx) {
     acc += weights[i];
-    if (acc >= total / 2) return values[i];
+    if (acc >= total * q) return values[i];
   }
   return 0;
 }
