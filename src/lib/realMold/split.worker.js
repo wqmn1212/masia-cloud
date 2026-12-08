@@ -9,6 +9,7 @@ import { buildHeightfield, coreRects } from './heightfield.js';
 import { placeEjectors, ejectStroke, defaultPinCount } from './ejectors.js';
 import { planFeed } from './feedPlan.js';
 import { planCooling } from './coolPlan.js';
+import { applyOps, boxShape } from './editOps.js';
 
 let ready = null;
 let cur = null; // { base{core, cavity}, product, hf, xf, B0, B1, pz, core, cavity, mechs[], pins[] }
@@ -133,13 +134,15 @@ function mech(d, progress) {
       const body = pieces.length === 2 ? pieces[0].fuse(pieces[1]) : pieces[0];
       if (body) mechs.push({ kind: 'slide', no: n + 1, shape: body, axis: k, sign, stroke: depth, blocked, notes, size: [0, 1, 2].map((q) => r1(b[q] - a[q])) });
     } else {
+      const k = Math.abs(r[0]) >= Math.abs(r[1]) ? 0 : 1;
+      const liftDir = { axis: k, sign: r[k] >= 0 ? 1 : -1 };
       a[2] = B0[2];
       if (b[2] > pz + 0.5) notes.push('언더컷이 파팅면보다 위(캐비티 쪽)에 있어 리프터로 빼기 어렵습니다');
       const angle = (Math.atan(depth / stroke) * 180) / Math.PI;
       if (angle > 12) notes.push(`리프터 각도 ${r1(angle)}° — 12° 를 넘으면 마모 · 걸림이 생깁니다. 이젝터 행정을 늘리거나 형상을 바꾸세요`);
       const body = core.clone().intersect(box(a, b));
       core = core.cut(box(a, b));
-      if (vol(body) > 0.01) mechs.push({ kind: 'lifter', no: n + 1, shape: body, stroke: depth, angle: r1(angle), notes, size: [0, 1, 2].map((q) => r1(b[q] - a[q])) });
+      if (vol(body) > 0.01) mechs.push({ kind: 'lifter', no: n + 1, shape: body, ...liftDir, stroke: depth, angle: r1(angle), notes, size: [0, 1, 2].map((q) => r1(b[q] - a[q])) });
     }
     avoid.push([a, b]);
   }
@@ -150,7 +153,7 @@ function mech(d, progress) {
   const pins = plan.pins.map((p) => R.makeCylinder(p.d / 2, p.z - B0[2], [p.x, p.y, B0[2]], [0, 0, 1]));
   if (pins.length) { progress(`이젝터 핀 ${pins.length}개 구멍 뚫는 중`); core = core.cut(R.makeCompound(pins.map((s) => s.clone()))); }
   cur.core = core; cur.cavity = cavity; cur.mechs = mechs; cur.pins = pins;
-  cur.after = { core: core.clone(), cavity: cavity.clone() }; cur.pinPlan = plan.pins; cur.avoid = avoid; cur.feed = null;
+  cur.after = { core: core.clone(), cavity: cavity.clone() }; cur.pinPlan = plan.pins; cur.avoid = avoid; cur.feed = null; cur.preEdit = null;
   progress('화면용 형상 만드는 중');
   const meshes = { core: meshOf(core), cavity: meshOf(cavity) };
   const out = {
@@ -197,7 +200,7 @@ function feed(d, progress) {
   const cv = coolCav.length ? R.makeCompound(coolCav) : null;
   if (cc) core = core.cut(cc.clone());
   if (cv) cavity = cavity.cut(cv.clone());
-  cur.core = core; cur.cavity = cavity; cur.feed = { feedShape, coolCore: cc, coolCavity: cv };
+  cur.core = core; cur.cavity = cavity; cur.feed = { feedShape, coolCore: cc, coolCavity: cv }; cur.preEdit = null;
   progress('화면용 형상 만드는 중');
   const meshes = { core: meshOf(core), cavity: meshOf(cavity), feed: meshOf(feedShape, 0.1) };
   if (cc) meshes.coolCore = meshOf(cc, 0.2);
@@ -210,10 +213,81 @@ function feed(d, progress) {
   return [out, Object.values(meshes).flatMap((m) => [m.positions.buffer, m.indices.buffer])];
 }
 
+// 제품 수정: 원본 STEP 솔리드에 수정 레시피를 적용하고, 수정본 STEP 과 화면용 형상을 돌려준다 (금형 상태 cur 와는 따로)
+async function edit(d, progress) {
+  await init();
+  progress('원본 STEP 솔리드 읽는 중');
+  const solid = pickSolid(await R.importSTEP(new Blob([d.buffer])), d.target);
+  progress(`수정 ${d.ops.length}건 적용 중`);
+  const r = applyOps(solid, d.ops);
+  progress('수정본 STEP 만드는 중');
+  const step = await R.exportSTEP([{ shape: r.shape, name: d.name || 'PRODUCT_edited', color: '#cccccc' }], { unit: 'MM' }).arrayBuffer();
+  const mesh = meshOf(r.shape, 0.05);
+  const [mn, mx] = r.shape.boundingBox.bounds;
+  return [{ mesh, step, log: r.log, volume_cm3: Math.round(r.volume / 10) / 100, size: [0, 1, 2].map((k) => Math.round((mx[k] - mn[k]) * 100) / 100) }, [mesh.positions.buffer, mesh.indices.buffer, step]];
+}
+
+// 금형 부품 수정: 3·4차가 끝난 코어 · 캐비티에 상자 단위로 강재를 더하거나 뺀다 (매번 수정 전 상태에서 새로)
+function moldEdit(d, progress) {
+  if (!cur) throw new Error('먼저 코어 · 캐비티를 만들어 주세요');
+  if (!cur.preEdit) cur.preEdit = { core: cur.core.clone(), cavity: cur.cavity.clone() };
+  const out = { core: cur.preEdit.core.clone(), cavity: cur.preEdit.cavity.clone() };
+  const log = [];
+  for (const op of d.ops) {
+    progress(`${op.part === 'core' ? '코어' : '캐비티'} ${op.kind === 'cut' ? '강재 빼기' : '강재 더하기'}`);
+    try {
+      const b = boxShape(op);
+      out[op.part] = op.kind === 'cut' ? out[op.part].cut(b) : out[op.part].fuse(b.intersect(box(cur.B0, cur.B1)));
+      log.push({ ok: true });
+    } catch { log.push({ ok: false, msg: '솔리드 연산 실패 (상자 위치 · 크기를 바꿔 보세요)' }); }
+  }
+  cur.core = out.core; cur.cavity = out.cavity;
+  const meshes = { core: meshOf(out.core), cavity: meshOf(out.cavity) };
+  return [{ meshes, log, vol: { core: vol(out.core), cavity: vol(out.cavity) } }, Object.values(meshes).flatMap((m) => [m.positions.buffer, m.indices.buffer])];
+}
+
+// 작동 검토: 움직이는 부품을 실제로 옮겨 놓고 제품과 겹치는 부피(B-rep 교차)를 잰다. 0.5mm³ 넘으면 간섭
+function motion(d, progress) {
+  if (!cur) throw new Error('먼저 코어 · 캐비티를 만들어 주세요');
+  const { product, core, cavity, mechs, pins } = cur;
+  const over = (a, b) => Math.round(vol(a.clone().intersect(b.clone())) * 10) / 10;
+  const mv = (s, v) => s.clone().translate(v);
+  const checks = [];
+  const add = (key, label, v, note) => checks.push({ key, label, ok: v <= 0.5, overlap_mm3: v, note });
+  progress('형개: 캐비티가 제품에서 빠지는지');
+  add('cavity', '형개 — 캐비티 ↔ 제품', over(mv(cavity, [0, 0, 1]), product), '캐비티를 1mm 열었을 때 제품과 겹치면 캐비티 쪽 언더컷이 남은 것입니다');
+  const slides = mechs.filter((m) => m.kind === 'slide');
+  for (const m of slides) {
+    progress(`슬라이드 ${m.no} 후퇴 경로`);
+    const worst = Math.max(...[0.3, 0.6, 1].map((f) => { const v = [0, 0, 0]; v[m.axis] = m.sign * m.stroke * f; return over(mv(m.shape, v), product); }));
+    add(`slide${m.no}`, `슬라이드 ${m.no} 후퇴 (${m.stroke}mm) ↔ 제품`, worst, '후퇴하는 동안 제품을 긁거나 끌고 가면 간섭입니다');
+  }
+  const s = d.ejectStroke;
+  const slideOut = slides.map((m) => { const v = [0, 0, 0]; v[m.axis] = m.sign * (m.stroke + 3); return mv(m.shape, v); });
+  for (const f of [0.5, 1]) {
+    progress(`이젝트 ${Math.round(f * 100)}%: 제품이 코어에서 빠지는지`);
+    const p = mv(product, [0, 0, s * f]);
+    add(`eject${f}`, `이젝트 ${Math.round(s * f * 10) / 10}mm — 제품 ↔ 코어`, over(core, p), '밀어낼 때 코어에 걸리면 코어 쪽 언더컷 · 구배 부족입니다');
+    if (slideOut.length) add(`ejectSlide${f}`, `이젝트 ${Math.round(s * f * 10) / 10}mm — 제품 ↔ 후퇴한 슬라이드`, Math.max(...slideOut.map((x) => over(x, p))), '슬라이드 행정이 모자라면 제품이 걸립니다');
+  }
+  for (const m of mechs.filter((x) => x.kind === 'lifter')) {
+    progress(`리프터 ${m.no} 경로`);
+    const v = [0, 0, s]; v[m.axis] = -m.sign * m.stroke;
+    add(`lifter${m.no}`, `리프터 ${m.no} (위 ${s}mm · 안쪽 ${m.stroke}mm) ↔ 제품`, over(mv(m.shape, v), mv(product, [0, 0, s])), '이젝트 끝에서 리프터가 언더컷에서 빠져나와야 제품을 꺼낼 수 있습니다');
+  }
+  if (pins.length) add('pins', `이젝터 핀 ${pins.length}개 ↔ 제품 (밀기 전)`, over(R.makeCompound(pins.map((x) => x.clone())), product), '핀 끝이 제품 안으로 들어가 있으면 자국 · 변형이 생깁니다');
+  return [{ checks }, []];
+}
+
 self.onmessage = async (event) => {
   const { id, cmd, ...d } = event.data || {};
   const progress = (p) => post({ id, progress: p });
   try {
+    if (cmd === 'edit' || cmd === 'moldEdit' || cmd === 'motion') {
+      const [result, transfer] = cmd === 'edit' ? await edit(d, progress) : cmd === 'moldEdit' ? moldEdit(d, progress) : motion(d, progress);
+      post({ id, done: true, result }, transfer);
+      return;
+    }
     if (cmd === 'split' || cmd === 'mech' || cmd === 'feed') {
       const [result, transfer] = cmd === 'split' ? await split(d, progress) : cmd === 'mech' ? mech(d, progress) : feed(d, progress);
       post({ id, done: true, result }, transfer);
