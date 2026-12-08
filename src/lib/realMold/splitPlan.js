@@ -37,7 +37,7 @@ export function splitChecks(result, margin) {
   else if (result.parting.step > 0.3) warn.push(`파팅선 높이 차이 ${Math.round(result.parting.step * 10) / 10}mm — 평면 파팅으로 근사합니다. 맞춤면 높이를 금형 설계자가 확인하세요`);
   if (result.parting.shutoffs) warn.push(`관통 구멍 등 셧오프 ${result.parting.shutoffs}곳 — 코어 · 캐비티가 맞닿는 면은 3° 이상 셧오프 각을 권장합니다`);
   if (margin.side < 20 || margin.top < 20 || margin.bottom < 20) warn.push('강재 여유가 20mm 보다 얇은 쪽이 있습니다. 사출 압력에 금형이 휘거나 냉각 · 볼트 자리가 부족할 수 있습니다');
-  if (result.undercuts.length) warn.push(`언더컷 ${result.undercuts.length}곳은 이 분할에 포함되지 않습니다. 슬라이드 · 리프터 블록은 다음 단계에서 코어 · 캐비티에서 잘라냅니다`);
+  if (result.undercuts.length) warn.push(`언더컷 ${result.undercuts.length}곳은 코어 · 캐비티 분할 뒤 3차(슬라이드 · 이젝터 배치)에서 블록으로 잘라냅니다`);
   return { block, warn };
 }
 

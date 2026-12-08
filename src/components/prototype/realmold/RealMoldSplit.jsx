@@ -7,37 +7,48 @@ import { partsBounds } from '@/lib/measure3d';
 import { splitCall } from '@/lib/realMold/splitClient';
 import { axisKey, partingHeight, defaultMargin, splitChecks, steelKg } from '@/lib/realMold/splitPlan';
 import { errorText } from '@/lib/prototypeApi';
+import { mergeMeshes } from '@/lib/protoModel';
+import RealMoldMech from './RealMoldMech';
 
 const boxOf = (pos) => {
   const mn = [Infinity, Infinity, Infinity]; const mx = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < pos.length; i += 3) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], pos[i + k]); mx[k] = Math.max(mx[k], pos[i + k]); }
   return [mn, mx];
 };
-const lift = (mesh, dz) => { const p = mesh.positions.slice(); for (let i = 2; i < p.length; i += 3) p[i] += dz; return { positions: p, indices: mesh.indices }; };
+const move = (mesh, [dx, dy, dz]) => {
+  if (!dx && !dy && !dz) return mesh;
+  const p = mesh.positions.slice();
+  for (let i = 0; i < p.length; i += 3) { p[i] += dx; p[i + 1] += dy; p[i + 2] += dz; }
+  return { positions: p, indices: mesh.indices };
+};
+const lift = (mesh, dz) => move(mesh, [0, 0, dz]);
 const NumField = ({ label, value, onChange, step = 1 }) => (
   <label className="space-y-1 text-caption"><span className="font-medium">{label}</span><Input type="number" step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="h-8" /></label>
 );
 
 // 2차: 1차를 통과한 실제 STEP 솔리드로 코어(가동측) · 캐비티(고정측)를 만들고 STEP 으로 내려받는다
-export default function RealMoldSplit({ file, blob, part, result, shrinkPct, saved, onSaved }) {
+export default function RealMoldSplit({ file, blob, part, result, shrinkPct, ucPlan, saved, onSaved }) {
   const [margin, setMargin] = useState(saved?.margin || defaultMargin(result.summary.size, result.pull.dir));
   const [offset, setOffset] = useState(saved?.offset || 0);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [out, setOut] = useState(null);
   const [open, setOpen] = useState(true);
-  const [visible, setVisible] = useState([true, true, true]);
+  const [hidden, setHidden] = useState([]);
+  const [mech, setMech] = useState(null);
+  const [lastSaved, setLastSaved] = useState(saved || {});
   const [view, setView] = useState({ rotX: 0.35, rotY: 0.7, zoom: 1 });
   const checks = splitChecks(result, margin);
   const isStep = /\.(stp|step)$/i.test(file.name);
 
   const make = async () => {
-    setBusy('준비 중'); setError(''); setOut(null);
+    setBusy('준비 중'); setError(''); setOut(null); setMech(null);
     try {
       const buffer = await blob.arrayBuffer();
       const r = await splitCall('split', { buffer, target: boxOf(part.mesh.positions), axis: axisKey(result.pull.dir), shrinkPct, partingH: partingHeight(result), offset, margin }, setBusy, [buffer]);
-      setOut(r); setVisible([true, true, true]);
-      onSaved({ margin, offset, block_mm: r.block_mm, cavity_h: r.cavity_h, core_h: r.core_h, cavity_kg: steelKg(r.vol.cavity), core_kg: steelKg(r.vol.core), product_mm: r.product_mm, shrink_pct: shrinkPct, at: new Date().toISOString() });
+      setOut(r); setHidden([]);
+      const s = { margin, offset, block_mm: r.block_mm, cavity_h: r.cavity_h, core_h: r.core_h, cavity_kg: steelKg(r.vol.cavity), core_kg: steelKg(r.vol.core), product_mm: r.product_mm, shrink_pct: shrinkPct, at: new Date().toISOString() };
+      setLastSaved(s); onSaved(s);
     } catch (e) { setError(errorText(e)); } finally { setBusy(''); }
   };
   const download = async () => {
@@ -53,13 +64,29 @@ export default function RealMoldSplit({ file, blob, part, result, shrinkPct, sav
   const parts = useMemo(() => {
     if (!out) return null;
     const gap = open ? Math.max(30, out.block_mm[2] * 0.6) : 0;
-    return [
-      { part_name: '캐비티 (고정측)', mesh: lift(out.meshes.cavity, gap) },
-      { part_name: '코어 (가동측)', mesh: out.meshes.core },
-      { part_name: '제품 (수축 보정)', mesh: lift(out.meshes.product, gap / 2) },
+    const base = mech?.meshes || out.meshes;
+    const list = [
+      { part_name: '캐비티 (고정측)', mesh: lift(base.cavity, gap) },
+      { part_name: '코어 (가동측)', mesh: base.core },
     ];
-  }, [out, open]);
+    for (const m of mech?.mechs || []) {
+      const mv = [0, 0, 0];
+      if (open && m.kind === 'slide') mv[m.axis] = m.sign * (m.stroke + 3);
+      list.push({ part_name: `${m.kind === 'slide' ? '슬라이드' : '리프터'} ${m.no}`, mesh: move(m.mesh, mv) });
+    }
+    if (mech?.pins.length) list.push({ part_name: `이젝터 핀 ${mech.pins.length}개`, mesh: mergeMeshes(mech.pins) });
+    list.push({ part_name: '제품 (수축 보정)', mesh: lift(out.meshes.product, gap / 2) });
+    return list;
+  }, [out, mech, open]);
   const bounds = useMemo(() => (parts ? partsBounds(parts) : null), [parts]);
+  const visible = useMemo(() => (parts ? parts.map((p) => !hidden.includes(p.part_name)) : []), [parts, hidden]);
+  const built = (m) => {
+    setMech(m);
+    onSaved({ ...lastSaved, mech: {
+      slides: m.mechs.map((x) => ({ kind: x.kind, no: x.no, stroke: x.stroke, angle: x.angle || null, blocked: !!x.blocked })),
+      pins: m.pins.map((p) => ({ x: p.x, y: p.y, d: p.d })), eject_stroke: m.eject_stroke, at: new Date().toISOString(),
+    } });
+  };
 
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4">
@@ -75,7 +102,7 @@ export default function RealMoldSplit({ file, blob, part, result, shrinkPct, sav
       </div>
       <div className="flex flex-wrap gap-2">
         <Button onClick={make} disabled={!!busy || !isStep || !blob || checks.block.length > 0}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Layers className="h-4 w-4" />}{busy || '코어 · 캐비티 만들기'}</Button>
-        {out && <Button variant="outline" onClick={download} disabled={!!busy}><Download className="h-4 w-4" />STEP 내려받기 (코어 · 캐비티 · 제품)</Button>}
+        {out && <Button variant="outline" onClick={download} disabled={!!busy}><Download className="h-4 w-4" />{mech ? 'STEP 내려받기 (코어 · 캐비티 · 슬라이드 · 핀 · 제품)' : 'STEP 내려받기 (코어 · 캐비티 · 제품)'}</Button>}
         {out && <Button variant="ghost" onClick={() => setOpen(!open)}>{open ? '금형 닫기' : '금형 열기'}</Button>}
         {out && <Button variant="ghost" onClick={() => setView({ rotX: 0.35, rotY: 0.7, zoom: 1 })}><RotateCcw className="h-4 w-4" />시점</Button>}
       </div>
@@ -83,7 +110,7 @@ export default function RealMoldSplit({ file, blob, part, result, shrinkPct, sav
       {parts && (
         <>
           <div className="flex flex-wrap gap-3 text-caption">
-            {parts.map((p, i) => <label key={p.part_name} className="flex items-center gap-1"><input type="checkbox" checked={visible[i]} onChange={() => setVisible(visible.map((v, j) => (j === i ? !v : v)))} />{p.part_name}</label>)}
+            {parts.map((p, i) => <label key={p.part_name} className="flex items-center gap-1"><input type="checkbox" checked={visible[i]} onChange={() => setHidden(visible[i] ? [...hidden, p.part_name] : hidden.filter((n) => n !== p.part_name))} />{p.part_name}</label>)}
           </div>
           <div className="relative h-[460px] overflow-hidden rounded-lg stage-bg">
             <MeasureCanvas parts={parts} bounds={bounds} visible={visible} selectedPart={-1} view={view} setView={setView} />
@@ -94,9 +121,10 @@ export default function RealMoldSplit({ file, blob, part, result, shrinkPct, sav
             <p>캐비티 두께 {out.cavity_h}mm · 강재 약 {steelKg(out.vol.cavity)}kg</p>
             <p>코어 두께 {out.core_h}mm · 강재 약 {steelKg(out.vol.core)}kg</p>
           </div>
+          <RealMoldMech result={result} ucPlan={ucPlan} mech={mech} onBuilt={built} disabled={!!busy} />
         </>
       )}
-      <p className="text-micro text-muted-foreground">빼기 방향을 +Z(위)로 돌린 좌표로 만듭니다. 평면 파팅 · 단일 캐비티 기준 초안이며 슬라이드 · 리프터 · 게이트 · 러너 · 냉각 · 이젝터는 아직 들어 있지 않습니다. 가공 전에 금형 업체 설계자가 확인해야 합니다.</p>
+      <p className="text-micro text-muted-foreground">빼기 방향을 +Z(위)로 돌린 좌표로 만듭니다. 제품 바깥은 파팅 평면, 제품 안쪽(컵 · 하우징 안쪽 등)은 제품 살 속을 따라 나누므로 안쪽 강재는 코어로 갑니다. 단일 캐비티 기준 초안이며 게이트 · 러너 · 냉각은 아직 들어 있지 않습니다. 가공 전에 금형 업체 설계자가 확인해야 합니다.</p>
     </section>
   );
 }

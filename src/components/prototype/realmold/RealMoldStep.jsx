@@ -116,7 +116,7 @@ export default function RealMoldStep({ project, dev, change }) {
         </div>
       </div>
       {ev.passed && result && src.blob
-        ? <RealMoldSplit key={`${file.id}|${part.part_name}|${cfg.pull}`} file={file} blob={src.blob} part={part} result={result} shrinkPct={shrinkPct} saved={cfg.split} onSaved={(split) => set({ split })} />
+        ? <RealMoldSplit key={`${file.id}|${part.part_name}|${cfg.pull}`} file={file} blob={src.blob} part={part} result={result} shrinkPct={shrinkPct} ucPlan={cfg.uc_plan} saved={cfg.split} onSaved={(split) => set({ split })} />
         : result && <p className="rounded-xl border bg-muted/30 p-3 text-caption text-muted-foreground">2차 코어 · 캐비티 분할은 1차 ①~④를 모두 통과하면 열립니다.</p>}
       <p className="text-micro text-muted-foreground">실제 도면 형상으로 계산한 금형 설계 초안 판정입니다. 구배 부족 · 두께 문제 같은 높음 항목과 해결 방법이 정해지지 않은 언더컷이 있으면 다음 단계로 넘어가지 않습니다. 최종 금형 설계는 금형 업체 설계자가 확정합니다.</p>
     </div>
