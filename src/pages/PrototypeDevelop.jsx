@@ -15,6 +15,7 @@ import ConceptStep from '@/components/prototype/develop/ConceptStep';
 import CadStep from '@/components/prototype/develop/CadStep';
 import MoldDesignStep from '@/components/prototype/develop/MoldDesignStep';
 import StepFileView, { stepFilesOf } from '@/components/prototype/develop/StepFileView';
+import RealMoldStep from '@/components/prototype/realmold/RealMoldStep';
 import FeaturesStep from '@/components/prototype/develop/FeaturesStep';
 import CircuitStep from '@/components/prototype/develop/CircuitStep';
 import BleStep from '@/components/prototype/develop/BleStep';
@@ -55,7 +56,7 @@ export default function PrototypeDevelop() {
   const step = STEPS.some((s) => s.key === params.get('step')) ? params.get('step') : 'concept';
   const cadParam = params.get('cad');
   const hasStepFile = !!project && stepFilesOf(project).length > 0;
-  const cadTab = ['solidcraft', 'mold', 'file'].includes(cadParam) ? cadParam : hasStepFile ? 'file' : 'mold';
+  const cadTab = ['solidcraft', 'mold', 'file', 'realmold'].includes(cadParam) ? cadParam : hasStepFile ? 'file' : 'mold';
   const meeting = params.get('meeting') === '1';
   const setMeeting = (on) => setParams((p) => { const n = new URLSearchParams(p); if (on) n.set('meeting', '1'); else n.delete('meeting'); return n; }, { replace: true });
   const go = (key) => setParams((p) => { const n = new URLSearchParams(p); n.set('step', key); return n; }, { replace: true });
@@ -156,12 +157,12 @@ export default function PrototypeDevelop() {
       {step === 'cad' && (
         <div className="space-y-4">
           <div className="inline-flex rounded-lg border bg-card p-0.5" role="tablist" aria-label="3D 도면 방식">
-            {[...(hasStepFile ? [['file', '실제 STEP 도면']] : []), ['mold', '금형용 설계 (바로 STEP)'], ['solidcraft', 'SolidCraft 연동']].map(([k, l]) => (
+            {[...(hasStepFile ? [['file', '실제 STEP 도면'], ['realmold', '금형 설계 (실제 STEP)']] : []), ['mold', '금형용 설계 (바로 STEP)'], ['solidcraft', 'SolidCraft 연동']].map(([k, l]) => (
               <button key={k} type="button" role="tab" aria-selected={cadTab === k} onClick={() => setParams((p) => { const n = new URLSearchParams(p); n.set('cad', k); return n; }, { replace: true })}
                 className={`rounded-md px-3 py-1.5 text-label font-semibold ${cadTab === k ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>{l}</button>
             ))}
           </div>
-          {cadTab === 'file' ? <StepFileView project={project} /> : cadTab === 'mold' ? <MoldDesignStep {...props} /> : <CadStep {...props} />}
+          {cadTab === 'file' ? <StepFileView project={project} /> : cadTab === 'realmold' ? <RealMoldStep {...props} /> : cadTab === 'mold' ? <MoldDesignStep {...props} /> : <CadStep {...props} />}
         </div>
       )}
       {step === 'features' && <FeaturesStep {...props} />}
