@@ -7,6 +7,8 @@ import wasmUrl from 'replicad-opencascadejs/wasm?url';
 import * as R from 'replicad';
 import { buildHeightfield, coreRects } from './heightfield.js';
 import { placeEjectors, ejectStroke, defaultPinCount } from './ejectors.js';
+import { planFeed } from './feedPlan.js';
+import { planCooling } from './coolPlan.js';
 
 let ready = null;
 let cur = null; // { base{core, cavity}, product, hf, xf, B0, B1, pz, core, cavity, mechs[], pins[] }
@@ -32,6 +34,18 @@ const meshOf = (shape, tol = 0.05) => {
   const m = shape.mesh({ tolerance: tol, angularTolerance: 0.15 });
   return { positions: Float32Array.from(m.vertices), indices: Uint32Array.from(m.triangles) };
 };
+const meshArea = ({ positions: V, indices: F }) => {
+  let s = 0;
+  for (let t = 0; t < F.length; t += 3) {
+    const a = F[t] * 3, b = F[t + 1] * 3, c = F[t + 2] * 3;
+    const u = [V[b] - V[a], V[b + 1] - V[a + 1], V[b + 2] - V[a + 2]], v = [V[c] - V[a], V[c + 1] - V[a + 1], V[c + 2] - V[a + 2]];
+    s += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2;
+  }
+  return s;
+};
+// 스프루처럼 위아래 지름이 다른 원뿔대 (z0 에서 지름 d0, z1 에서 d1)
+const cone = (x, y, z0, z1, d0, d1) => R.drawCircle(d0 / 2).translate(x, y).sketchOnPlane('XY', z0)
+  .loftWith(R.drawCircle(d1 / 2).translate(x, y).sketchOnPlane('XY', z1));
 const vol = (s) => { try { return s ? R.measureVolume(s) : 0; } catch { return 0; } };
 const box = (a, b) => R.makeBox(a, b);
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -73,7 +87,10 @@ async function split(d, progress) {
   if (down.length) region = region.cut(R.makeCompound(down));
   const core = hollow.clone().intersect(region.clone());
   const cavity = hollow.cut(region);
-  cur = { base: { core: core.clone(), cavity: cavity.clone() }, core, cavity, product, hf, xf, B0, B1, pz, mechs: [], pins: [] };
+  cur = {
+    base: { core: core.clone(), cavity: cavity.clone() }, after: { core: core.clone(), cavity: cavity.clone() },
+    core, cavity, product, hf, xf, B0, B1, pz, area: meshArea(pm), mechs: [], pins: [], pinPlan: [], avoid: [], feed: null,
+  };
   progress('화면용 형상 만드는 중');
   const meshes = { cavity: meshOf(cavity), core: meshOf(core), product: pm };
   const result = {
@@ -133,6 +150,7 @@ function mech(d, progress) {
   const pins = plan.pins.map((p) => R.makeCylinder(p.d / 2, p.z - B0[2], [p.x, p.y, B0[2]], [0, 0, 1]));
   if (pins.length) { progress(`이젝터 핀 ${pins.length}개 구멍 뚫는 중`); core = core.cut(R.makeCompound(pins.map((s) => s.clone()))); }
   cur.core = core; cur.cavity = cavity; cur.mechs = mechs; cur.pins = pins;
+  cur.after = { core: core.clone(), cavity: cavity.clone() }; cur.pinPlan = plan.pins; cur.avoid = avoid; cur.feed = null;
   progress('화면용 형상 만드는 중');
   const meshes = { core: meshOf(core), cavity: meshOf(cavity) };
   const out = {
@@ -145,12 +163,59 @@ function mech(d, progress) {
   return [out, transfer];
 }
 
+// 4차: 스프루 · 러너 · 게이트를 코어 · 캐비티에 파고, 냉각 회로 · 버블러 구멍을 뚫는다 (3차 결과 위에 매번 새로)
+function feed(d, progress) {
+  if (!cur) throw new Error('먼저 코어 · 캐비티를 만들어 주세요');
+  const { hf, B0, B1, pz, product } = cur;
+  let core = cur.after.core.clone();
+  let cavity = cur.after.cavity.clone();
+  const weightG = (vol(product) / 1000) * d.material.density;
+  progress('게이트 · 러너 자리 고르는 중');
+  const fp = planFeed(hf, { type: d.gate, wall: d.wall, weightG, areaMm2: cur.area, mat: d.material, B0, B1, avoid: cur.avoid });
+  const s = fp.sprue;
+  const shapes = [cone(s.x, s.y, s.z0 - (fp.type === 'direct' ? 0.3 : 0), s.z1 + 1, s.d2, s.d1)];
+  if (fp.type === 'side') {
+    shapes.push(box(fp.gate.box[0], fp.gate.box[1]));
+    shapes.push(R.makeCylinder(fp.runner.d / 2, fp.runner.len, fp.runner.from, fp.runner.dir));
+    shapes.push(R.makeCylinder(fp.well.d / 2, fp.well.depth, [s.x, s.y, pz - fp.well.depth], [0, 0, 1]));
+  }
+  progress('스프루 · 러너 · 게이트 파는 중');
+  const feedShape = R.makeCompound(shapes);
+  core = core.cut(feedShape.clone()); cavity = cavity.cut(feedShape.clone());
+  progress('냉각 회로 자리 고르는 중');
+  const pinBoxes = cur.pinPlan.map((p) => [[p.x - p.d / 2, p.y - p.d / 2, B0[2]], [p.x + p.d / 2, p.y + p.d / 2, p.z]]);
+  const cp = planCooling(hf, { wall: d.wall, B0, B1, dia: d.coolDia || null, avoid: [...cur.avoid, ...pinBoxes, ...fp.boxes] });
+  const chan = (l) => {
+    const loc = [0, 0, l.z], dir = [0, 0, 0];
+    loc[l.axis] = B0[l.axis] - 1; loc[1 - l.axis] = l.u; dir[l.axis] = 1;
+    return R.makeCylinder(l.d / 2, B1[l.axis] - B0[l.axis] + 2, loc, dir);
+  };
+  const coolCore = [...cp.lines.filter((l) => l.side === 'core').map(chan), ...cp.bubblers.map((b) => R.makeCylinder(b.d / 2, b.z1 - b.z0 + 1, [b.x, b.y, b.z0 - 1], [0, 0, 1]))];
+  const coolCav = cp.lines.filter((l) => l.side === 'cavity').map(chan);
+  progress(`냉각 회로 ${cp.lines.length}줄 · 버블러 ${cp.bubblers.length}개 뚫는 중`);
+  const cc = coolCore.length ? R.makeCompound(coolCore) : null;
+  const cv = coolCav.length ? R.makeCompound(coolCav) : null;
+  if (cc) core = core.cut(cc.clone());
+  if (cv) cavity = cavity.cut(cv.clone());
+  cur.core = core; cur.cavity = cavity; cur.feed = { feedShape, coolCore: cc, coolCavity: cv };
+  progress('화면용 형상 만드는 중');
+  const meshes = { core: meshOf(core), cavity: meshOf(cavity), feed: meshOf(feedShape, 0.1) };
+  if (cc) meshes.coolCore = meshOf(cc, 0.2);
+  if (cv) meshes.coolCavity = meshOf(cv, 0.2);
+  const out = {
+    meshes, weight_g: r1(weightG), area_cm2: r1(cur.area / 100),
+    feed: { type: fp.type, side: fp.side || null, gate: { ...fp.gate, box: undefined }, runner: fp.runner && { d: fp.runner.d, len: fp.runner.len }, sprue: fp.sprue, well: fp.well, flow: fp.flow, notes: fp.notes },
+    cool: cp,
+  };
+  return [out, Object.values(meshes).flatMap((m) => [m.positions.buffer, m.indices.buffer])];
+}
+
 self.onmessage = async (event) => {
   const { id, cmd, ...d } = event.data || {};
   const progress = (p) => post({ id, progress: p });
   try {
-    if (cmd === 'split' || cmd === 'mech') {
-      const [result, transfer] = cmd === 'split' ? await split(d, progress) : mech(d, progress);
+    if (cmd === 'split' || cmd === 'mech' || cmd === 'feed') {
+      const [result, transfer] = cmd === 'split' ? await split(d, progress) : cmd === 'mech' ? mech(d, progress) : feed(d, progress);
       post({ id, done: true, result }, transfer);
       return;
     }
@@ -161,6 +226,11 @@ self.onmessage = async (event) => {
         { shape: cur.core, name: 'CORE_moving', color: '#3a7ad9' },
         ...cur.mechs.map((m) => ({ shape: m.shape, name: `${m.kind === 'slide' ? 'SLIDE' : 'LIFTER'}_${m.no}`, color: m.kind === 'slide' ? '#3aa86b' : '#a83a9b' })),
         ...cur.pins.map((s, i) => ({ shape: s, name: `EJECTOR_PIN_${i + 1}`, color: '#555555' })),
+        ...(cur.feed ? [
+          { shape: cur.feed.feedShape, name: 'FEED_sprue_runner_gate', color: '#e0b030' },
+          cur.feed.coolCore && { shape: cur.feed.coolCore, name: 'COOLING_core_side', color: '#2090e0' },
+          cur.feed.coolCavity && { shape: cur.feed.coolCavity, name: 'COOLING_cavity_side', color: '#20c0e0' },
+        ].filter(Boolean) : []),
         { shape: cur.product, name: 'PRODUCT_shrink_scaled', color: '#cccccc' },
       ];
       const buf = await R.exportSTEP(list, { unit: 'MM' }).arrayBuffer();

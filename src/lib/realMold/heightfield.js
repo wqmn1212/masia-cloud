@@ -32,14 +32,14 @@ export function buildHeightfield(V, F, bounds, pz) {
   // 0 = 비어 있음, 1 = 제품 있음, 2 = 바깥, 3 = 제품에 둘러싸인 구멍
   const state = new Uint8Array(n);
   const layers = new Array(n);
-  const lo = new Float32Array(n), hi = new Float32Array(n);
+  const lo = new Float32Array(n), hi = new Float32Array(n), top = new Float32Array(n);
   for (let k = 0; k < n; k++) {
     if (!raw[k]) continue;
     const s = raw[k].sort((p, q) => p - q).filter((z, i, arr) => i === 0 || z - arr[i - 1] > 1e-3);
     if (s.length < 2) continue;
     const L = [];
     for (let i = 0; i + 1 < s.length; i += 2) L.push([s[i], s[i + 1]]);
-    layers[k] = L; state[k] = 1; lo[k] = L[0][0]; hi[k] = L[0][1];
+    layers[k] = L; state[k] = 1; lo[k] = L[0][0]; hi[k] = L[0][1]; top[k] = L[L.length - 1][1];
   }
   const queue = [];
   for (let i = 0; i < nx; i++) queue.push(i, (ny - 1) * nx + i);
@@ -87,7 +87,7 @@ export function buildHeightfield(V, F, bounds, pz) {
     front = next;
   }
   for (let k = 0; k < n; k++) h[k] = Math.round(h[k] * 100) / 100;
-  return { g, x0, y0, nx, ny, state, lo, hi, h, pz };
+  return { g, x0, y0, nx, ny, state, lo, hi, top, h, pz };
 }
 
 /** 파팅 평면에서 올리거나 내릴 칸을 같은 높이끼리 직사각형으로 묶는다 */
