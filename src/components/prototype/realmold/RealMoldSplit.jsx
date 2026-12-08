@@ -1,0 +1,102 @@
+import React, { useMemo, useState } from 'react';
+import { Download, Layers, Loader2, RotateCcw } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import MeasureCanvas from '@/components/prototype/measure/MeasureCanvas';
+import { partsBounds } from '@/lib/measure3d';
+import { splitCall } from '@/lib/realMold/splitClient';
+import { axisKey, partingHeight, defaultMargin, splitChecks, steelKg } from '@/lib/realMold/splitPlan';
+import { errorText } from '@/lib/prototypeApi';
+
+const boxOf = (pos) => {
+  const mn = [Infinity, Infinity, Infinity]; const mx = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < pos.length; i += 3) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], pos[i + k]); mx[k] = Math.max(mx[k], pos[i + k]); }
+  return [mn, mx];
+};
+const lift = (mesh, dz) => { const p = mesh.positions.slice(); for (let i = 2; i < p.length; i += 3) p[i] += dz; return { positions: p, indices: mesh.indices }; };
+const NumField = ({ label, value, onChange, step = 1 }) => (
+  <label className="space-y-1 text-caption"><span className="font-medium">{label}</span><Input type="number" step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="h-8" /></label>
+);
+
+// 2차: 1차를 통과한 실제 STEP 솔리드로 코어(가동측) · 캐비티(고정측)를 만들고 STEP 으로 내려받는다
+export default function RealMoldSplit({ file, blob, part, result, shrinkPct, saved, onSaved }) {
+  const [margin, setMargin] = useState(saved?.margin || defaultMargin(result.summary.size, result.pull.dir));
+  const [offset, setOffset] = useState(saved?.offset || 0);
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const [out, setOut] = useState(null);
+  const [open, setOpen] = useState(true);
+  const [visible, setVisible] = useState([true, true, true]);
+  const [view, setView] = useState({ rotX: 0.35, rotY: 0.7, zoom: 1 });
+  const checks = splitChecks(result, margin);
+  const isStep = /\.(stp|step)$/i.test(file.name);
+
+  const make = async () => {
+    setBusy('준비 중'); setError(''); setOut(null);
+    try {
+      const buffer = await blob.arrayBuffer();
+      const r = await splitCall('split', { buffer, target: boxOf(part.mesh.positions), axis: axisKey(result.pull.dir), shrinkPct, partingH: partingHeight(result), offset, margin }, setBusy, [buffer]);
+      setOut(r); setVisible([true, true, true]);
+      onSaved({ margin, offset, block_mm: r.block_mm, cavity_h: r.cavity_h, core_h: r.core_h, cavity_kg: steelKg(r.vol.cavity), core_kg: steelKg(r.vol.core), product_mm: r.product_mm, shrink_pct: shrinkPct, at: new Date().toISOString() });
+    } catch (e) { setError(errorText(e)); } finally { setBusy(''); }
+  };
+  const download = async () => {
+    setBusy('STEP 만드는 중');
+    try {
+      const buf = await splitCall('step');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([buf], { type: 'application/step' }));
+      a.download = `${part.part_name}_core_cavity.step`; a.click(); URL.revokeObjectURL(a.href);
+    } catch (e) { setError(errorText(e)); } finally { setBusy(''); }
+  };
+
+  const parts = useMemo(() => {
+    if (!out) return null;
+    const gap = open ? Math.max(30, out.block_mm[2] * 0.6) : 0;
+    return [
+      { part_name: '캐비티 (고정측)', mesh: lift(out.meshes.cavity, gap) },
+      { part_name: '코어 (가동측)', mesh: out.meshes.core },
+      { part_name: '제품 (수축 보정)', mesh: lift(out.meshes.product, gap / 2) },
+    ];
+  }, [out, open]);
+  const bounds = useMemo(() => (parts ? partsBounds(parts) : null), [parts]);
+
+  return (
+    <section className="space-y-3 rounded-xl border bg-card p-4">
+      <p className="flex items-center gap-2 text-label font-semibold"><Layers className="h-4 w-4 text-primary" />2차 · 코어 · 캐비티 분할</p>
+      {!isStep && <p className="text-caption text-destructive">STL 은 면만 있어 금형 블록을 만들 수 없습니다. 같은 부품을 STEP(STP)으로 올려 주세요.</p>}
+      {checks.block.map((t) => <p key={t} className="rounded-lg bg-destructive/5 px-3 py-2 text-caption text-destructive">막힘: {t}</p>)}
+      {checks.warn.map((t) => <p key={t} className="rounded-lg bg-warning/10 px-3 py-2 text-caption text-warning-text">주의: {t}</p>)}
+      <div className="grid gap-2 sm:grid-cols-4">
+        <NumField label="옆 강재 여유 (mm)" value={margin.side} onChange={(v) => setMargin({ ...margin, side: v })} />
+        <NumField label="캐비티 위 여유 (mm)" value={margin.top} onChange={(v) => setMargin({ ...margin, top: v })} />
+        <NumField label="코어 아래 여유 (mm)" value={margin.bottom} onChange={(v) => setMargin({ ...margin, bottom: v })} />
+        <NumField label="파팅 높이 조정 (mm)" value={offset} step={0.1} onChange={setOffset} />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={make} disabled={!!busy || !isStep || !blob || checks.block.length > 0}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Layers className="h-4 w-4" />}{busy || '코어 · 캐비티 만들기'}</Button>
+        {out && <Button variant="outline" onClick={download} disabled={!!busy}><Download className="h-4 w-4" />STEP 내려받기 (코어 · 캐비티 · 제품)</Button>}
+        {out && <Button variant="ghost" onClick={() => setOpen(!open)}>{open ? '금형 닫기' : '금형 열기'}</Button>}
+        {out && <Button variant="ghost" onClick={() => setView({ rotX: 0.35, rotY: 0.7, zoom: 1 })}><RotateCcw className="h-4 w-4" />시점</Button>}
+      </div>
+      {error && <p className="text-caption text-destructive">{error}</p>}
+      {parts && (
+        <>
+          <div className="flex flex-wrap gap-3 text-caption">
+            {parts.map((p, i) => <label key={p.part_name} className="flex items-center gap-1"><input type="checkbox" checked={visible[i]} onChange={() => setVisible(visible.map((v, j) => (j === i ? !v : v)))} />{p.part_name}</label>)}
+          </div>
+          <div className="relative h-[460px] overflow-hidden rounded-lg stage-bg">
+            <MeasureCanvas parts={parts} bounds={bounds} visible={visible} selectedPart={-1} view={view} setView={setView} />
+          </div>
+          <div className="grid gap-2 rounded-lg bg-muted/40 px-3 py-2 text-caption sm:grid-cols-2">
+            <p>금형 블록 {out.block_mm.join(' × ')} mm</p>
+            <p>제품(수축 보정) {out.product_mm.join(' × ')} mm</p>
+            <p>캐비티 두께 {out.cavity_h}mm · 강재 약 {steelKg(out.vol.cavity)}kg</p>
+            <p>코어 두께 {out.core_h}mm · 강재 약 {steelKg(out.vol.core)}kg</p>
+          </div>
+        </>
+      )}
+      <p className="text-micro text-muted-foreground">빼기 방향을 +Z(위)로 돌린 좌표로 만듭니다. 평면 파팅 · 단일 캐비티 기준 초안이며 슬라이드 · 리프터 · 게이트 · 러너 · 냉각 · 이젝터는 아직 들어 있지 않습니다. 가공 전에 금형 업체 설계자가 확인해야 합니다.</p>
+    </section>
+  );
+}
