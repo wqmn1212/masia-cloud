@@ -13,7 +13,7 @@ export default function ProductEditPanel({ result, report, draftMin, ops, setOps
   const update = (i, op) => setOps(ops.map((o, k) => (k === i ? op : o)));
 
   return (
-    <section className="space-y-3 rounded-xl border bg-card p-4">
+    <section id="product-edit-panel" className="scroll-mt-4 space-y-3 rounded-xl border bg-card p-4">
       <p className="flex items-center gap-2 text-label font-semibold"><Wand2 className="h-4 w-4 text-primary" />실제 STEP 바로 수정</p>
       {sug.length > 0 && (
         <div className="space-y-1.5">

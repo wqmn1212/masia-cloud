@@ -19,12 +19,17 @@ import RealMoldExport from './RealMoldExport';
 import RealMoldSim from './sim/RealMoldSim';
 import ProductEditTab from './edit/ProductEditTab';
 import useProductEditing from './edit/useProductEditing';
+import BlockerPanel from './blockers/BlockerPanel';
+import { approvalsFor, approvedKeys, listBlockers, blockerSummary, canApprove } from '@/lib/realMold/blockerPolicy';
 
 // 금형 설계 (실제 STEP): ① 제품 검토 · 수정(버전) → ② 금형 설계 · 수정 → ③ 작동 · 사출 검토 → ④ 내보내기. 기록은 dev.mold_real 에 남는다
 export default function RealMoldStep({ project, dev, change, user }) {
   const files = stepFilesOf(project);
   const cfg = { pull: 'auto', draft_min: 1, texture_depth: 0, uc_plan: {}, ...(dev.mold_real || {}) };
-  const set = (patch) => change((d) => ({ mold_real: { ...cfg, ...(d.mold_real || {}), ...patch, updated_at: new Date().toISOString() } }));
+  const set = (patch) => change((d) => {
+    const cur = { ...cfg, ...(d.mold_real || {}) };
+    return { mold_real: { ...cur, ...(typeof patch === 'function' ? patch(cur) : patch), updated_at: new Date().toISOString() } };
+  });
   const file = files.find((f) => f.id === cfg.file_id) || files[0];
   const src = useRealMoldSource(project.id, file);
   const [partIndex, setPartIndex] = useState(null);
@@ -42,9 +47,12 @@ export default function RealMoldStep({ project, dev, change, user }) {
     setPartIndex(saved >= 0 ? saved : 0);
   }, [src.parts]); // eslint-disable-line react-hooks/exhaustive-deps
   const part = src.parts && partIndex != null ? src.parts[partIndex] : null;
-  const ed = useProductEditing({ cfg, set, src, part, user, partKey: `${file?.id}|${part?.part_name}` });
+  const partKey = `${file?.id}|${part?.part_name}`;
+  const settings = { pull: cfg.pull, draft_min: cfg.draft_min, texture_depth: cfg.texture_depth };
+  const ed = useProductEditing({ cfg, set, src, part, user, partKey, sourceRev: `${file?.id}:${file?.size || ''}:${file?.uploaded_at || ''}`, settings });
   const active = ed.activePart;
   const materialKey = cfg.material_key || (part ? materialKeyFromGuess(guessMaterial(part.part_name).material).key : 'ABS');
+  const approvals = approvalsFor(cfg.approvals, partKey, ed.activeNo);
 
   // 검토할 제품(원본 또는 수정본) · 빼기 방향이 바뀌면 형상을 다시 검토한다 (브라우저 안 계산)
   useEffect(() => {
@@ -59,12 +67,36 @@ export default function RealMoldStep({ project, dev, change, user }) {
   const report = useMemo(() => (result ? buildMoldReport(result, { materialKey, draftMin: cfg.draft_min, textureDepth: cfg.texture_depth, partName: part?.part_name, fileName: file?.name }) : null), [result, materialKey, cfg.draft_min, cfg.texture_depth]); // eslint-disable-line react-hooks/exhaustive-deps
   const pctDefault = defaultShrink(materialKey);
   const shrinkPct = cfg.shrink_pct ?? pctDefault;
-  const ev = evaluateStages({ part: active, result, report, ucPlan: cfg.uc_plan, shrinkPct });
+  // 승인은 저장된 버전에만 붙는다 (재검토 전 형상에 승인이 넘어가지 않게)
+  const approved = ed.unsaved ? new Set() : approvedKeys(approvals);
+  const ev = evaluateStages({ part: active, result, report, ucPlan: cfg.uc_plan, shrinkPct, approved });
+  const blockers = useMemo(() => listBlockers({ result, report, ucPlan: cfg.uc_plan, approvals: ed.unsaved ? {} : approvals }), [result, report, cfg.uc_plan, cfg.approvals, ed.unsaved, ed.activeNo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 원본 검토 결과를 비교 기준으로 기억한다
   useEffect(() => {
-    if (!ed.applied.length && result && report && part) ed.setBase({ size: result.summary.size, volume_cm3: part.volume_cm3 ? Math.round(part.volume_cm3 * 100) / 100 : null, hi: report.counts.hi, mid: report.counts.mid, uc: result.undercuts.length });
+    if (!ed.applied.length && result && report && part) ed.setBase({ size: result.summary.size, volume_cm3: part.volume_cm3 ? Math.round(part.volume_cm3 * 100) / 100 : null, hi: report.counts.hi, mid: report.counts.mid, uc: result.undercuts.length, blockers: blockerSummary(listBlockers({ result, report })) });
   }, [result, report]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 수정본 재검토 결과를 그 버전에 남긴다 (항목별 판정 · 통과 여부)
+  useEffect(() => {
+    if (!result || !report || ed.unsaved || !ed.activeV) return;
+    const review = { hi: report.counts.hi, mid: report.counts.mid, uc: result.undercuts.length, passed: ev.passed, settings, items: blockers.map((b) => ({ key: b.key, label: b.label, status: b.status })) };
+    if (JSON.stringify(review) !== JSON.stringify(ed.activeV.review)) ed.patchVersion(ed.activeNo, { review, reviewed_at: new Date().toISOString() });
+  }, [result, report, blockers, ev.passed]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const canDecide = canApprove(user);
+  const approvalEntry = (b) => ({ key: b.key, label: b.label, part_key: partKey, version: ed.activeNo, evidence: b.evidence });
+  const requestApproval = (b, reason) => {
+    set((cur) => ({ approvals: [...(cur.approvals || []), { ...approvalEntry(b), status: 'requested', reason, requested_by: actorName(user), requested_at: new Date().toISOString() }] }));
+    toast({ title: '전문가 승인을 요청했습니다', description: '대표 · 팀 관리자가 승인하면 다음 단계로 넘어갈 수 있습니다' });
+  };
+  const decideApproval = (b, status, note) => {
+    if (!canApprove(user)) return;
+    const prev = approvals[b.key];
+    set((cur) => ({ approvals: [...(cur.approvals || []), { ...approvalEntry(b), status, reason: prev?.reason || note, requested_by: prev?.requested_by || actorName(user), requested_at: prev?.requested_at || new Date().toISOString(), decision_note: note, decided_by: actorName(user), decided_at: new Date().toISOString() }] }));
+    toast({ title: status === 'approved' ? '승인했습니다' : '반려했습니다' });
+  };
+  const approvedList = Object.values(approvals).filter((a) => a.status === 'approved');
 
   // 판정 요약 저장 (저장된 버전을 볼 때만 · 바뀔 때만)
   useEffect(() => {
@@ -124,9 +156,16 @@ export default function RealMoldStep({ project, dev, change, user }) {
 
       <div className={tab === 'product' ? 'space-y-4' : 'hidden'}>
         <RealMoldReview result={result} report={report} run={run || (ed.pv.busy ? { label: `수정 적용 중: ${ed.pv.busy}`, percent: 50 } : null)} mode={mode} setMode={setMode} focus={focus} show={show} ev={ev} needFix={needFix} copyFix={copyFix} cfg={cfg} set={set} materialKey={materialKey} pctDefault={pctDefault} />
+        {part && src.blob && /\.(stp|step)$/i.test(file.name) && <BlockerPanel blockers={blockers} base={ed.base} result={result} report={report} draftMin={cfg.draft_min} ed={ed} approvals={approvals} canDecide={canDecide} onShow={show} onRequest={requestApproval} onDecide={decideApproval} />}
         {part && src.blob && /\.(stp|step)$/i.test(file.name) && <ProductEditTab ed={ed} part={part} result={result} report={report} draftMin={cfg.draft_min} passed={ev.passed} onNext={() => setTab('mold')} />}
       </div>
       <div className={tab === 'mold' ? 'space-y-3' : 'hidden'}>
+        {!ed.unsaved && approvedList.length > 0 && (
+          <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-caption">
+            <p className="font-semibold text-primary">전문가 승인으로 진행한 항목 (제품 {ed.activeNo ? `v${ed.activeNo}` : '원본'})</p>
+            {approvedList.map((a) => <p key={a.key}>· {a.label}: {a.decision_note} ({a.decided_by} · {a.decided_at?.slice(0, 10)})</p>)}
+          </div>
+        )}
         {ed.unsaved
           ? <p className="rounded-xl border bg-muted/30 p-3 text-caption text-muted-foreground">①에서 수정본을 새 버전으로 저장하거나 저장된 버전을 고르면 금형을 설계합니다.</p>
           : ev.passed && result && ed.blob

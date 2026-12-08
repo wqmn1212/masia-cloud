@@ -37,7 +37,7 @@ function boundsOf(result) {
 export function suggestOps(result, report, draftMin = 1) {
   const out = [];
   const draftIt = report.items.find((it) => it.id === 'draft' && ['hi', 'mid'].includes(it.level));
-  if (draftIt) out.push({ why: `구배 부족: ${draftIt.text.ko}`, op: { ...newOp('draft', result, draftMin), reason: '구배 부족 측벽에 최소 구배 적용' } });
+  if (draftIt) out.push({ target: 'draft', short: `최소 구배 ${Math.max(1, draftMin)}° 넣기`, why: `구배 부족: ${draftIt.text.ko}`, op: { ...newOp('draft', result, draftMin), reason: '구배 부족 측벽에 최소 구배 적용' } });
   const [mn, mx] = boundsOf(result);
   const d = result.pull.dir;
   const boxes = undercutBoxes(result);
@@ -46,11 +46,11 @@ export function suggestOps(result, report, draftMin = 1) {
     // 메우기: 언더컷 면에서 빼기 반대쪽(제품 바닥)까지 채워 빠지게 만든다
     const fa = a.slice(), fb = b.slice();
     d.forEach((v, k) => { if (v > 0.5) fa[k] = mn[k]; if (v < -0.5) fb[k] = mx[k]; });
-    out.push({ why: `언더컷 ${i + 1} (깊이 ${r1(u.depth)}mm) 메우기`, op: { id: uid(), kind: 'fill', c: fa.map((v, k) => r1((v + fb[k]) / 2)), s: fa.map((v, k) => r1(Math.max(0.5, fb[k] - v))), reason: `언더컷 ${i + 1} 메워서 슬라이드 없이 빼기` } });
+    out.push({ target: `uc:${i}`, short: '메우기', why: `언더컷 ${i + 1} (깊이 ${r1(u.depth)}mm) 메우기`, op: { id: uid(), kind: 'fill', c: fa.map((v, k) => r1((v + fb[k]) / 2)), s: fa.map((v, k) => r1(Math.max(0.5, fb[k] - v))), reason: `언더컷 ${i + 1} 메워서 슬라이드 없이 빼기` } });
     // 깎아내기: 언더컷 면을 빼는 방향(release)으로 깊이만큼 덜어낸다
     const ca = a.map((v) => v - 0.5), cb = b.map((v) => v + 0.5);
     u.release.forEach((v, k) => { if (v > 0.5) cb[k] += u.depth; if (v < -0.5) ca[k] -= u.depth; });
-    out.push({ why: `언더컷 ${i + 1} 깎아내기`, op: { id: uid(), kind: 'cut', c: ca.map((v, k) => r1((v + cb[k]) / 2)), s: ca.map((v, k) => r1(cb[k] - v)), reason: `언더컷 ${i + 1} 걸림 부위 제거` } });
+    out.push({ target: `uc:${i}`, short: '깎아내기', why: `언더컷 ${i + 1} 깎아내기`, op: { id: uid(), kind: 'cut', c: ca.map((v, k) => r1((v + cb[k]) / 2)), s: ca.map((v, k) => r1(cb[k] - v)), reason: `언더컷 ${i + 1} 걸림 부위 제거` } });
   });
   return out;
 }
