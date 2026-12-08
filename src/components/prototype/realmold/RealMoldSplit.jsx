@@ -29,7 +29,7 @@ const NumField = ({ label, value, onChange, step = 1 }) => (
 );
 
 // 2차: 1차를 통과한 실제 STEP 솔리드로 코어(가동측) · 캐비티(고정측)를 만들고 STEP 으로 내려받는다
-export default function RealMoldSplit({ file, blob, part, result, shrinkPct, ucPlan, materialKey, saved, onSaved, productVersion = 0, onAssembly }) {
+export default function RealMoldSplit({ file, blob, part, result, shrinkPct, ucPlan, materialKey, saved, onSaved, productVersion = 0, onAssembly, autoStart = false }) {
   const [partOps, setPartOps] = useState(saved?.part_edits?.ops || []);
   const [partEdit, setPartEdit] = useState(null);
   const [margin, setMargin] = useState(saved?.margin || defaultMargin(result.summary.size, result.pull.dir));
@@ -65,6 +65,11 @@ export default function RealMoldSplit({ file, blob, part, result, shrinkPct, ucP
       a.download = `${part.part_name}_core_cavity.step`; a.click(); URL.revokeObjectURL(a.href);
     } catch (e) { setError(errorText(e)); } finally { setBusy(''); }
   };
+
+  // 새 제품 버전(수정본)이 금형 기준이 되면 같은 강재 여유로 코어 · 캐비티를 바로 다시 만든다
+  useEffect(() => {
+    if (autoStart && isStep && blob && !checks.block.length) make();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const parts = useMemo(() => {
     if (!out) return null;

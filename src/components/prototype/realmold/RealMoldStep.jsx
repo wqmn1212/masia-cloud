@@ -92,7 +92,8 @@ export default function RealMoldStep({ project, dev, change, user }) {
   const split = cfg.split || null;
   const moldStamp = split ? [split.at, split.mech?.at, split.feed?.at, split.part_edits?.at].filter(Boolean).sort().pop() : null;
   const sim = cfg.sim || null;
-  const moldDone = !!split && (split.product_version || 0) === ed.activeNo;
+  const samePart = !!split && (!split.part_name || (split.part_name === part?.part_name && split.file_name === file?.name));
+  const moldDone = samePart && (split.product_version || 0) === ed.activeNo;
   const status = {
     product: ed.unsaved ? 'stale' : ev.passed ? 'done' : 'todo',
     mold: moldDone ? 'done' : split ? 'stale' : 'todo',
@@ -112,10 +113,10 @@ export default function RealMoldStep({ project, dev, change, user }) {
       <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3">
         <Factory className="h-4 w-4 text-primary" />
         <span className="text-label font-semibold">금형 설계 (실제 STEP)</span>
-        <select value={file?.id} onChange={(e) => set({ file_id: e.target.value, part_name: '', uc_plan: {}, active_version: 0, versions: [], split: null, sim: null })} className="h-9 min-w-[200px] flex-1 rounded-md border bg-background px-2 text-label" aria-label="도면 파일">
+        <select value={file?.id} onChange={(e) => set({ file_id: e.target.value, part_name: '', uc_plan: {}, active_version: 0 })} className="h-9 min-w-[200px] flex-1 rounded-md border bg-background px-2 text-label" aria-label="도면 파일">
           {files.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
         </select>
-        {src.parts?.length > 1 && <div className="min-w-[240px] flex-1"><MoldPartPicker parts={src.parts} value={partIndex} onChange={(i) => { setPartIndex(i); set({ part_name: src.parts[i].part_name, uc_plan: {}, material_key: undefined, shrink_pct: null, active_version: 0, versions: [], split: null, sim: null }); }} disabled={!!run} /></div>}
+        {src.parts?.length > 1 && <div className="min-w-[240px] flex-1"><MoldPartPicker parts={src.parts} value={partIndex} onChange={(i) => { setPartIndex(i); set({ part_name: src.parts[i].part_name, uc_plan: {}, material_key: undefined, shrink_pct: null, active_version: 0 }); }} disabled={!!run} /></div>}
       </div>
       <RealMoldFlowBar tab={tab} setTab={setTab} status={status} />
       {src.loading && <div className="flex items-center gap-3 text-caption text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin text-primary" />실제 STEP 도면을 금형 검토 정밀도로 읽는 중<Progress value={src.percent} className="max-w-xs" /></div>}
@@ -123,13 +124,13 @@ export default function RealMoldStep({ project, dev, change, user }) {
 
       <div className={tab === 'product' ? 'space-y-4' : 'hidden'}>
         <RealMoldReview result={result} report={report} run={run || (ed.pv.busy ? { label: `수정 적용 중: ${ed.pv.busy}`, percent: 50 } : null)} mode={mode} setMode={setMode} focus={focus} show={show} ev={ev} needFix={needFix} copyFix={copyFix} cfg={cfg} set={set} materialKey={materialKey} pctDefault={pctDefault} />
-        {part && src.blob && /\.(stp|step)$/i.test(file.name) && <ProductEditTab ed={ed} part={part} result={result} report={report} draftMin={cfg.draft_min} />}
+        {part && src.blob && /\.(stp|step)$/i.test(file.name) && <ProductEditTab ed={ed} part={part} result={result} report={report} draftMin={cfg.draft_min} passed={ev.passed} onNext={() => setTab('mold')} />}
       </div>
       <div className={tab === 'mold' ? 'space-y-3' : 'hidden'}>
         {ed.unsaved
           ? <p className="rounded-xl border bg-muted/30 p-3 text-caption text-muted-foreground">①에서 수정본을 새 버전으로 저장하거나 저장된 버전을 고르면 금형을 설계합니다.</p>
           : ev.passed && result && ed.blob
-            ? <RealMoldSplit key={`${file.id}|${part.part_name}|${cfg.pull}|v${ed.activeNo}`} file={file} blob={ed.blob} part={active} result={result} shrinkPct={shrinkPct} ucPlan={cfg.uc_plan} materialKey={materialKey} saved={moldDone ? split : null} onSaved={(s) => set({ split: s })} productVersion={ed.activeNo} onAssembly={setAsm} />
+            ? <RealMoldSplit key={`${file.id}|${part.part_name}|${cfg.pull}|v${ed.activeNo}`} file={file} blob={ed.blob} part={active} result={result} shrinkPct={shrinkPct} ucPlan={cfg.uc_plan} materialKey={materialKey} saved={moldDone ? split : null} autoStart={!moldDone} onSaved={(s) => set({ split: s })} productVersion={ed.activeNo} onAssembly={setAsm} />
             : <p className="rounded-xl border bg-muted/30 p-3 text-caption text-muted-foreground">코어 · 캐비티 분할은 ① 형상 검토의 1차 단계를 모두 통과하면 열립니다{result ? '' : ' (검토 중)'}.</p>}
       </div>
       <div className={tab === 'sim' ? '' : 'hidden'}>

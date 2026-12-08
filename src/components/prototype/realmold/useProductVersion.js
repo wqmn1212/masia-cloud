@@ -21,7 +21,7 @@ export default function useProductVersion(blob, part, ops, name) {
       const r = await splitCall('edit', { buffer, target: boxOf(part.mesh.positions), ops, name }, (p) => alive && setState((s) => ({ ...s, busy: p })), [buffer]);
       return { ...r, blob: new Blob([r.step], { type: 'application/step' }) };
     })()
-      .then((out) => alive && setState({ out, busy: '', error: '' }))
+      .then((out) => alive && setState({ out: { ...out, key }, busy: '', error: '' }))
       .catch((e) => alive && setState({ out: null, busy: '', error: errorText(e) }));
     return () => { alive = false; };
   }, [blob, part, key]); // eslint-disable-line react-hooks/exhaustive-deps
