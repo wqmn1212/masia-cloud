@@ -96,8 +96,9 @@ async function split(d, progress) {
   let cavity = hollow.cut(core.clone());
   const solidsOf = (sh) => (sh && sh.solids && sh.solids.length ? sh.solids : sh ? [sh] : []).filter((x) => vol(x) > 0.01);
   const pieces = solidsOf(cavity);
-  const trapped = pieces.filter((x) => Math.abs(x.boundingBox.bounds[1][2] - B1[2]) > 0.01);
-  if (globalThis.process?.env?.RM_DEBUG) console.error('[split]', JSON.stringify({ pz, rects, pieces: pieces.map((x) => [Math.round(vol(x)), x.boundingBox.bounds.map((v) => v.map((t) => +t.toFixed(2)))]) }));
+  // 블록 윗면에 닿지 않는 덩어리 중 "들어 올리면 제품에 걸리고, 내리면 걸리지 않는" 것만 코어로 보낸다 (제품 밑에 갇힌 강재)
+  const hits = (x, dz) => { try { return vol(x.clone().translate([0, 0, dz]).intersect(product.clone())); } catch { return 0; } };
+  const trapped = pieces.filter((x) => Math.abs(x.boundingBox.bounds[1][2] - B1[2]) > 0.01 && hits(x, 0.5) > hits(x, -0.5) + 0.01);
   if (trapped.length && trapped.length < pieces.length) {
     core = trapped.reduce((a, b) => a.fuse(b), core);
     cavity = pieces.filter((x) => !trapped.includes(x)).reduce((a, b) => a.fuse(b));
