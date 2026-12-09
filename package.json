@@ -79,7 +79,8 @@
     "check:leadmagnet": "node --import ./scripts/fnmock/register.mjs scripts/check-leadmagnet.mjs",
     "check:showroom": "node --import ./scripts/alias/register.mjs scripts/check-showroom.mjs",
     "check:quick-cad": "node --import ./scripts/fnmock/register.mjs --import ./scripts/alias/register.mjs scripts/check-quick-cad.mjs",
-    "check:contract-templates": "node --import ./scripts/alias/register.mjs scripts/check-contract-templates.mjs"
+    "check:contract-templates": "node --import ./scripts/alias/register.mjs scripts/check-contract-templates.mjs",
+    "check:real-mold": "node --import ./scripts/alias/register.mjs --import ./scripts/realmold/register.mjs scripts/check-real-mold.mjs"
   },
   "dependencies": {
     "@base44/sdk": "^0.8.65",
