@@ -348,11 +348,21 @@ function choosePullDirection(mesh, blocked, center, opt) {
       }
       c.under = under * stride;
       c.proj = proj * stride;
+      let lo = Infinity, hi = -Infinity;
+      for (let v = 0; v < nv; v++) {
+        const h = V[v * 3] * ax + V[v * 3 + 1] * ay + V[v * 3 + 2] * az;
+        if (h < lo) lo = h;
+        if (h > hi) hi = h;
+      }
+      c.depth = hi - lo;
     }
-    // 언더컷이 가장 작은 것. 차이가 작으면 투영 면적이 큰 것(얇은 방향으로 열림)
+    // 언더컷이 가장 작은 것. 차이가 작으면 빼는 깊이가 얕은 쪽(금형 높이 · 형개량이 작고, 휜 띠 모양에서 숨은 걸림이 적다),
+    // 깊이가 비슷하면(20% 안쪽) 투영 면적이 큰 것(얇은 방향으로 열림)
     const pickBest = (list) => {
       const best = list.reduce((a, b) => (b.under < a.under ? b : a));
-      return list.filter((c) => c.under <= best.under * 1.15 + 1).sort((a, b) => b.proj - a.proj)[0];
+      const near = list.filter((c) => c.under <= best.under * 1.15 + 1);
+      const shallow = Math.min(...near.map((c) => c.depth));
+      return near.filter((c) => c.depth <= shallow * 1.2 + 0.5).sort((a, b) => b.proj - a.proj)[0];
     };
     let chosen = pickBest(unique.filter((c) => c.axis));
     // 기운 방향은 언더컷이 30% 이상, 5mm² 이상 줄 때만 쓴다 (금형은 보통 좌표축 기준으로 만든다)
@@ -366,7 +376,7 @@ function choosePullDirection(mesh, blocked, center, opt) {
     }
     dir = chosen.dir.slice();
     candidates = unique
-      .map((c) => ({ dir: c.dir, label: axisLabel(c.dir).replace(/[+−]$/, ''), under: c.under, proj: c.proj, axis: c.axis }))
+      .map((c) => ({ dir: c.dir, label: axisLabel(c.dir).replace(/[+−]$/, ''), under: c.under, proj: c.proj, depth: c.depth, axis: c.axis }))
       .sort((a, b) => a.under - b.under || b.proj - a.proj);
   }
   if (!fixedSign) {
