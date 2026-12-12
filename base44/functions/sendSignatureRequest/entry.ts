@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { CONSENT_TEXT, DEFAULT_DUE_DAYS, MAX_PDF_BYTES, documentNo, fromBase64, hasEsignClause, isPdf, maskEmail, sha256Hex } from '../../shared/signature.ts';
 import { appendEvent, signatureSettings, staffCanAccess, uploadPrivate } from '../../shared/signatureServer.ts';
 import { notifyUsers } from '../../shared/notify.ts';
@@ -70,6 +71,6 @@ export default async function (req: Request) {
 
     return Response.json({ ok: true, request_id: request.id, document_no: docNo, version, original_sha256: sha, due_at: request.due_at });
   } catch (error) {
-    return Response.json({ error: (error as Error).message }, { status: 500 });
+    return serverError(error);
   }
 }

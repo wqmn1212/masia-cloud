@@ -155,9 +155,10 @@ export const maskIp = (ip: string) => {
   if (s.includes(':')) return `${s.split(':').slice(0, 3).join(':')}:*`;
   return s;
 };
+// cf-connecting-ip 는 Cloudflare 가 넣는 값이라 위조할 수 없다. X-Forwarded-For 는 보내는 쪽이 아무 값이나 넣을 수 있어 뒤로 미룬다
 export function clientIp(req: Request) {
   const h = req.headers;
-  return (h.get('x-forwarded-for') || '').split(',')[0].trim() || h.get('x-real-ip') || h.get('cf-connecting-ip') || '';
+  return h.get('cf-connecting-ip') || (h.get('x-forwarded-for') || '').split(',')[0].trim() || h.get('x-real-ip') || '';
 }
 export const userAgent = (req: Request) => String(req.headers.get('user-agent') || '').slice(0, 300);
 

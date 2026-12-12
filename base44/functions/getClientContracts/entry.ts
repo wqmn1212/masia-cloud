@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { requireClient } from '../../shared/clientAccess.ts';
 
 // 고객 포털 '계약·월간 리포트': 계약 기간·담당 팀·청구 상태와 발행된 월간 리포트.
@@ -38,6 +39,6 @@ export default async function (req) {
       })),
     });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

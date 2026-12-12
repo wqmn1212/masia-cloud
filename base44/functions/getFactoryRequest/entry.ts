@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { sha256Hex, pinHash, validToken, validPin, checkPin, factoryView, effectiveStatus } from '../../shared/factoryRequest.ts';
 
 // 공장 업로드 링크 열기 — 비로그인 호출. 토큰만 오면 PIN이 필요한지와 상태만, 토큰 + PIN이 맞으면 항목 목록을 돌려준다.
@@ -32,6 +33,6 @@ export default async function (req: Request) {
     }));
     return Response.json({ ok: true, request: { ...factoryView(request, card, now.toISOString()), ref_files: refs.filter((x) => x && x.url) } }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    return Response.json({ error: (error as Error).message }, { status: 500 });
+    return serverError(error);
   }
 }

@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { buildMonthlyReport, validMonth } from '../../shared/monthlyReport.ts';
 import { notifyUsers, clientUsersOfCompany } from '../../shared/notify.ts';
 
@@ -56,6 +57,6 @@ export default async function (req) {
 
     return Response.json({ error: '알 수 없는 작업입니다.' }, { status: 400 });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

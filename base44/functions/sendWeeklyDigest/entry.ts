@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { FROM_NAME } from '../../shared/notify.ts';
 import { clientOverview } from '../../shared/clientOverview.ts';
 import { weeklyDigest, weeklyDigestHtml, wantsWeekly } from '../../shared/weeklyDigest.ts';
@@ -50,6 +51,6 @@ export default async function (req: Request) {
     }
     return Response.json({ ok: true, sent, skipped });
   } catch (error) {
-    return Response.json({ error: (error as Error).message }, { status: 500 });
+    return serverError(error);
   }
 }

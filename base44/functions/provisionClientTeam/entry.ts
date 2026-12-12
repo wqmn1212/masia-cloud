@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { CLIENT_MENU } from '../../shared/clientAccess.ts';
 import { cleanEmails, inviteConflict, inviteClients } from '../../shared/clientInvite.ts';
 
@@ -127,6 +128,6 @@ export default async function (req) {
 
     return Response.json({ ok: true, tenant_id: tenant.id, company_id: company.id, invited });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

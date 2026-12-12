@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { adminAudit } from '../../shared/adminAudit.ts';
 import { findUserByEmail, requestPasswordSetup } from '../../shared/invitationUser.ts';
 
@@ -88,6 +89,6 @@ export default async function(req) {
     await adminAudit(base44.asServiceRole, user, { action: 'invite.service', tenant_id: tenant.id, target: { email: normalizedEmail }, summary: `팀 관리자 초대: ${normalizedEmail} (${tenant.name})` });
     return Response.json({ ok: true, pending: true, tenant, password_setup: passwordSetup });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

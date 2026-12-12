@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { requireClient } from '../../shared/clientAccess.ts';
 import { clientOverview } from '../../shared/clientOverview.ts';
 
@@ -10,6 +11,6 @@ export default async function (req) {
     if (auth.error) return auth.error;
     return Response.json(await clientOverview(base44.asServiceRole, { user: auth.user, companyId: auth.companyId }));
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

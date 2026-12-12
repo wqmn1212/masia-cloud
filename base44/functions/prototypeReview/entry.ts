@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 
 // 시제품 설계 검토: 등록한 회로도·사출 도면·부품표를 AI가 검토하고 기록으로 남긴다
 const MODEL = 'claude_opus_5_5';
@@ -129,6 +130,6 @@ ${body.instruction ? `[담당자 요청] ${String(body.instruction).slice(0, 300
     });
     return Response.json({ review });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

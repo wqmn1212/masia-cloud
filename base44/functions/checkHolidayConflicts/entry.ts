@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { holidayRange, overlaps, shiftDate, kstToday } from '../../shared/chinaHoliday.ts';
 import { notifyUsers, internalUsersOfTenant } from '../../shared/notify.ts';
 
@@ -72,6 +73,6 @@ export default async function (req) {
     }
     return Response.json({ conflictCards, notices, reminder });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

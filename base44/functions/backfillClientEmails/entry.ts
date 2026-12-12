@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { processMessageIds, loadMatchingContext, findClient, header } from '../../shared/clientEmailProposals.ts';
 
 // 과거 이메일 일괄 연동: 등록된 고객사 이메일/도메인 기준으로 검색해 배치 단위로 처리
@@ -72,6 +73,6 @@ export default async function (req) {
       done: !nextPageToken,
     });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

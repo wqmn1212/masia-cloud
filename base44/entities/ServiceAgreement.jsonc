@@ -98,8 +98,13 @@
     },
     "plan": {
       "type": "string",
-      "enum": ["LITE", "STANDARD", "PRO", "ENTERPRISE"],
-      "description": "월정액 제조팀 플랜 (대행 범위). LITE=구매 담당, STANDARD=구매+품질, PRO=제조팀 전체, ENTERPRISE=별도 협의"
+      "enum": [
+        "LITE",
+        "STANDARD",
+        "PRO",
+        "ENTERPRISE"
+      ],
+      "description": "\uc6d4\uc815\uc561 \uc81c\uc870\ud300 \ud50c\ub79c (\ub300\ud589 \ubc94\uc704). LITE=\uad6c\ub9e4 \ub2f4\ub2f9, STANDARD=\uad6c\ub9e4+\ud488\uc9c8, PRO=\uc81c\uc870\ud300 \uc804\uccb4, ENTERPRISE=\ubcc4\ub3c4 \ud611\uc758"
     },
     "status": {
       "type": "string",
@@ -184,9 +189,18 @@
                   }
                 },
                 {
-                  "user_condition": {
-                    "data.account_tier": "sub"
-                  }
+                  "$and": [
+                    {
+                      "user_condition": {
+                        "data.account_tier": "sub"
+                      }
+                    },
+                    {
+                      "user_condition": {
+                        "data.perm_contracts": true
+                      }
+                    }
+                  ]
                 }
               ]
             }

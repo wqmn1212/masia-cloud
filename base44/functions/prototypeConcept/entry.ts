@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { noteProtoToCard } from '../../shared/protoCardNote.ts';
 import { simulate } from '../../shared/protoSim.ts';
 import { moldRuleChecks, MOLD_MATERIAL_KEYS } from '../../shared/protoMold.ts';
@@ -653,6 +654,6 @@ ${briefText(concept.questions)}
     const saved = await svc.entities.ProtoConcept.update(concept.id, { mold, last_request_id: rid });
     return Response.json({ concept: saved, link });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

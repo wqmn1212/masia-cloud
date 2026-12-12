@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { sha256Hex, pinHash, validToken, validPin, checkPin, factoryView, submitPatch, fileAllowed, effectiveStatus } from '../../shared/factoryRequest.ts';
 import { notifyUsers, internalUsersOfTenant } from '../../shared/notify.ts';
 
@@ -56,6 +57,6 @@ export default async function (req: Request) {
     }
     return Response.json({ ok: true, request: factoryView({ ...request, ...out.patch, ...(saved || {}) }, card, now.toISOString()) });
   } catch (error) {
-    return Response.json({ error: (error as Error).message }, { status: 500 });
+    return serverError(error);
   }
 }

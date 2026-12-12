@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { quotationVisibleToClient } from '../../shared/clientAccess.ts';
 
 // 고객 견적서 표시용 데이터만 반환한다.
@@ -143,6 +144,6 @@ export default async function (req) {
         : null,
     });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

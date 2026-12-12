@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { processMessageIds } from '../../shared/clientEmailProposals.ts';
 
 export default async function (req) {
@@ -18,6 +19,6 @@ export default async function (req) {
     const results = await processMessageIds(base44, messageIds);
     return Response.json({ processed: results.length, results });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

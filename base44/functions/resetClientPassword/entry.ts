@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { adminAudit } from '../../shared/adminAudit.ts';
 
 // 마스터/서비스 관리자가 고객 이메일로 비밀번호 재설정 링크를 발송한다.
@@ -33,6 +34,6 @@ export default async function (req) {
     await adminAudit(base44.asServiceRole, user, { action: 'password.reset', target: users?.[0] || { email: target }, summary: `비밀번호 재설정 메일: ${target}` });
     return Response.json({ ok: true, email: target });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

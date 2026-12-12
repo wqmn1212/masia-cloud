@@ -95,12 +95,12 @@
     },
     "template_key": {
       "type": "string",
-      "description": "계약서 양식 키 (src/lib/contractTemplates.js). 비어 있으면 견적 기반 기본 양식"
+      "description": "\uacc4\uc57d\uc11c \uc591\uc2dd \ud0a4 (src/lib/contractTemplates.js). \ube44\uc5b4 \uc788\uc73c\uba74 \uacac\uc801 \uae30\ubc18 \uae30\ubcf8 \uc591\uc2dd"
     },
     "template_fields": {
       "type": "object",
       "additionalProperties": true,
-      "description": "양식 입력 값 (당사자·품목·금액·결제 조건 등). 다시 열어 고치고 본문을 새로 만들 때 쓴다"
+      "description": "\uc591\uc2dd \uc785\ub825 \uac12 (\ub2f9\uc0ac\uc790\u00b7\ud488\ubaa9\u00b7\uae08\uc561\u00b7\uacb0\uc81c \uc870\uac74 \ub4f1). \ub2e4\uc2dc \uc5f4\uc5b4 \uace0\uce58\uace0 \ubcf8\ubb38\uc744 \uc0c8\ub85c \ub9cc\ub4e4 \ub54c \uc4f4\ub2e4"
     }
   },
   "required": [
@@ -125,9 +125,18 @@
               }
             },
             {
-              "user_condition": {
-                "data.account_tier": "sub"
-              }
+              "$and": [
+                {
+                  "user_condition": {
+                    "data.account_tier": "sub"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.perm_contracts": true
+                  }
+                }
+              ]
             }
           ]
         }
@@ -153,9 +162,18 @@
                   }
                 },
                 {
-                  "user_condition": {
-                    "data.account_tier": "sub"
-                  }
+                  "$and": [
+                    {
+                      "user_condition": {
+                        "data.account_tier": "sub"
+                      }
+                    },
+                    {
+                      "user_condition": {
+                        "data.perm_contracts": true
+                      }
+                    }
+                  ]
                 }
               ]
             }
@@ -183,9 +201,18 @@
                   }
                 },
                 {
-                  "user_condition": {
-                    "data.account_tier": "sub"
-                  }
+                  "$and": [
+                    {
+                      "user_condition": {
+                        "data.account_tier": "sub"
+                      }
+                    },
+                    {
+                      "user_condition": {
+                        "data.perm_contracts": true
+                      }
+                    }
+                  ]
                 }
               ]
             }

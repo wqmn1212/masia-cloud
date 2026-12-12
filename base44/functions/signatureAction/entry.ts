@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import {
   BLOCK_TEXT, MAX_SIGNATURE_IMAGE_BYTES, SIGN_METHODS, canSendOtp, checkOtp, freshOtp, fromBase64, generateOtp, maskEmail, otpFreshForSigning, sha256Hex, signerBlock,
 } from '../../shared/signature.ts';
@@ -116,6 +117,6 @@ export default async function (req: Request) {
         return Response.json({ error: '지원하지 않는 요청입니다' }, { status: 400 });
     }
   } catch (error) {
-    return Response.json({ error: (error as Error).message }, { status: 500 });
+    return serverError(error);
   }
 }

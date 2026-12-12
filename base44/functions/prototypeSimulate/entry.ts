@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { simulate } from '../../shared/protoSim.ts';
 
 // 시제품 동작 시뮬레이션 실행: 정격값으로 계산한 뒤 AI(Opus)가 단계별 설명·가정·미확인 항목을 붙여 기록한다
@@ -75,6 +76,6 @@ ${v ? `[설계 v${v.version_no} 부품표·연결]\n${JSON.stringify(v).slice(0,
     const saved = await svc.entities.ProtoSimulation.update(sim.id, { result, status: 'RAN', result_stale: false, run_count: (Number(sim.run_count) || 0) + 1 });
     return Response.json({ sim: saved });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

@@ -1122,9 +1122,18 @@
               }
             },
             {
-              "user_condition": {
-                "data.account_tier": "sub"
-              }
+              "$and": [
+                {
+                  "user_condition": {
+                    "data.account_tier": "sub"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.perm_quotes": true
+                  }
+                }
+              ]
             }
           ]
         }
@@ -1150,9 +1159,18 @@
                   }
                 },
                 {
-                  "user_condition": {
-                    "data.account_tier": "sub"
-                  }
+                  "$and": [
+                    {
+                      "user_condition": {
+                        "data.account_tier": "sub"
+                      }
+                    },
+                    {
+                      "user_condition": {
+                        "data.perm_quotes": true
+                      }
+                    }
+                  ]
                 }
               ]
             }
@@ -1180,9 +1198,18 @@
                   }
                 },
                 {
-                  "user_condition": {
-                    "data.account_tier": "sub"
-                  }
+                  "$and": [
+                    {
+                      "user_condition": {
+                        "data.account_tier": "sub"
+                      }
+                    },
+                    {
+                      "user_condition": {
+                        "data.perm_quotes": true
+                      }
+                    }
+                  ]
                 }
               ]
             }

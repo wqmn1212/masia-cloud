@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { kstToday } from '../../shared/chinaHoliday.ts';
 import { buildOpsDigest } from '../../shared/opsDigest.ts';
 import { loadOpsData } from '../../shared/opsDigestData.ts';
@@ -24,6 +25,6 @@ export default async function (req: Request) {
     const digest = buildOpsDigest({ user, admin: user.account_tier === 'service', today: kstToday(), now: new Date().toISOString(), data });
     return Response.json({ ok: true, digest, receives_email: user.notification_prefs?.daily?.email !== false }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    return Response.json({ error: (error as Error).message }, { status: 500 });
+    return serverError(error);
   }
 }

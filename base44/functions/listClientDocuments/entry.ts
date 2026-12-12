@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { requireClient } from '../../shared/clientAccess.ts';
 import { clientCardDocuments, documentMetadata } from '../../shared/cardDocuments.ts';
 import { missingSharedDocs } from '../../shared/shipments.ts';
@@ -32,6 +33,6 @@ export default async function (req) {
       contracts: contracts.filter((k) => !k.card_id),
     });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

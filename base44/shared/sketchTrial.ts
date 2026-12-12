@@ -8,6 +8,7 @@
 export const TRIAL_SOURCE = 'sketch_tool';
 export const TRIAL_PER_EMAIL = 2;
 export const TRIAL_PER_DAY = 40;
+export const TRIAL_PER_IP = 3; // 한 곳에서 하루 전체 한도를 다 쓰지 못하게
 export const TRIAL_WINDOW_MS = 24 * 60 * 60 * 1000;
 export const TRIAL_MAX_BYTES = 8 * 1024 * 1024;
 export const TRIAL_MIN_PX = 200;
@@ -44,9 +45,10 @@ export function sketchKind(bytes: Uint8Array) {
 }
 
 /** 사용 한도. recent: 최근 체험 문의 [{ email, created_date }] (실패한 것은 빼고 넘긴다) */
-export function trialLimit(recent: any[], email: string, nowMs = Date.now()) {
+export function trialLimit(recent: any[], email: string, nowMs = Date.now(), ipHash = '') {
   const within = (recent || []).filter((r) => nowMs - new Date(r.created_date).getTime() < TRIAL_WINDOW_MS);
   if (within.filter((r) => String(r.email || '').toLowerCase() === email).length >= TRIAL_PER_EMAIL) return 'limit_email';
+  if (ipHash && within.filter((r) => r.sketch_trial?.ip_hash === ipHash).length >= TRIAL_PER_IP) return 'limit_ip';
   if (within.length >= TRIAL_PER_DAY) return 'limit_daily';
   return null;
 }

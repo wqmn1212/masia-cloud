@@ -1,7 +1,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { adminAudit } from '../../shared/adminAudit.ts';
 import { findUserByEmail, requestPasswordSetup } from '../../shared/invitationUser.ts';
-import { normalizeMenuPaths } from '../../shared/rbac.ts';
+import { normalizeMenuPaths, dataPermsFromPaths } from '../../shared/rbac.ts';
 
 // 팀 관리자 전용: 자신의 하위 계정 초대
 export default async function(req) {
@@ -46,6 +47,7 @@ export default async function(req) {
       team_role_id: role?.id || '',
       team_role_name: role?.name || '',
       allowed_tabs: allowedTabs,
+      ...(isClientTenant ? {} : dataPermsFromPaths(allowedTabs)),
       is_active: true,
       account_label: account_label || '',
     };
@@ -81,6 +83,6 @@ export default async function(req) {
     await adminAudit(base44.asServiceRole, user, { action: 'invite.sub', tenant_id: targetTenantId, target: { email: normalizedEmail }, summary: `팀원 초대: ${normalizedEmail}` });
     return Response.json({ ok: true, pending: true, password_setup: passwordSetup });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

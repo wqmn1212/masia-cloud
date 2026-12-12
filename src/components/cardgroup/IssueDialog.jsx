@@ -4,6 +4,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import StoredImage from '@/components/common/StoredImage';
+import { openStoredFile } from '@/lib/storedFile';
 import { SEVERITY, ISSUE_STATUS, ISSUE_SOURCE, callGroup, uploadPhoto } from '@/lib/cardGroup';
 
 const FIELDS = ['card_id', 'area', 'title', 'detail', 'cause', 'vendor', 'impact', 'action_plan', 'severity', 'status', 'assignee_name', 'due_date', 'done_date', 'related_doc', 'photos', 'source'];
@@ -89,7 +91,7 @@ export default function IssueDialog({ issue, group, cards, canDelete, onClose, o
               <div className="mt-1 grid grid-cols-2 gap-2">
                 {form.photos.map((p, i) => (
                   <div key={p.url} className="group relative aspect-square overflow-hidden rounded-lg border bg-muted">
-                    <a href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt={p.name || `사진 ${i + 1}`} className="h-full w-full object-cover" /></a>
+                    <button type="button" className="h-full w-full" onClick={() => openStoredFile(p.url).catch(() => {})}><StoredImage value={p.url} alt={p.name || `사진 ${i + 1}`} className="h-full w-full object-cover" /></button>
                     <button type="button" aria-label="사진 빼기" onClick={() => set('photos', form.photos.filter((x) => x.url !== p.url))} className="absolute right-1 top-1 rounded-full bg-background/90 p-0.5 shadow"><X className="h-3.5 w-3.5" /></button>
                   </div>
                 ))}

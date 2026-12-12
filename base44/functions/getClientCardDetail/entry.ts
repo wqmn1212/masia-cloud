@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { requireClient, cardVisibleToClient } from '../../shared/clientAccess.ts';
 import { clientCardDocuments, documentMetadata, documentUrl } from '../../shared/cardDocuments.ts';
 import { clientQcReport, clientQualitySpec, latestSentSpecs } from '../../shared/clientQc.ts';
@@ -145,6 +146,6 @@ export default async function (req) {
       })),
     });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

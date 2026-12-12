@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { extractQuotation } from '../../shared/quoteExtract.ts';
 
 // AI 비서용 견적서 읽기 (예전 이름 유지). 엑셀뿐 아니라 워드(.docx)·PDF·이미지도 읽는다 — parseQuotationFile 과 같은 추출·검산.
@@ -17,6 +18,6 @@ export default async function (req: Request) {
     catch (e) { return Response.json({ error: (e as Error).message }, { status: 400 }); }
     return Response.json({ success: true, data: out.legacy, import: out.normalized });
   } catch (error) {
-    return Response.json({ error: (error as Error).message }, { status: 500 });
+    return serverError(error);
   }
 }

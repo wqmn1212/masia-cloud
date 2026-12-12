@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { FileSpreadsheet, Loader2 } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
+import { uploadPrivate, storedFileUrl } from '@/lib/storedFile';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { SEVERITY, ISSUE_STATUS, ISSUE_SOURCE, callGroup } from '@/lib/cardGroup';
@@ -19,7 +19,8 @@ export default function ImportIssuesDialog({ group, cards, onClose, onDone }) {
     if (!f) return;
     setBusy('read'); setError(''); setPreview(null); setResult(null);
     try {
-      const { file_url } = await base44.integrations.Core.UploadFile({ file: f });
+      // 이슈 엑셀은 비공개로 올리고 서버가 읽는 동안만 서명 주소를 쓴다
+      const file_url = await storedFileUrl(await uploadPrivate(f), 3600);
       const p = await callGroup('import_preview', { group_id: group.id, file_url, file_name: f.name });
       setFile({ url: file_url, name: f.name }); setPreview(p);
     } catch (e) { setError(e.message); }

@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { extractQuotation } from '../../shared/quoteExtract.ts';
 import { pendingQuoteSubs, markSubs, sameSub, draftQuotation, draftLine } from '../../shared/factoryQuote.ts';
 import { notifyUsers, internalUsersOfTenant } from '../../shared/notify.ts';
@@ -89,6 +90,6 @@ export default async function (req: Request) {
     } catch (_e) { /* 알림 실패가 처리를 막지 않는다 */ }
     return Response.json({ ok: true, created: ok.length, failed: bad.length, quotation_ids: ok.map((r) => r.quotation_id), errors: bad.map((r) => r.error) });
   } catch (error) {
-    return Response.json({ error: (error as Error).message }, { status: 500 });
+    return serverError(error);
   }
 }

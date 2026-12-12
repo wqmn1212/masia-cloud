@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+import { uploadPrivate } from '@/lib/storedFile';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -70,7 +71,8 @@ export default function ASRequests() {
   const handleMediaUpload = async (file) => {
     if (!file) return;
     setUploading(true);
-    const { file_url } = await base44.integrations.Core.UploadFile({ file });
+    // A/S 사진·영상은 비공개로 둔다
+    const file_url = await uploadPrivate(file);
     setForm(prev => ({ ...prev, media_urls: [...prev.media_urls, file_url] }));
     setUploading(false);
   };

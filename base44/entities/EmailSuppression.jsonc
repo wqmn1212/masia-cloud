@@ -1,15 +1,15 @@
 {
   "name": "EmailSuppression",
   "type": "object",
-  "description": "수신거부 명단: 여기 있는 주소로는 어떤 캠페인도 보내지 않는다",
+  "description": "\uc218\uc2e0\uac70\ubd80 \uba85\ub2e8: \uc5ec\uae30 \uc788\ub294 \uc8fc\uc18c\ub85c\ub294 \uc5b4\ub5a4 \ucea0\ud398\uc778\ub3c4 \ubcf4\ub0b4\uc9c0 \uc54a\ub294\ub2e4",
   "properties": {
     "tenant_id": {
       "type": "string",
-      "description": "소속 팀 ID"
+      "description": "\uc18c\uc18d \ud300 ID"
     },
     "email": {
       "type": "string",
-      "description": "보내지 않을 주소 (소문자)"
+      "description": "\ubcf4\ub0b4\uc9c0 \uc54a\uc744 \uc8fc\uc18c (\uc18c\ubb38\uc790)"
     },
     "reason": {
       "type": "string",
@@ -18,7 +18,7 @@
         "bounce",
         "manual"
       ],
-      "description": "수신거부·반송·직접 추가"
+      "description": "\uc218\uc2e0\uac70\ubd80\u00b7\ubc18\uc1a1\u00b7\uc9c1\uc811 \ucd94\uac00"
     },
     "prospect_id": {
       "type": "string"
@@ -28,7 +28,7 @@
     },
     "lifted_at": {
       "type": "string",
-      "description": "본인이 다시 수신 동의해서 풀린 시각 (풀린 줄은 명단에서 빠진다)"
+      "description": "\ubcf8\uc778\uc774 \ub2e4\uc2dc \uc218\uc2e0 \ub3d9\uc758\ud574\uc11c \ud480\ub9b0 \uc2dc\uac01 (\ud480\ub9b0 \uc904\uc740 \uba85\ub2e8\uc5d0\uc11c \ube60\uc9c4\ub2e4)"
     }
   },
   "required": [
@@ -54,9 +54,18 @@
               }
             },
             {
-              "user_condition": {
-                "data.account_tier": "sub"
-              }
+              "$and": [
+                {
+                  "user_condition": {
+                    "data.account_tier": "sub"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.perm_sales": true
+                  }
+                }
+              ]
             }
           ]
         }
@@ -82,9 +91,18 @@
                   }
                 },
                 {
-                  "user_condition": {
-                    "data.account_tier": "sub"
-                  }
+                  "$and": [
+                    {
+                      "user_condition": {
+                        "data.account_tier": "sub"
+                      }
+                    },
+                    {
+                      "user_condition": {
+                        "data.perm_sales": true
+                      }
+                    }
+                  ]
                 }
               ]
             }
@@ -112,9 +130,18 @@
                   }
                 },
                 {
-                  "user_condition": {
-                    "data.account_tier": "sub"
-                  }
+                  "$and": [
+                    {
+                      "user_condition": {
+                        "data.account_tier": "sub"
+                      }
+                    },
+                    {
+                      "user_condition": {
+                        "data.perm_sales": true
+                      }
+                    }
+                  ]
                 }
               ]
             }

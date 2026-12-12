@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { readWorkbook } from '../../shared/workbook.ts';
 import { updateAll } from '../../shared/bulkUpdate.ts';
 import { recordInspectionDefects } from '../../shared/defectStore.ts';
@@ -196,6 +197,6 @@ export default async function (req: Request) {
 
     return Response.json({ error: '알 수 없는 작업입니다' }, { status: 400 });
   } catch (error) {
-    return Response.json({ error: (error as Error).message }, { status: 500 });
+    return serverError(error);
   }
 }

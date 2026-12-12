@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { notifyUsers } from '../../shared/notify.ts';
 
 // 발행된 포트폴리오 항목의 수정 요청 → 같은 팀 service + master 에게 알림
@@ -36,6 +37,6 @@ export default async function (req) {
     });
     return Response.json({ sent });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

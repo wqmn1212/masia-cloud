@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { summarizeInvoice, matchShipment, WARNING_TEXT, LINE_KINDS } from '../../shared/destCostInvoice.ts';
 import { assertPublicHttpUrl, safeFetch } from '../../shared/safeUrl.ts';
 
@@ -117,6 +118,6 @@ export default async function (req: Request) {
 
     return Response.json({ error: 'action 은 find · parse · apply 중 하나입니다' }, { status: 400 });
   } catch (error) {
-    return Response.json({ error: (error as Error).message }, { status: 500 });
+    return serverError(error);
   }
 }

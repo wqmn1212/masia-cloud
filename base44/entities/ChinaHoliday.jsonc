@@ -65,9 +65,18 @@
           }
         },
         {
-          "user_condition": {
-            "data.account_tier": "service"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "data.account_tier": "service"
+              }
+            },
+            {
+              "user_condition": {
+                "data.tenant_id": "6a606e8bed1b1965b433714f"
+              }
+            }
+          ]
         }
       ]
     },
@@ -98,9 +107,18 @@
           }
         },
         {
-          "user_condition": {
-            "data.account_tier": "service"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "data.account_tier": "service"
+              }
+            },
+            {
+              "user_condition": {
+                "data.tenant_id": "6a606e8bed1b1965b433714f"
+              }
+            }
+          ]
         }
       ]
     },
@@ -112,9 +130,18 @@
           }
         },
         {
-          "user_condition": {
-            "data.account_tier": "service"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "data.account_tier": "service"
+              }
+            },
+            {
+              "user_condition": {
+                "data.tenant_id": "6a606e8bed1b1965b433714f"
+              }
+            }
+          ]
         }
       ]
     }

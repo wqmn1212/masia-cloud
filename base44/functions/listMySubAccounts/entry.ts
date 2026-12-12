@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { usersOfTier } from '../../shared/accountStatus.ts';
 
 // 팀 관리자 또는 마스터: 선택한 팀의 팀원 + 대기 초대 조회
@@ -23,6 +24,6 @@ export default async function(req) {
     const pending = await base44.asServiceRole.entities.PendingInvitation.filter({ tenant_id: tenantId, account_tier: accountTier, claimed: false });
     return Response.json({ members, subs: members, pending, tenant_type: tenant.tenant_type || 'internal' });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

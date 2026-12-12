@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { extractQuotation } from '../../shared/quoteExtract.ts';
 
 // 공장 견적서 파일(엑셀·워드·PDF·이미지) 읽기 → 우리 견적 양식 값과 검산 결과. 저장은 하지 않는다 (직원이 확인 후 적용).
@@ -19,6 +20,6 @@ export default async function (req: Request) {
     catch (e) { return Response.json({ error: (e as Error).message }, { status: 400 }); }
     return Response.json({ success: true, kind: out.kind, import: out.normalized, data: out.legacy });
   } catch (error) {
-    return Response.json({ error: (error as Error).message }, { status: 500 });
+    return serverError(error);
   }
 }

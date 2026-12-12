@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 
 const ENTITIES = [
   'TaskCard', 'TaskItem', 'Quotation', 'Company', 'CardAttachment', 'CardFolder', 'CardChat',
@@ -53,6 +54,6 @@ export default async function (req) {
 
     return Response.json({ ok: true, dryRun, report });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

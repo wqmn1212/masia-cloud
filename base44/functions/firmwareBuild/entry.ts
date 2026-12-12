@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { unzipSync } from 'npm:fflate@0.8.2';
 
 // 펌웨어 빌드 서버 연결: 워크벤치가 만든 스케치를 GitHub Actions(.github/workflows/firmware.yml)로 보내 컴파일하고,
@@ -101,6 +102,6 @@ export default async function(req) {
     }
     return Response.json({ error: '잘못된 요청입니다.' }, { status: 400 });
   } catch (error) {
-    return Response.json({ error: error?.message || String(error) }, { status: 500 });
+    return serverError(error);
   }
 }

@@ -93,6 +93,7 @@ export function useGroupLive(group, onChange) {
 }
 
 export async function uploadPhoto(file) {
-  const { file_url } = await base44.integrations.Core.UploadFile({ file });
-  return { url: file_url, name: file.name };
+  // 이슈 사진은 비공개로 둔다. url 에는 파일 URI 가 들어가고 보여줄 때 서명한다 (StoredImage)
+  const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
+  return { url: file_uri, name: file.name };
 }

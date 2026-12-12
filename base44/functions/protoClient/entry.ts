@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { requireClient, cardVisibleToClient } from '../../shared/clientAccess.ts';
 import { notifyUsers, internalUsersOfTenant, clientUsersOfCompany } from '../../shared/notify.ts';
 import { can } from '../../shared/clientRoles.ts';
@@ -162,6 +163,6 @@ export default async function (req: Request) {
     await notifyUsers(svc, await internalUsersOfTenant(svc, p.tenant_id), { type: 'proto_client_reply', title: `[고객] ${p.title} ${tell.split(' — ')[0]}`, body: `${by.by}: ${tell}`, link: `/prototypes/${p.id}/develop?step=test`, task_card_id: card.id, card_title: card.title }).catch(() => 0);
     return Response.json({ ok: true, project: clientView({ ...p, client_review: review }) });
   } catch (e) {
-    return Response.json({ error: String((e as Error)?.message || e) }, { status: 500 });
+    return serverError(e);
   }
 }
