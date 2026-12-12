@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { uploadPrivate, openStoredFile } from '@/lib/storedFile';
+import { uploadPrivate, openStoredFile, storedFileUrl } from '@/lib/storedFile';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
 import { Input } from '@/components/ui/input';
@@ -208,7 +208,8 @@ export default function QuotationTab({ card, user }) {
     } finally { setUploading(false); }
     setParsing(true);
     try {
-      const res = await base44.functions.invoke('parseQuotationFile', { file_uri: fileUrl, file_name: file.name });
+      // file_uri(비공개)를 우선 쓰고, 서명 주소도 함께 보내 서버 함수 버전과 상관없이 읽히게 한다
+      const res = await base44.functions.invoke('parseQuotationFile', { file_uri: fileUrl, file_url: await storedFileUrl(fileUrl), file_name: file.name });
       if (res.data?.import) setImportResult({ ...res.data.import, kind: res.data.kind, file_name: file.name });
       else throw new Error(res.data?.error || '견적 내용을 읽지 못했습니다');
     } catch (e) {
