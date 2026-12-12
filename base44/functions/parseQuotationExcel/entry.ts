@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { extractQuotation } from '../../shared/quoteExtract.ts';
 
 // AI 비서용 견적서 읽기 (예전 이름 유지). 엑셀뿐 아니라 워드(.docx)·PDF·이미지도 읽는다 — parseQuotationFile 과 같은 추출·검산.

@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { meetingAudioAction } from '../../shared/meetingAudioActions.ts';
 import { meetingAnalysisAction } from '../../shared/meetingAnalysisActions.ts';
 export default async function(req) {

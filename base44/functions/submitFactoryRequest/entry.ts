@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { sha256Hex, pinHash, validToken, validPin, checkPin, factoryView, submitPatch, fileAllowed, effectiveStatus } from '../../shared/factoryRequest.ts';
 import { notifyUsers, internalUsersOfTenant } from '../../shared/notify.ts';
 

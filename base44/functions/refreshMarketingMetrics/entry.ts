@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { secrets } from 'base44:runtime';
 import { notifyUsers } from '../../shared/notify.ts';
 

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLanguage } from '@/lib/LanguageContext';
 import { base44 } from '@/api/base44Client';
+import { uploadPrivate, openStoredFile } from '@/lib/storedFile';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -84,7 +85,8 @@ export default function Clients() {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
-    const { file_url } = await base44.integrations.Core.UploadFile({ file });
+    // 사업자등록증은 비공개로 둔다
+    const file_url = await uploadPrivate(file);
     setForm(f => ({ ...f, business_registration_url: file_url }));
     setUploading(false);
     toast({ title: t('common.upload') });
@@ -175,10 +177,10 @@ export default function Clients() {
                   <input type="file" className="hidden" onChange={handleFileUpload} accept=".pdf,.jpg,.jpeg,.png" />
                 </label>
                 {form.business_registration_url && (
-                  <a href={form.business_registration_url} target="_blank" rel="noopener noreferrer"
+                  <button type="button" onClick={() => openStoredFile(form.business_registration_url).catch(() => {})}
                     className="flex items-center gap-1 text-caption text-primary hover:underline">
                     <ExternalLink className="w-3.5 h-3.5" />{t('clients.form.fileview')}
-                  </a>
+                  </button>
                 )}
               </div>
             </div>
@@ -259,11 +261,11 @@ export default function Clients() {
                   </div>
                 )}
                 {c.business_registration_url && (
-                  <a href={c.business_registration_url} target="_blank" rel="noopener noreferrer"
+                  <button type="button" onClick={() => openStoredFile(c.business_registration_url).catch(() => {})}
                     className="flex items-center gap-2 text-primary hover:underline">
                     <FileText className="w-3.5 h-3.5 flex-shrink-0" />
                     <span className="text-caption">{t('clients.brn.view')}</span>
-                  </a>
+                  </button>
                 )}
                 {c.memo && (
                   <p className="text-micro text-muted-foreground/70 pt-1 border-t line-clamp-2">{c.memo}</p>

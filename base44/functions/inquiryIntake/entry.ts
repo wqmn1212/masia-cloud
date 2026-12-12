@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { cleanIntakeSetting, pickOwner, quoteDeadline, BASE_SLA_DAYS, BASE_RUSH_WINDOW_DAYS } from '../../shared/inquiryIntake.ts';
 import { applyIntake, teamOf } from '../../shared/intakeServer.ts';
 import { kstToday } from '../../shared/chinaHoliday.ts';

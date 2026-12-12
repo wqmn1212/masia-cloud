@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { processMessageIds, loadMatchingContext, findClient, header } from '../../shared/clientEmailProposals.ts';
 
 // 과거 이메일 일괄 연동: 등록된 고객사 이메일/도메인 기준으로 검색해 배치 단위로 처리

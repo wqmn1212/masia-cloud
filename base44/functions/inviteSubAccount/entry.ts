@@ -1,4 +1,5 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { adminAudit } from '../../shared/adminAudit.ts';
 import { findUserByEmail, requestPasswordSetup } from '../../shared/invitationUser.ts';
 import { normalizeMenuPaths } from '../../shared/rbac.ts';
 
@@ -56,6 +57,7 @@ export default async function(req) {
       if (found.tenant_id && found.tenant_id !== targetTenantId) return Response.json({ error: '다른 팀에 소속된 계정입니다' }, { status: 403 });
       await base44.asServiceRole.entities.User.update(found.id, accountData);
       const passwordSetup = await requestPasswordSetup(base44, normalizedEmail, send_password_setup, true, tenant.name);
+      await adminAudit(base44.asServiceRole, user, { action: 'invite.sub', tenant_id: targetTenantId, target: found, summary: `팀원 지정: ${normalizedEmail}` });
       return Response.json({ ok: true, applied: true, password_setup: passwordSetup });
     }
 
@@ -76,6 +78,7 @@ export default async function(req) {
     if (pending[0]) await base44.asServiceRole.entities.PendingInvitation.update(pending[0].id, invitationData);
     else await base44.asServiceRole.entities.PendingInvitation.create(invitationData);
     const passwordSetup = await requestPasswordSetup(base44, normalizedEmail, send_password_setup, false);
+    await adminAudit(base44.asServiceRole, user, { action: 'invite.sub', tenant_id: targetTenantId, target: { email: normalizedEmail }, summary: `팀원 초대: ${normalizedEmail}` });
     return Response.json({ ok: true, pending: true, password_setup: passwordSetup });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });

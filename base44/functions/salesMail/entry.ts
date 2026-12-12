@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { notifyUsers } from '../../shared/notify.ts';
 import { mimeMessage, sentPatch, replyPatch, replySince, validEmail, ACTIVE } from '../../shared/salesMail.ts';
 

@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { sendCollaborationEmail } from '../../shared/collaborationEmail.ts';
 export default async function(req) {
   try {

@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLanguage } from '@/lib/LanguageContext';
 import { base44 } from '@/api/base44Client';
+import { uploadPrivate } from '@/lib/storedFile';
+import { aiExtract } from '@/lib/aiAssist';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -44,8 +46,8 @@ export default function AgentQuotes() {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
-    const { file_url } = await base44.integrations.Core.UploadFile({ file });
-    setUploadedUrl(file_url);
+    // 공장 견적 원본은 비공개로 둔다 (견적서 화면에서 서명 주소로 연다)
+    setUploadedUrl(await uploadPrivate(file));
     setUploading(false);
     toast({ title: t('common.upload') });
   };
@@ -53,8 +55,8 @@ export default function AgentQuotes() {
   const handleAIParse = async () => {
     if (!uploadedUrl) return;
     setParsing(true);
-    const result = await base44.integrations.Core.ExtractDataFromUploadedFile({
-      file_url: uploadedUrl,
+    const result = await aiExtract({
+      file_uri: uploadedUrl,
       json_schema: {
         type: 'object',
         properties: {
@@ -74,8 +76,8 @@ export default function AgentQuotes() {
           }
         }
       }
-    });
-    if (result.status === 'success' && result.output?.items) {
+    }).catch(() => null);
+    if (result?.status === 'success' && result.output?.items) {
       updateField('line_items', result.output.items);
       toast({ title: t('agentquotes.ai') });
     } else {

@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { sha256Hex, pinHash, validToken, validPin, checkPin, factoryView, effectiveStatus } from '../../shared/factoryRequest.ts';
 
 // 공장 업로드 링크 열기 — 비로그인 호출. 토큰만 오면 PIN이 필요한지와 상태만, 토큰 + PIN이 맞으면 항목 목록을 돌려준다.

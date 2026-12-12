@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { documentRows } from '../../shared/cardDocuments.ts';
 import { validDate } from '../../shared/cardSchedule.ts';
 export default async function(req) {

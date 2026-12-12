@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { unzipSync } from 'npm:fflate@0.8.2';
 
 // 펌웨어 빌드 서버 연결: 워크벤치가 만든 스케치를 GitHub Actions(.github/workflows/firmware.yml)로 보내 컴파일하고,

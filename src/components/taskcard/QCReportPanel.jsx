@@ -25,8 +25,8 @@ export default function QCReportPanel({ card, user }) {
   const client = useQueryClient(); const { toast } = useToast();
   const save = useMutation({ mutationFn: async () => {
     if (result === 'CONDITIONAL_PASS' && !comments.trim()) throw new Error('조건부 합격 사유를 입력하세요.');
-    const uploaded = await Promise.all(files.map(file => base44.integrations.Core.UploadFile({ file })));
-    const report = await base44.entities.QCReport.create({ card_id: card.id, inspection_type: type, inspector_id: user?.id || '', inspector_name: user?.full_name || user?.email || '', checklist: items, qc_result: result, comments, golden_compared: golden && compared, media_urls: uploaded.map(x => x.file_url), media_names: files.map(x => x.name) });
+    const uploaded = await Promise.all(files.map(file => base44.integrations.Core.UploadPrivateFile({ file })));
+    const report = await base44.entities.QCReport.create({ card_id: card.id, inspection_type: type, inspector_id: user?.id || '', inspector_name: user?.full_name || user?.email || '', checklist: items, qc_result: result, comments, golden_compared: golden && compared, media_urls: uploaded.map(x => x.file_uri), media_names: files.map(x => x.name) });
     if (result === 'FAIL') await base44.entities.TaskItem.create({ card_id: card.id, title: `[공장 클레임] ${card.factory_name || card.title}`, description: comments || 'QC 불합격 항목 확인 및 재작업 필요', status: 'TODO', priority: 'URGENT' });
     await base44.entities.ProjectAuditLog.create({ card_id: card.id, event_type: 'QC_RECORDED', actor_id: user?.id || '', actor_name: user?.full_name || user?.email || '', details: `${type} 검수 결과: ${result}` });
     return report;

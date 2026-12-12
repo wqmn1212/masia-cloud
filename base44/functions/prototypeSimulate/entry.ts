@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { simulate } from '../../shared/protoSim.ts';
 
 // 시제품 동작 시뮬레이션 실행: 정격값으로 계산한 뒤 AI(Opus)가 단계별 설명·가정·미확인 항목을 붙여 기록한다

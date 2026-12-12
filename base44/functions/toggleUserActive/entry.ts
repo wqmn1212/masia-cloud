@@ -1,4 +1,5 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { adminAudit } from '../../shared/adminAudit.ts';
 import { tierOf, activePatch } from '../../shared/accountStatus.ts';
 
 // 마스터 또는 팀 관리자의 계정 활성/비활성 관리
@@ -23,6 +24,7 @@ export default async function(req) {
     }
     // 직원은 역할을 'disabled' 로 바꿔야 데이터 접근 규칙에서 빠진다 (shared/accountStatus.ts)
     await base44.asServiceRole.entities.User.update(target_user_id, activePatch(target, is_active));
+    await adminAudit(base44.asServiceRole, user, { action: is_active ? 'user.activate' : 'user.deactivate', target, summary: `${target.email} ${is_active ? '사용 재개' : '사용 중지'} (${tier})` });
     return Response.json({ ok: true });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });

@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { usersOfTier } from '../../shared/accountStatus.ts';
 
 // 마스터 관리자 전용: 전체 서비스 관리자 + 대기 중인 초대 목록 조회

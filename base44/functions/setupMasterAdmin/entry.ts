@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 
 // 마스터 관리자 초기 셋업: 시스템에 마스터가 없고 현재 사용자가 Base44 admin 이면 본인을 master로 지정
 Deno.serve(async (req) => {

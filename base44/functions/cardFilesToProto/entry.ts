@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { isPrivateAttachment, mergeProtoFiles } from '../../shared/cardProtoFiles.ts';
 
 // 업무 카드에 새 첨부가 올라오면 그 카드에 연결된 시제품 자료함에 같은 파일을 넣는다 (워크플로 전용)

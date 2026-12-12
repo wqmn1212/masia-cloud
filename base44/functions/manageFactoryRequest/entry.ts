@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { sha256Hex, pinHash, newToken, newPin, reviewPatch, effectiveStatus, DEFAULT_DAYS, MAX_DAYS } from '../../shared/factoryRequest.ts';
 import { createFactoryRequest } from '../../shared/factoryRequestServer.ts';
 

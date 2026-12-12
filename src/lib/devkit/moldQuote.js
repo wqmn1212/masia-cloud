@@ -1,5 +1,6 @@
 // 금형 견적서(공장이 올린 엑셀·PDF·사진)를 읽어 부품별 금형비·사출 단가·캐비티를 뽑는다. 결과는 사람이 확인한 뒤 원가 카드에 넣는다.
 import { base44 } from '@/api/base44Client';
+import { aiLLM } from '@/lib/aiAssist';
 
 const SCHEMA = {
   type: 'object',
@@ -42,10 +43,10 @@ export function matchQuoteRows(rows, partNames) {
 
 /** 파일을 올려 읽는다 → { factory, date, currency, rows: [{ part, mold, unit, cavities, match }], notes } */
 export async function readMoldQuote(file, partNames) {
-  const { file_url } = await base44.integrations.Core.UploadFile({ file });
-  const r = await base44.integrations.Core.InvokeLLM({
+  const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
+  const r = await aiLLM({
     prompt: `첨부한 파일은 플라스틱 사출 금형 공장의 견적서입니다. 부품(零件)마다 금형비(模具费)와 사출 단가(注塑单价), 캐비티 수(模穴数)를 표로 뽑으세요.\n- 금액은 견적서의 통화 단위 그대로 숫자만 넣습니다 (만 元 이면 10000 을 곱해 元 으로).\n- 없는 값은 0.\n- 우리 부품 이름 참고: ${partNames.join(', ')}`,
-    file_urls: [file_url],
+    file_uris: [file_uri],
     response_json_schema: SCHEMA,
   });
   return { factory: r.factory || '', date: /^\d{4}-\d{2}-\d{2}$/.test(r.date || '') ? r.date : '', currency: ['CNY', 'USD', 'KRW'].includes(r.currency) ? r.currency : 'CNY', rows: matchQuoteRows(r.rows || [], partNames), notes: r.notes || '' };

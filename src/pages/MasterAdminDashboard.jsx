@@ -16,6 +16,7 @@ import PendingInviteRow from '@/components/admin/PendingInviteRow';
 import { useAuth } from '@/lib/AuthContext';
 import TeamDeleteDialog from '@/components/admin/TeamDeleteDialog';
 import MasterAccountsPanel from '@/components/admin/MasterAccountsPanel';
+import AdminAuditPanel from '@/components/admin/AdminAuditPanel';
 
 export default function MasterAdminDashboard() {
   const [setupStatus, setSetupStatus] = useState(null);
@@ -186,6 +187,8 @@ export default function MasterAdminDashboard() {
       />
 
       <MasterAccountsPanel />
+
+      <AdminAuditPanel />
 
       <Card>
         <CardHeader>

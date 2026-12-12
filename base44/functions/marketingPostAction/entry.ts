@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { publishPostToInstagram, igProblems } from '../../shared/instagramPublish.ts';
 
 // 승인 대상 내용 필드 (제목 제외)

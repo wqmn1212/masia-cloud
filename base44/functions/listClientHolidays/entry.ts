@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { requireClient } from '../../shared/clientAccess.ts';
 import { holidayRange, shiftDate, kstToday } from '../../shared/chinaHoliday.ts';
 

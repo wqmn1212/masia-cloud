@@ -1,4 +1,5 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { adminAudit } from '../../shared/adminAudit.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -20,6 +21,7 @@ Deno.serve(async (req) => {
     if (!role) return Response.json({ error: '같은 팀의 역할만 배정할 수 있습니다' }, { status: 403 });
     const allowed_tabs = role.menu_paths || [];
     await base44.asServiceRole.entities.User.update(target.id, { team_role_id: role.id, team_role_name: role.name, allowed_tabs });
+    await adminAudit(base44.asServiceRole, user, { action: 'member.role', target, summary: `${target.email} 역할 → ${role.name}`, data: { from: target.team_role_name || '', to: role.name, allowed_tabs } });
     return Response.json({ ok: true, team_role_id: role.id, team_role_name: role.name, allowed_tabs });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });

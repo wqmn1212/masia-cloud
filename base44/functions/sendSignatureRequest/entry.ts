@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { CONSENT_TEXT, DEFAULT_DUE_DAYS, MAX_PDF_BYTES, documentNo, fromBase64, hasEsignClause, isPdf, maskEmail, sha256Hex } from '../../shared/signature.ts';
 import { appendEvent, signatureSettings, staffCanAccess, uploadPrivate } from '../../shared/signatureServer.ts';
 import { notifyUsers } from '../../shared/notify.ts';

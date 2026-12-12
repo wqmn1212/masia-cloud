@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { requireClient, cardVisibleToClient } from '../../shared/clientAccess.ts';
 import { leadDays } from '../../shared/reorderForecast.ts';
 import { holidayRange, shiftDate, kstToday } from '../../shared/chinaHoliday.ts';

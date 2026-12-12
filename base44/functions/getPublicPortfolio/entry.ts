@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 
 // 랜딩 공개 포트폴리오 조회 — 비로그인 호출. is_published = true 만 반환하고 내부 필드는 절대 노출하지 않는다.
 const ALLOWED_ORIGINS = [

@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { editableFields, restrictedFields, changedFields, historyVersion } from '../../shared/quotationHistory.ts';
 
 const APPROVER_ONLY_STATUS = ['APPROVED', 'SENT'];
