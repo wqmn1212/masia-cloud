@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { sendCollaborationEmail } from '../../shared/collaborationEmail.ts';
 export default async function(req) {
   try {
@@ -12,5 +13,5 @@ export default async function(req) {
     if (!change) return Response.json({ error: 'Not found' }, { status: 404 });
     if (user.account_tier !== 'master' && (!user.tenant_id || change.tenant_id !== user.tenant_id || !['service', 'sub'].includes(user.account_tier))) return Response.json({ error: 'Forbidden' }, { status: 403 });
     return Response.json(await sendCollaborationEmail(svc, change));
-  } catch (error) { return Response.json({ error: error.message }, { status: 500 }); }
+  } catch (error) { return serverError(error); }
 }

@@ -127,7 +127,7 @@ export default async function (req: Request) {
       const mine = recentLogs.find((r: any) => r.email === input.email);
       if (mine && Date.now() - Date.parse(mine.at) < PER_EMAIL_MS) return json({ ok: true, again: true, email_sent: true });
       if (recentLogs.filter((r: any) => new Date(Date.parse(r.at) + 9 * 3600000).toISOString().slice(0, 10) === todayKst).length >= (DAILY_CAP[m.kind] || 500)) return json({ error: '오늘 신청이 많아 잠시 마감했습니다. 내일 다시 신청해 주세요', code: 'limit' }, 429);
-      const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim();
+      const ip = req.headers.get('cf-connecting-ip') || (req.headers.get('x-forwarded-for') || '').split(',')[0].trim();
       // 자료 메일은 접속지·전체 발송 한도 안에서만 바로 보낸다 (넘으면 신청은 받고 직원이 '다시 보내기')
       const send = await allowPublicMail(svc, req, 'lead_magnet', input.email);
       const r = await ingest(m, input, { source: `landing:${m.slug}${input.ref ? `:${input.ref}` : ''}`, ipHash: await sha(ip), ua: req.headers.get('user-agent') || '', send });

@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { notifyUsers, internalUsersOfTenant } from '../../shared/notify.ts';
 import { publishPostToInstagram, MAX_ATTEMPTS } from '../../shared/instagramPublish.ts';
 
@@ -33,6 +34,6 @@ export default async function (req: Request) {
     }
     return Response.json({ checked: due.length, published: results.filter((r) => r.status === 'published').length, results });
   } catch (e) {
-    return Response.json({ error: String((e as Error)?.message || e) }, { status: 500 });
+    return serverError(e);
   }
 }

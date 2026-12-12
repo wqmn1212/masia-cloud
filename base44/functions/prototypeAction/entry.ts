@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { openRiskCount, nextVersionNo, versionNoFix, cleanFiles } from '../../shared/prototype.ts';
 
 const MODEL = 'claude_opus_5_5';
@@ -236,6 +237,6 @@ change_note 에는 기준 설계 대비 바뀐 점(처음이면 '첫 초안')을
     await svc.entities.ProtoTest.update(test.id, { ai_analysis });
     return Response.json({ ai_analysis });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

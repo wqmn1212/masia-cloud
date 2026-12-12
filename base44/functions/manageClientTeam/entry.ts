@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { adminAudit } from '../../shared/adminAudit.ts';
 import { CLIENT_ROLES, normalizeMembers, normalizeRoleList, normalizeRules, teamMembers, rolesOf, hasRoleSetup, can, validateTeam } from '../../shared/clientRoles.ts';
 import { cleanEmails, inviteConflict, inviteClients, seatsTaken } from '../../shared/clientInvite.ts';
@@ -142,6 +143,6 @@ export default async function (req: Request) {
 
     return Response.json({ error: '지원하지 않는 동작입니다' }, { status: 400 });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

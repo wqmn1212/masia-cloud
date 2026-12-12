@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { requireClient, cardVisibleToClient, quotationVisibleToClient } from '../../shared/clientAccess.ts';
 import { notifyUsers, internalUsersOfTenant, clientUsersOfCompany } from '../../shared/notify.ts';
 import { fillMissingTranslation } from '../../shared/bilingualTranslation.ts';
@@ -558,6 +559,6 @@ export default async function (req) {
 
     return await runAction();
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

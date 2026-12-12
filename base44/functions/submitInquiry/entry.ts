@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { applyIntake } from '../../shared/intakeServer.ts';
 import { uploadPrivateAttachments, linkCardAttachments } from '../../shared/privateAttachments.ts';
 import { emailLayout, p, facts, esc, heading, textToHtml, button } from '../../shared/emailLayout.ts';
@@ -152,7 +153,7 @@ export default async function (req) {
 
     return Response.json({ ok: true, lead_id: lead.id });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }
 

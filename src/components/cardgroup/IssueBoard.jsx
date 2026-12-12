@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/use-toast';
 import { SEVERITY, ISSUE_STATUS, ISSUE_SOURCE, callGroup, filterIssues, sortIssues, vendorList, groupKey, kstToday } from '@/lib/cardGroup';
 import IssueDialog from './IssueDialog';
+import StoredImage from '@/components/common/StoredImage';
 import ImportIssuesDialog from './ImportIssuesDialog';
 
 const STATUS_TABS = [['OPEN_ALL', '미완료'], ['all', '전체'], ...Object.entries(ISSUE_STATUS).map(([k, v]) => [k, v.label])];
@@ -73,7 +74,7 @@ export default function IssueBoard({ group, issues, cards, canDelete }) {
           return (
             <div key={i.id} className="flex gap-3 p-3 hover:bg-muted/40">
               <button type="button" onClick={() => setOpen(i)} className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border bg-muted" aria-label={`#${i.no} 사진`}>
-                {i.photos?.[0] ? <img src={i.photos[0].url} alt="" className="h-full w-full object-cover" /> : <ImageIcon className="m-auto mt-5 h-5 w-5 text-muted-foreground/60" />}
+                {i.photos?.[0] ? <StoredImage value={i.photos[0].url} alt="" className="h-full w-full object-cover" /> : <ImageIcon className="m-auto mt-5 h-5 w-5 text-muted-foreground/60" />}
                 {i.photos?.length > 1 && <span className="absolute bottom-0.5 right-0.5 rounded bg-background/90 px-1 text-micro">+{i.photos.length - 1}</span>}
               </button>
               <button type="button" onClick={() => setOpen(i)} className="min-w-0 flex-1 text-left">

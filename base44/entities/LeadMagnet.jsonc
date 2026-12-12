@@ -1,19 +1,19 @@
 {
   "name": "LeadMagnet",
   "type": "object",
-  "description": "자료 신청 페이지: 무료 자료(체크리스트·진단 리포트)를 미끼로 이메일과 수신 동의를 받는 공개 페이지. 신청하면 자료를 보내고, 광고 수신에 동의한 사람은 연결한 캠페인으로 후속 메일을 받는다",
+  "description": "\uc790\ub8cc \uc2e0\uccad \ud398\uc774\uc9c0: \ubb34\ub8cc \uc790\ub8cc(\uccb4\ud06c\ub9ac\uc2a4\ud2b8\u00b7\uc9c4\ub2e8 \ub9ac\ud3ec\ud2b8)\ub97c \ubbf8\ub07c\ub85c \uc774\uba54\uc77c\uacfc \uc218\uc2e0 \ub3d9\uc758\ub97c \ubc1b\ub294 \uacf5\uac1c \ud398\uc774\uc9c0. \uc2e0\uccad\ud558\uba74 \uc790\ub8cc\ub97c \ubcf4\ub0b4\uace0, \uad11\uace0 \uc218\uc2e0\uc5d0 \ub3d9\uc758\ud55c \uc0ac\ub78c\uc740 \uc5f0\uacb0\ud55c \ucea0\ud398\uc778\uc73c\ub85c \ud6c4\uc18d \uba54\uc77c\uc744 \ubc1b\ub294\ub2e4",
   "properties": {
     "tenant_id": {
       "type": "string",
-      "description": "소속 팀 ID"
+      "description": "\uc18c\uc18d \ud300 ID"
     },
     "slug": {
       "type": "string",
-      "description": "공개 주소 /free/<slug> (영문 소문자·숫자·-)"
+      "description": "\uacf5\uac1c \uc8fc\uc18c /free/<slug> (\uc601\ubb38 \uc18c\ubb38\uc790\u00b7\uc22b\uc790\u00b7-)"
     },
     "status": {
       "type": "string",
-      "description": "준비·공개·마감",
+      "description": "\uc900\ube44\u00b7\uacf5\uac1c\u00b7\ub9c8\uac10",
       "enum": [
         "DRAFT",
         "LIVE",
@@ -23,7 +23,7 @@
     },
     "kind": {
       "type": "string",
-      "description": "file: 파일(체크리스트 PDF 등) · report: 아이디어를 받아 AI 양산 진단 리포트",
+      "description": "file: \ud30c\uc77c(\uccb4\ud06c\ub9ac\uc2a4\ud2b8 PDF \ub4f1) \u00b7 report: \uc544\uc774\ub514\uc5b4\ub97c \ubc1b\uc544 AI \uc591\uc0b0 \uc9c4\ub2e8 \ub9ac\ud3ec\ud2b8",
       "enum": [
         "file",
         "report"
@@ -32,26 +32,26 @@
     },
     "title": {
       "type": "string",
-      "description": "페이지 제목"
+      "description": "\ud398\uc774\uc9c0 \uc81c\ubaa9"
     },
     "subtitle": {
       "type": "string",
-      "description": "부제"
+      "description": "\ubd80\uc81c"
     },
     "bullets": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "받는 것 (3~5줄)"
+      "description": "\ubc1b\ub294 \uac83 (3~5\uc904)"
     },
     "button_label": {
       "type": "string",
-      "description": "신청 버튼 글자"
+      "description": "\uc2e0\uccad \ubc84\ud2bc \uae00\uc790"
     },
     "file": {
       "type": "object",
-      "description": "보낼 자료 (비공개 저장)",
+      "description": "\ubcf4\ub0bc \uc790\ub8cc (\ube44\uacf5\uac1c \uc800\uc7a5)",
       "properties": {
         "file_uri": {
           "type": "string"
@@ -66,29 +66,29 @@
     },
     "campaign_id": {
       "type": "string",
-      "description": "광고 수신에 동의한 신청자를 넣을 콜드메일 캠페인 (후속 메일)"
+      "description": "\uad11\uace0 \uc218\uc2e0\uc5d0 \ub3d9\uc758\ud55c \uc2e0\uccad\uc790\ub97c \ub123\uc744 \ucf5c\ub4dc\uba54\uc77c \ucea0\ud398\uc778 (\ud6c4\uc18d \uba54\uc77c)"
     },
     "ask": {
       "type": "object",
-      "description": "더 받을 칸",
+      "description": "\ub354 \ubc1b\uc744 \uce78",
       "properties": {
         "company": {
           "type": "boolean",
-          "description": "회사명"
+          "description": "\ud68c\uc0ac\uba85"
         },
         "phone": {
           "type": "boolean",
-          "description": "전화"
+          "description": "\uc804\ud654"
         },
         "idea": {
           "type": "boolean",
-          "description": "만들고 싶은 제품 (report 는 항상)"
+          "description": "\ub9cc\ub4e4\uace0 \uc2f6\uc740 \uc81c\ud488 (report \ub294 \ud56d\uc0c1)"
         }
       }
     },
     "operator": {
       "type": "object",
-      "description": "개인정보 처리자·보낸 사람 (동의 문구·메일 아래 표시)",
+      "description": "\uac1c\uc778\uc815\ubcf4 \ucc98\ub9ac\uc790\u00b7\ubcf4\ub0b8 \uc0ac\ub78c (\ub3d9\uc758 \ubb38\uad6c\u00b7\uba54\uc77c \uc544\ub798 \ud45c\uc2dc)",
       "properties": {
         "company": {
           "type": "string"
@@ -104,25 +104,25 @@
         },
         "privacy_url": {
           "type": "string",
-          "description": "개인정보 처리방침 주소"
+          "description": "\uac1c\uc778\uc815\ubcf4 \ucc98\ub9ac\ubc29\uce68 \uc8fc\uc18c"
         }
       }
     },
     "retention_months": {
       "type": "number",
-      "description": "개인정보 보유 기간 (개월, 기본 24)"
+      "description": "\uac1c\uc778\uc815\ubcf4 \ubcf4\uc720 \uae30\uac04 (\uac1c\uc6d4, \uae30\ubcf8 24)"
     },
     "thanks": {
       "type": "string",
-      "description": "신청 뒤 보여 줄 말"
+      "description": "\uc2e0\uccad \ub4a4 \ubcf4\uc5ec \uc904 \ub9d0"
     },
     "notify_email": {
       "type": "string",
-      "description": "신청이 오면 알릴 직원 이메일"
+      "description": "\uc2e0\uccad\uc774 \uc624\uba74 \uc54c\ub9b4 \uc9c1\uc6d0 \uc774\uba54\uc77c"
     },
     "meta": {
       "type": "object",
-      "description": "인스타그램·페이스북 리드 광고 연결",
+      "description": "\uc778\uc2a4\ud0c0\uadf8\ub7a8\u00b7\ud398\uc774\uc2a4\ubd81 \ub9ac\ub4dc \uad11\uace0 \uc5f0\uacb0",
       "properties": {
         "form_ids": {
           "type": "array",
@@ -132,11 +132,11 @@
         },
         "marketing_key": {
           "type": "string",
-          "description": "광고 수신 동의 체크박스 key (비우면 체크박스 문구에 광고·마케팅이 들어간 것)"
+          "description": "\uad11\uace0 \uc218\uc2e0 \ub3d9\uc758 \uccb4\ud06c\ubc15\uc2a4 key (\ube44\uc6b0\uba74 \uccb4\ud06c\ubc15\uc2a4 \ubb38\uad6c\uc5d0 \uad11\uace0\u00b7\ub9c8\ucf00\ud305\uc774 \ub4e4\uc5b4\uac04 \uac83)"
         },
         "send_material": {
           "type": "boolean",
-          "description": "가져온 신청자에게 자료 메일도 보내기"
+          "description": "\uac00\uc838\uc628 \uc2e0\uccad\uc790\uc5d0\uac8c \uc790\ub8cc \uba54\uc77c\ub3c4 \ubcf4\ub0b4\uae30"
         },
         "last_pull_at": {
           "type": "string"
@@ -194,9 +194,18 @@
               }
             },
             {
-              "user_condition": {
-                "data.account_tier": "sub"
-              }
+              "$and": [
+                {
+                  "user_condition": {
+                    "data.account_tier": "sub"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.perm_sales": true
+                  }
+                }
+              ]
             }
           ]
         }
@@ -222,9 +231,18 @@
                   }
                 },
                 {
-                  "user_condition": {
-                    "data.account_tier": "sub"
-                  }
+                  "$and": [
+                    {
+                      "user_condition": {
+                        "data.account_tier": "sub"
+                      }
+                    },
+                    {
+                      "user_condition": {
+                        "data.perm_sales": true
+                      }
+                    }
+                  ]
                 }
               ]
             }
@@ -252,9 +270,18 @@
                   }
                 },
                 {
-                  "user_condition": {
-                    "data.account_tier": "sub"
-                  }
+                  "$and": [
+                    {
+                      "user_condition": {
+                        "data.account_tier": "sub"
+                      }
+                    },
+                    {
+                      "user_condition": {
+                        "data.perm_sales": true
+                      }
+                    }
+                  ]
                 }
               ]
             }

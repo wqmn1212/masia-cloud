@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Download, FileSpreadsheet, Loader2, PackageCheck, Search, Truck, Upload } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
+import { uploadPrivate, storedFileUrl } from '@/lib/storedFile';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -58,7 +59,8 @@ export default function ProductionTab({ card }) {
     e.target.value = '';
     if (!file) return;
     run('preview', async () => {
-      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      // 성적서(일련번호 목록)는 비공개로 올리고, 서버가 읽을 동안만 쓰는 서명 주소를 넘긴다
+      const file_url = await storedFileUrl(await uploadPrivate(file), 3600);
       const preview = await call({ action: 'preview', card_id: card.id, file_url, file_name: file.name });
       setUpload({ file_url, file_name: file.name, preview });
     });

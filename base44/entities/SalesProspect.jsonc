@@ -1,23 +1,23 @@
 {
   "name": "SalesProspect",
   "type": "object",
-  "description": "아웃바운드 영업 대상: 콜드메일·소개·전시회로 찾은 잠재 고객과 연락 기록. 수주하면 고객사·업무 카드로 전환",
+  "description": "\uc544\uc6c3\ubc14\uc6b4\ub4dc \uc601\uc5c5 \ub300\uc0c1: \ucf5c\ub4dc\uba54\uc77c\u00b7\uc18c\uac1c\u00b7\uc804\uc2dc\ud68c\ub85c \ucc3e\uc740 \uc7a0\uc7ac \uace0\uac1d\uacfc \uc5f0\ub77d \uae30\ub85d. \uc218\uc8fc\ud558\uba74 \uace0\uac1d\uc0ac\u00b7\uc5c5\ubb34 \uce74\ub4dc\ub85c \uc804\ud658",
   "properties": {
     "tenant_id": {
       "type": "string",
-      "description": "소속 팀 ID"
+      "description": "\uc18c\uc18d \ud300 ID"
     },
     "company": {
       "type": "string",
-      "description": "회사명"
+      "description": "\ud68c\uc0ac\uba85"
     },
     "contact_name": {
       "type": "string",
-      "description": "담당자 이름"
+      "description": "\ub2f4\ub2f9\uc790 \uc774\ub984"
     },
     "contact_title": {
       "type": "string",
-      "description": "직함"
+      "description": "\uc9c1\ud568"
     },
     "email": {
       "type": "string"
@@ -30,15 +30,15 @@
     },
     "industry": {
       "type": "string",
-      "description": "업종·제품군"
+      "description": "\uc5c5\uc885\u00b7\uc81c\ud488\uad70"
     },
     "product_idea": {
       "type": "string",
-      "description": "만들 만한 제품·관심사"
+      "description": "\ub9cc\ub4e4 \ub9cc\ud55c \uc81c\ud488\u00b7\uad00\uc2ec\uc0ac"
     },
     "source": {
       "type": "string",
-      "description": "어떻게 찾았나",
+      "description": "\uc5b4\ub5bb\uac8c \ucc3e\uc558\ub098",
       "enum": [
         "cold_email",
         "referral",
@@ -52,7 +52,7 @@
     },
     "stage": {
       "type": "string",
-      "description": "영업 단계",
+      "description": "\uc601\uc5c5 \ub2e8\uacc4",
       "enum": [
         "TARGET",
         "SENT",
@@ -66,18 +66,18 @@
     },
     "owner_name": {
       "type": "string",
-      "description": "담당 직원"
+      "description": "\ub2f4\ub2f9 \uc9c1\uc6d0"
     },
     "owner_email": {
       "type": "string"
     },
     "next_follow_up": {
       "type": "string",
-      "description": "다음 연락일 (YYYY-MM-DD, 한국 날짜)"
+      "description": "\ub2e4\uc74c \uc5f0\ub77d\uc77c (YYYY-MM-DD, \ud55c\uad6d \ub0a0\uc9dc)"
     },
     "touches": {
       "type": "array",
-      "description": "연락 기록 [{at, kind: email|call|meeting|message|note, note, by, stage}]",
+      "description": "\uc5f0\ub77d \uae30\ub85d [{at, kind: email|call|meeting|message|note, note, by, stage}]",
       "items": {
         "type": "object",
         "additionalProperties": true
@@ -85,19 +85,19 @@
     },
     "lost_reason": {
       "type": "string",
-      "description": "보류·종료 이유"
+      "description": "\ubcf4\ub958\u00b7\uc885\ub8cc \uc774\uc720"
     },
     "notes": {
       "type": "string",
-      "description": "메모"
+      "description": "\uba54\ubaa8"
     },
     "company_id": {
       "type": "string",
-      "description": "수주 뒤 만든 고객사 ID"
+      "description": "\uc218\uc8fc \ub4a4 \ub9cc\ub4e0 \uace0\uac1d\uc0ac ID"
     },
     "task_card_id": {
       "type": "string",
-      "description": "수주 뒤 만든 업무 카드 ID"
+      "description": "\uc218\uc8fc \ub4a4 \ub9cc\ub4e0 \uc5c5\ubb34 \uce74\ub4dc ID"
     },
     "won_at": {
       "type": "string",
@@ -105,46 +105,120 @@
     },
     "campaign_id": {
       "type": "string",
-      "description": "콜드메일 캠페인 ID"
+      "description": "\ucf5c\ub4dc\uba54\uc77c \ucea0\ud398\uc778 ID"
     },
     "material_token": {
       "type": "string",
-      "description": "신청한 자료 받기 링크용 토큰 (/m/<토큰>, 신청할 때마다 새로)"
+      "description": "\uc2e0\uccad\ud55c \uc790\ub8cc \ubc1b\uae30 \ub9c1\ud06c\uc6a9 \ud1a0\ud070 (/m/<\ud1a0\ud070>, \uc2e0\uccad\ud560 \ub54c\ub9c8\ub2e4 \uc0c8\ub85c)"
     },
     "outreach_token": {
       "type": "string",
-      "description": "수신거부·회사소개서 링크용 토큰"
+      "description": "\uc218\uc2e0\uac70\ubd80\u00b7\ud68c\uc0ac\uc18c\uac1c\uc11c \ub9c1\ud06c\uc6a9 \ud1a0\ud070"
     },
     "outreach": {
       "type": "object",
-      "description": "콜드메일 진행: 상태·단계·보낼 근거·주소 출처·초안·발송 기록",
+      "description": "\ucf5c\ub4dc\uba54\uc77c \uc9c4\ud589: \uc0c1\ud0dc\u00b7\ub2e8\uacc4\u00b7\ubcf4\ub0bc \uadfc\uac70\u00b7\uc8fc\uc18c \ucd9c\ucc98\u00b7\ucd08\uc548\u00b7\ubc1c\uc1a1 \uae30\ub85d",
       "properties": {
-        "status": { "type": "string", "enum": ["CANDIDATE", "READY", "DRAFTED", "APPROVED", "SENDING", "DONE", "REPLIED", "UNSUBSCRIBED", "STOPPED"] },
-        "step": { "type": "number" },
-        "consent_basis": { "type": "string", "enum": ["opt_in", "customer", "inquiry", "overseas", "none"] },
-        "email_source": { "type": "string" },
-        "fit_reason": { "type": "string" },
-        "contact_page": { "type": "string" },
-        "region": { "type": "string" },
-        "draft": { "type": "object", "properties": { "subject": { "type": "string" }, "body": { "type": "string" } } },
-        "approved_by": { "type": "string" },
-        "approved_at": { "type": "string" },
-        "last_sent_at": { "type": "string" },
-        "brochure_opened_at": { "type": "string" },
-        "error": { "type": "string" },
-        "magnet_id": { "type": "string", "description": "신청한 자료 신청 페이지" },
-        "material_sent_at": { "type": "string", "description": "신청한 자료를 보낸 시각" },
-        "material_opened_at": { "type": "string", "description": "자료를 처음 연 시각" },
+        "status": {
+          "type": "string",
+          "enum": [
+            "CANDIDATE",
+            "READY",
+            "DRAFTED",
+            "APPROVED",
+            "SENDING",
+            "DONE",
+            "REPLIED",
+            "UNSUBSCRIBED",
+            "STOPPED"
+          ]
+        },
+        "step": {
+          "type": "number"
+        },
+        "consent_basis": {
+          "type": "string",
+          "enum": [
+            "opt_in",
+            "customer",
+            "inquiry",
+            "overseas",
+            "none"
+          ]
+        },
+        "email_source": {
+          "type": "string"
+        },
+        "fit_reason": {
+          "type": "string"
+        },
+        "contact_page": {
+          "type": "string"
+        },
+        "region": {
+          "type": "string"
+        },
+        "draft": {
+          "type": "object",
+          "properties": {
+            "subject": {
+              "type": "string"
+            },
+            "body": {
+              "type": "string"
+            }
+          }
+        },
+        "approved_by": {
+          "type": "string"
+        },
+        "approved_at": {
+          "type": "string"
+        },
+        "last_sent_at": {
+          "type": "string"
+        },
+        "brochure_opened_at": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "magnet_id": {
+          "type": "string",
+          "description": "\uc2e0\uccad\ud55c \uc790\ub8cc \uc2e0\uccad \ud398\uc774\uc9c0"
+        },
+        "material_sent_at": {
+          "type": "string",
+          "description": "\uc2e0\uccad\ud55c \uc790\ub8cc\ub97c \ubcf4\ub0b8 \uc2dc\uac01"
+        },
+        "material_opened_at": {
+          "type": "string",
+          "description": "\uc790\ub8cc\ub97c \ucc98\uc74c \uc5f0 \uc2dc\uac01"
+        },
         "consent": {
           "type": "object",
-          "description": "동의 기록 요약 (자세한 것은 ConsentLog)",
+          "description": "\ub3d9\uc758 \uae30\ub85d \uc694\uc57d (\uc790\uc138\ud55c \uac83\uc740 ConsentLog)",
           "properties": {
-            "privacy_at": { "type": "string" },
-            "marketing": { "type": "boolean" },
-            "marketing_at": { "type": "string" },
-            "source": { "type": "string" },
-            "reconfirm_sent_at": { "type": "string", "description": "마지막 2년 수신동의 확인 안내" },
-            "withdrawn_at": { "type": "string" }
+            "privacy_at": {
+              "type": "string"
+            },
+            "marketing": {
+              "type": "boolean"
+            },
+            "marketing_at": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string"
+            },
+            "reconfirm_sent_at": {
+              "type": "string",
+              "description": "\ub9c8\uc9c0\ub9c9 2\ub144 \uc218\uc2e0\ub3d9\uc758 \ud655\uc778 \uc548\ub0b4"
+            },
+            "withdrawn_at": {
+              "type": "string"
+            }
           }
         }
       }
@@ -176,9 +250,18 @@
               }
             },
             {
-              "user_condition": {
-                "data.account_tier": "sub"
-              }
+              "$and": [
+                {
+                  "user_condition": {
+                    "data.account_tier": "sub"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.perm_sales": true
+                  }
+                }
+              ]
             }
           ]
         }
@@ -204,9 +287,18 @@
                   }
                 },
                 {
-                  "user_condition": {
-                    "data.account_tier": "sub"
-                  }
+                  "$and": [
+                    {
+                      "user_condition": {
+                        "data.account_tier": "sub"
+                      }
+                    },
+                    {
+                      "user_condition": {
+                        "data.perm_sales": true
+                      }
+                    }
+                  ]
                 }
               ]
             }
@@ -234,9 +326,18 @@
                   }
                 },
                 {
-                  "user_condition": {
-                    "data.account_tier": "sub"
-                  }
+                  "$and": [
+                    {
+                      "user_condition": {
+                        "data.account_tier": "sub"
+                      }
+                    },
+                    {
+                      "user_condition": {
+                        "data.perm_sales": true
+                      }
+                    }
+                  ]
                 }
               ]
             }

@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { resolveMargin, fillMargins, billingModeReader } from '../../shared/marginRule.ts';
 
 // AI 비서용 새 견적 등록 (엑셀 견적서 미리보기를 사용자가 승인한 뒤에만 부른다).
@@ -63,6 +64,6 @@ export default async function (req: Request) {
     for (const o of included) totals[o.currency] = (totals[o.currency] || 0) + o.quantity * o.unit_price;
     return Response.json({ ok: true, quotation_id: created.id, card_title: card.title || '', factory_name: record.factory_name, items: included.length, optional_items: options.length - included.length, cost_totals: totals, margin_rule: { default_pct: rule.default_pct, min_pct: rule.min_pct, label: rule.default_label }, next: '견적 화면에서 기준 마진·수수료·환율을 확인해 저장한 뒤, 견적 탭 위 "견적 승인 · 고객 발송"에서 검토를 요청하세요.' });
   } catch (error) {
-    return Response.json({ error: (error as Error).message }, { status: 500 });
+    return serverError(error);
   }
 }

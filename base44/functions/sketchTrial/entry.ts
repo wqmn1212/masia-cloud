@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { SKETCH_PLAN_SCHEMA, SKETCH_VARIANTS, sketchPlanPrompt, frontPrompt, koFix } from '../../shared/protoSketch.ts';
 import { imageSize, b64Bytes } from '../../shared/protoVision.ts';
 import { TRIAL_SOURCE, TRIAL_MAX_BYTES, TRIAL_MIN_PX, cleanTrialInput, isToken, sketchKind, trialLimit, publicTrial } from '../../shared/sketchTrial.ts';
@@ -6,7 +7,7 @@ import { applyIntake } from '../../shared/intakeServer.ts';
 import { linkCardAttachments } from '../../shared/privateAttachments.ts';
 import { emailLayout, p, facts, esc, heading, textToHtml, button } from '../../shared/emailLayout.ts';
 import { inquiryReceivedEmail } from '../../shared/inquiryEmail.ts';
-import { allowPublicMail } from '../../shared/publicMailGuard.ts';
+import { allowPublicMail, clientIp } from '../../shared/publicMailGuard.ts';
 
 // 메인페이지 '스케치 → 디자인 시안 3장' 체험 — 비로그인 호출. 서버가 본사 팀과 한도를 정한다.
 // create : 연락처 + 스케치 한 장 → 문의 접수 목록에 '스케치 시안' 문의로 남기고 정면 시안 3장을 만든다
@@ -136,7 +137,9 @@ export default async function (req) {
     if (existing) return Response.json({ trial: publicTrial(existing) });
 
     const recent = await svc.entities.ManufacturingLead.filter({ source: TRIAL_SOURCE }, '-created_date', 200);
-    const limit = trialLimit(recent.filter((r) => r.sketch_trial?.status !== 'FAILED'), v.email);
+    const ip = clientIp(req);
+    const ipHash = ip ? Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`sketch:${ip}`)))).map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 32) : '';
+    const limit = trialLimit(recent.filter((r) => r.sketch_trial?.status !== 'FAILED'), v.email, Date.now(), ipHash);
     if (limit) return Response.json({ error: 'too many requests', code: limit }, { status: 429 });
 
     const name = `sketch.${kind.ext}`;
@@ -156,10 +159,10 @@ export default async function (req) {
       utm_campaign: str(body.utm_campaign, 150), utm_content: str(body.utm_content, 150), landing_path: str(body.landing_path, 300),
       submitted_at: new Date().toISOString(), status: 'new', invitation_sent: false,
       sketch_token: v.token,
-      sketch_trial: { status: 'PENDING', variants: [] },
+      sketch_trial: { status: 'PENDING', variants: [], ip_hash: ipHash },
     });
     const fail = async (error, status) => {
-      await svc.entities.ManufacturingLead.update(lead.id, { sketch_trial: { status: 'FAILED', variants: [], error } }).catch(() => {});
+      await svc.entities.ManufacturingLead.update(lead.id, { sketch_trial: { status: 'FAILED', variants: [], error, ip_hash: ipHash } }).catch(() => {});
       return Response.json({ error, code: 'generate' }, { status });
     };
 
@@ -176,13 +179,13 @@ export default async function (req) {
       const variants = dirs.map((d, i) => ({ label: koFix(str(d.label, 30)) || `시안 ${i + 1}`, style: str(d.style, 300), url: imgs[i].status === 'fulfilled' ? imgs[i].value?.url || '' : '' })).filter((m) => m.url);
       if (!variants.length) return await fail('시안을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.', 502);
       const saved = await svc.entities.ManufacturingLead.update(lead.id, {
-        sketch_trial: { status: 'READY', shape, variants, notes: strList(plan?.notes, 4, 200), chosen: null, generated_at: new Date().toISOString() },
+        sketch_trial: { status: 'READY', ip_hash: ipHash, shape, variants, notes: strList(plan?.notes, 4, 200), chosen: null, generated_at: new Date().toISOString() },
       });
       return Response.json({ trial: publicTrial(saved) });
     } catch (e) {
       return await fail(String(e?.message || e).slice(0, 200), 502);
     }
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

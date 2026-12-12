@@ -53,5 +53,41 @@ for (const fn of ['toggleUserActive', 'updateMemberPermissions', 'manageTeamRole
   ok(`${fn} 감사 기록`, fs.readFileSync(`base44/functions/${fn}/entry.ts`, 'utf8').includes('adminAudit('));
 }
 
+// 10 팀원(sub)은 역할에 해당 메뉴가 있어야 견적·정산·영업·계약 데이터를 본다 (perm_* 플래그, 본인 수정 불가)
+import { dataPermsFromPaths } from '../base44/shared/rbac.ts';
+for (const f of ['perm_quotes', 'perm_finance', 'perm_sales', 'perm_contracts']) ok(`User.${f} 잠김`, user.properties[f]?.rls?.update?.user_condition?.collaborator_role === 'editor');
+const GATED = { perm_quotes: ['Quotation', 'QuoteComparison'], perm_finance: ['PaymentStage', 'LandedCostRecord'], perm_sales: ['SalesProspect', 'OutreachCampaign', 'LeadMagnet', 'ManufacturingLead', 'LandingSetting', 'EmailSuppression'], perm_contracts: ['Contract', 'ContractClause', 'ServiceAgreement', 'SignatureRequest', 'SignatureEvent'] };
+for (const [perm, ents] of Object.entries(GATED)) for (const e of ents) {
+  const t = fs.readFileSync(`base44/entities/${e}.jsonc`, 'utf8');
+  const subs = (t.match(/"data\.account_tier":\s*"sub"/g) || []).length;
+  const gates = (t.match(new RegExp(`"data\\.${perm}":\\s*true`, 'g')) || []).length;
+  ok(`${e} 팀원 규칙마다 ${perm}`, subs > 0 && subs === gates);
+}
+const dp = dataPermsFromPaths(['/quotations', '/contracts']);
+ok('dataPermsFromPaths', dp.perm_quotes === true && dp.perm_contracts === true && dp.perm_finance === false && dp.perm_sales === false);
+for (const fn of ['claimInvitation', 'updateMemberPermissions', 'manageTeamRoles', 'inviteSubAccount']) ok(`${fn} 가 데이터 권한 갱신`, fs.readFileSync(`base44/functions/${fn}/entry.ts`, 'utf8').includes('dataPermsFromPaths('));
+
+// 11 IP 는 Cloudflare 가 넣는 cf-connecting-ip 를 먼저 본다 (x-forwarded-for 는 위조 가능)
+for (const f of ['base44/shared/publicMailGuard.ts', 'base44/shared/signature.ts']) {
+  const t = fs.readFileSync(f, 'utf8');
+  ok(`${f} cf-connecting-ip 우선`, t.includes('cf-connecting-ip') && t.indexOf('cf-connecting-ip') < t.indexOf('x-forwarded-for'));
+}
+ok('바로 설계 체험 IP 한도', fs.readFileSync('base44/functions/sketchTrial/entry.ts', 'utf8').includes('ip_hash'));
+
+// 12 공용 기준 데이터는 본사(MASIA) 직원만 고친다
+for (const e of ['ChinaHoliday', 'ExchangeRate', 'LogisticsRate', 'MachineCategory', 'MachineTemplate']) {
+  const r = JSON.parse(fs.readFileSync(`base44/entities/${e}.jsonc`, 'utf8')).rls;
+  ok(`${e} 쓰기는 본사만`, ['create', 'update', 'delete'].every((op) => !JSON.stringify(r[op] || {}).includes('"data.account_tier":"s') || JSON.stringify(r[op]).includes('6a606e8bed1b1965b433714f')));
+}
+
+// 13 서버 오류 원문(error.message)을 그대로 돌려주지 않는다 + 관리자 메일 하드코딩 없음
+const fnDir = 'base44/functions';
+const leaks = fs.readdirSync(fnDir).filter((d) => fs.existsSync(`${fnDir}/${d}/entry.ts`) && /json\(\{\s*error:\s*(error|e|err)\.message\s*\},\s*\{\s*status:\s*500/.test(fs.readFileSync(`${fnDir}/${d}/entry.ts`, 'utf8')));
+ok(`500 응답에 오류 원문 없음${leaks.length ? ` (${leaks.join(', ')})` : ''}`, leaks.length === 0);
+ok('setupMasterAdmin 메일 하드코딩 없음', !/['"`][^'"`\s]+@(?!email\.com)[a-z0-9-]+\.(com|biz|net|kr)['"`]/i.test(fs.readFileSync(`${fnDir}/setupMasterAdmin/entry.ts`, 'utf8')));
+
+// 6(계속) 생산 성적서·이슈 엑셀·이슈 사진·A/S 사진은 비공개 업로드
+for (const f of ['src/components/taskcard/ProductionTab.jsx', 'src/components/cardgroup/ImportIssuesDialog.jsx', 'src/pages/ASRequests.jsx', 'src/lib/cardGroup.js']) ok(`${f} 비공개 업로드`, !/Core\.UploadFile\(/.test(fs.readFileSync(f, 'utf8')));
+
 console.log(fails ? `${fails} FAIL` : 'ALL OK');
 if (fails) process.exit(1);

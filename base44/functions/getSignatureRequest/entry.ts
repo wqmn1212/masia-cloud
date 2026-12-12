@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { requireClient } from '../../shared/clientAccess.ts';
 import { BLOCK_TEXT, maskEmail, maskIp, otpFreshForSigning, signerBlock, verifyChain } from '../../shared/signature.ts';
 import { STAFF_TIERS, appendEvent, listEvents, signedUrl, staffCanAccess } from '../../shared/signatureServer.ts';
@@ -103,6 +104,6 @@ export default async function (req: Request) {
       file_url: await signedUrl(svc, r.status === 'COMPLETED' ? r.completed_file_uri : r.original_file_uri),
     }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    return Response.json({ error: (error as Error).message }, { status: 500 });
+    return serverError(error);
   }
 }

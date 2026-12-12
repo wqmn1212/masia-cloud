@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { notifyUsers, clientUsersOfCompany, internalUsersOfTenant } from '../../shared/notify.ts';
 import { factoryAccounts, sameAccount, VERIFY_METHOD_LABEL } from '../../shared/factoryAccount.ts';
 
@@ -104,6 +105,6 @@ export default async function (req: Request) {
 
     return Response.json({ error: '지원하지 않는 동작입니다' }, { status: 400 });
   } catch (error) {
-    return Response.json({ error: (error as Error).message }, { status: 500 });
+    return serverError(error);
   }
 }

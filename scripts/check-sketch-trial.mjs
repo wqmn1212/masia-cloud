@@ -29,6 +29,9 @@ const at = (h, email = 'a@x.com') => ({ email, created_date: new Date(now - h * 
 assert.equal(T.trialLimit([at(1)], 'a@x.com', now), null);
 assert.equal(T.trialLimit([at(1), at(5)], 'a@x.com', now), 'limit_email');
 assert.equal(T.trialLimit([at(1), at(30)], 'a@x.com', now), null);
+const ipAt = (h, ip) => ({ ...at(h), email: `u${h}@x.com`, sketch_trial: { ip_hash: ip } });
+assert.equal(T.trialLimit([ipAt(1, 'h1'), ipAt(2, 'h1'), ipAt(3, 'h1')], 'new@x.com', now, 'h1'), 'limit_ip');
+assert.equal(T.trialLimit([ipAt(1, 'h1'), ipAt(2, 'h1'), ipAt(3, 'h1')], 'new@x.com', now, 'h2'), null);
 assert.equal(T.trialLimit(Array.from({ length: 40 }, (_, i) => at(1, `u${i}@x.com`)), 'new@x.com', now), 'limit_daily');
 
 // 화면에 돌려주는 값에는 형태 설명·시안 지시가 없다

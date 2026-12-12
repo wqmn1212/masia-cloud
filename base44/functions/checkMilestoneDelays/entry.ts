@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { kstToday } from '../../shared/chinaHoliday.ts';
 import { notifyUsers } from '../../shared/notify.ts';
 import { cardSummary } from '../../shared/milestoneSummary.ts';
@@ -65,6 +66,6 @@ Deno.serve(async (req) => {
     }
     return Response.json({ cards: cards.length, updated, sent });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 });

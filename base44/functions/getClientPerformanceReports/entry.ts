@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { requireClient } from '../../shared/clientAccess.ts';
 import { clientPerformanceReport } from '../../shared/performanceView.ts';
 
@@ -11,6 +12,6 @@ export default async function (req: Request) {
     const rows = await base44.asServiceRole.entities.PerformanceReport.filter({ company_id: auth.companyId, status: 'PUBLISHED' }, '-period_end', 24);
     return Response.json({ reports: rows.filter((r: any) => r.company_id === auth.companyId && r.status === 'PUBLISHED').map(clientPerformanceReport) });
   } catch (error) {
-    return Response.json({ error: (error as Error).message }, { status: 500 });
+    return serverError(error);
   }
 }

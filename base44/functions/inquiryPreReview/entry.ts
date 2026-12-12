@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { mergeProtoFiles } from '../../shared/cardProtoFiles.ts';
 import { notifyUsers, internalUsersOfTenant } from '../../shared/notify.ts';
 import { buildPreReviewReport } from './report.ts';
@@ -116,6 +117,6 @@ ${project.constraints || ''}
 
     return Response.json({ ok: true, project_id: project.id, images: images.length, verdict: out.verdict });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

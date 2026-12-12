@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { requireClient, cardVisibleToClient } from '../../shared/clientAccess.ts';
 import { kstToday } from '../../shared/chinaHoliday.ts';
 import { factoryHolidays, refreshPlan } from '../../shared/productPlan.ts';
@@ -50,6 +51,6 @@ export default async function (req: Request) {
     await refreshPlan(svc, saved, { today, holidays: await factoryHolidays(svc, today) }).catch(() => null);
     return Response.json({ ok: true });
   } catch (error) {
-    return Response.json({ error: (error as Error).message }, { status: 500 });
+    return serverError(error);
   }
 }

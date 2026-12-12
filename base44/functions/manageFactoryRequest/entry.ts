@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { sha256Hex, pinHash, newToken, newPin, reviewPatch, effectiveStatus, DEFAULT_DAYS, MAX_DAYS } from '../../shared/factoryRequest.ts';
 import { createFactoryRequest } from '../../shared/factoryRequestServer.ts';
 
@@ -97,6 +98,6 @@ export default async function (req: Request) {
     }
     return Response.json({ error: '지원하지 않는 동작입니다' }, { status: 400 });
   } catch (error) {
-    return Response.json({ error: (error as Error).message }, { status: 500 });
+    return serverError(error);
   }
 }

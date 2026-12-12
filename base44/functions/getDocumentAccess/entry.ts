@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { documentUrl, factoryIds } from '../../shared/cardDocuments.ts';
 import { cardVisibleToClient } from '../../shared/clientAccess.ts';
 
@@ -40,5 +41,5 @@ export default async function(req) {
       if (!cardVisibleToClient(card, user.company_id) || card.tenant_id !== doc.tenant_id || (kind === 'factory' && !factoryIds(card).includes(doc.company_id))) return Response.json({ error: 'Forbidden' }, { status: 403 });
     }
     return Response.json({ url: await documentUrl(svc, doc.file_url) });
-  } catch (error) { return Response.json({ error: error.message }, { status: 500 }); }
+  } catch (error) { return serverError(error); }
 }

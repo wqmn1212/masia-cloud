@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { adminAudit } from '../../shared/adminAudit.ts';
-import { normalizeMenuPaths } from '../../shared/rbac.ts';
+import { normalizeMenuPaths, dataPermsFromPaths } from '../../shared/rbac.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -34,6 +35,7 @@ Deno.serve(async (req) => {
         await Promise.all(members.map((member) => base44.asServiceRole.entities.User.update(member.id, {
           team_role_name: name.trim(),
           allowed_tabs: paths,
+          ...dataPermsFromPaths(paths),
         })));
       }
       await adminAudit(base44.asServiceRole, user, { action: 'role.update', tenant_id: targetTenantId, summary: `역할 고침: ${role.name} → ${name.trim()} (팀원 ${members.length}명 반영)`, data: { from: role.menu_paths || [], to: paths } });
@@ -48,6 +50,6 @@ Deno.serve(async (req) => {
     }
     return Response.json({ error: '지원하지 않는 작업입니다' }, { status: 400 });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 });

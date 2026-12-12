@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { documentRows } from '../../shared/cardDocuments.ts';
 import { validDate } from '../../shared/cardSchedule.ts';
 export default async function(req) {
@@ -24,5 +25,5 @@ export default async function(req) {
     if (input.from_date || input.to_date) query.created_date = { ...(input.from_date ? { $gte: new Date(input.from_date + 'T00:00:00+09:00').toISOString() } : {}), ...(input.to_date ? { $lte: new Date(input.to_date + 'T23:59:59.999+09:00').toISOString() } : {}) };
     const rows = await svc.entities.CardAttachment.filter(query, '-created_date', 51, offset);
     return Response.json({ attachments: rows.slice(0, 50).map(d => ({ id: d.id, document_id: d.id, document_kind: 'attachment', card_id: d.card_id, file_name: d.file_name, file_type: d.file_type, document_type: d.document_type || 'GENERAL', created_date: d.created_date, client_visible: d.client_visible === true })), cards: cards.map(c => ({ id: c.id, title: c.title })), has_more: rows.length > 50 });
-  } catch (error) { return Response.json({ error: error.message }, { status: 500 }); }
+  } catch (error) { return serverError(error); }
 }

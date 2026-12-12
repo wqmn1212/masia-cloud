@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { requireClient } from '../../shared/clientAccess.ts';
 import { holidayRange, shiftDate, kstToday } from '../../shared/chinaHoliday.ts';
 
@@ -17,6 +18,6 @@ export default async function (req) {
         .map(({ h, r }) => ({ id: h.id, name: h.name, start_date: h.start_date, end_date: h.end_date, factory_start: r.start, factory_end: r.end, order_cutoff_date: h.order_cutoff_date || '' })),
     });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

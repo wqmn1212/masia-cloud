@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { publishPostToInstagram, igProblems } from '../../shared/instagramPublish.ts';
 
 // 승인 대상 내용 필드 (제목 제외)
@@ -76,6 +77,6 @@ export default async function(req) {
     const updated = await db.update(id, patch);
     return Response.json({ post: updated });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

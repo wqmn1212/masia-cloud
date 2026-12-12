@@ -160,6 +160,50 @@
     "weekly_digest_sent_for": {
       "type": "string",
       "description": "\uace0\uac1d \uc8fc\uac04 \uc694\uc57d \uba54\uc77c\uc744 \ubcf4\ub0b8 \uc8fc\uc758 \uc6d4\uc694\uc77c (\uc8fc \ud55c \ubc88)"
+    },
+    "perm_quotes": {
+      "type": "boolean",
+      "description": "\ud300\uc6d0 \ub370\uc774\ud130 \uad8c\ud55c: \uacac\uc801(\uacac\uc801 \uad00\ub9ac\u00b7\uc5d0\uc774\uc804\ud2b8 \uacac\uc801 \uba54\ub274). \uc5ed\ud560\uc744 \ubc14\uafc0 \ub54c \uc11c\ubc84 \ud568\uc218\uac00 \ub9de\ucd98\ub2e4",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "perm_finance": {
+      "type": "boolean",
+      "description": "\ud300\uc6d0 \ub370\uc774\ud130 \uad8c\ud55c: \uc815\uc0b0\u00b7\uacb0\uc81c \ub2e8\uacc4\u00b7\ub3c4\ucc29 \uc6d0\uac00(\uc815\uc0b0\u00b7\uc7ac\ubb34 \uba54\ub274). \uc5ed\ud560\uc744 \ubc14\uafc0 \ub54c \uc11c\ubc84 \ud568\uc218\uac00 \ub9de\ucd98\ub2e4",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "perm_sales": {
+      "type": "boolean",
+      "description": "\ud300\uc6d0 \ub370\uc774\ud130 \uad8c\ud55c: \ubb38\uc758\u00b7\uc601\uc5c5\u00b7\ucf5c\ub4dc\uba54\uc77c\u00b7\uc790\ub8cc \uc2e0\uccad(\ubb38\uc758\u00b7\uc601\uc5c5\u00b7\ucf5c\ub4dc\uba54\uc77c\u00b7\ud3ec\ud2b8\ud3f4\ub9ac\uc624 \uba54\ub274). \uc5ed\ud560\uc744 \ubc14\uafc0 \ub54c \uc11c\ubc84 \ud568\uc218\uac00 \ub9de\ucd98\ub2e4",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "perm_contracts": {
+      "type": "boolean",
+      "description": "\ud300\uc6d0 \ub370\uc774\ud130 \uad8c\ud55c: \uacc4\uc57d\uc11c\u00b7\uc11c\uba85 \uc694\uccad(\uacc4\uc57d\uc11c \uba54\ub274). \uc5ed\ud560\uc744 \ubc14\uafc0 \ub54c \uc11c\ubc84 \ud568\uc218\uac00 \ub9de\ucd98\ub2e4",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     }
   },
   "rls": {

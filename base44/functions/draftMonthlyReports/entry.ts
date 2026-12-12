@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { buildMonthlyReport, previousMonth } from '../../shared/monthlyReport.ts';
 import { notifyUsers } from '../../shared/notify.ts';
 
@@ -38,6 +39,6 @@ Deno.serve(async (req) => {
     }
     return Response.json({ month, agreements: agreements.length, created });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 });

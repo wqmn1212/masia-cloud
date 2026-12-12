@@ -1,4 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
+import { dataPermsFromPaths } from '../../shared/rbac.ts';
 
 // 가입 직후 호출: 이메일로 저장된 PendingInvitation 을 찾아 본인 계정에 tier/service_admin_id 적용
 export default async function(req) {
@@ -43,6 +45,8 @@ export default async function(req) {
       team_role_id: isClientTenant ? '' : (invite.team_role_id || ''),
       team_role_name: isClientTenant ? '' : (invite.team_role_name || ''),
       allowed_tabs: isClientTenant ? ['/client/dashboard', '/client/board'] : (invite.allowed_tabs || []),
+      // 팀원 데이터 권한 (견적·정산·영업·계약) — 접근 규칙이 본다
+      ...(effectiveTier === 'sub' ? dataPermsFromPaths(invite.allowed_tabs || []) : {}),
       is_active: true,
       account_label: invite.account_label || '',
     };
@@ -57,6 +61,6 @@ export default async function(req) {
 
     return Response.json({ ok: true, claimed: true, tier: effectiveTier });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

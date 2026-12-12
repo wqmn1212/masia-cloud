@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { cleanIntakeSetting, pickOwner, quoteDeadline, BASE_SLA_DAYS, BASE_RUSH_WINDOW_DAYS } from '../../shared/inquiryIntake.ts';
 import { applyIntake, teamOf } from '../../shared/intakeServer.ts';
 import { kstToday } from '../../shared/chinaHoliday.ts';
@@ -87,6 +88,6 @@ export default async function (req: Request) {
 
     return Response.json({ error: '지원하지 않는 작업입니다.' }, { status: 400 });
   } catch (error) {
-    return Response.json({ error: (error as Error).message }, { status: 500 });
+    return serverError(error);
   }
 }

@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { secrets } from 'base44:runtime';
 import { notifyUsers } from '../../shared/notify.ts';
 
@@ -148,6 +149,6 @@ export default async function(req) {
     }
     return Response.json(results);
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

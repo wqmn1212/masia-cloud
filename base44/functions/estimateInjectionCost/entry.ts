@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { mergeCostModel, estimateBom } from '../../shared/bomCost.ts';
 
 const COEFF_FIELDS = [
@@ -48,6 +49,6 @@ export default async function (req) {
 
     return Response.json({ result, coefficients, saved: !!save_model });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { bilingualFields, fillMissingTranslation } from '../../shared/bilingualTranslation.ts';
 import { fillQuotationNames } from '../../shared/bilingualQuotation.ts';
 
@@ -37,6 +38,6 @@ export default async function(req) {
     }
     return Response.json({ translated, skipped, candidates, target_language: target, dry_run: body.dry_run === true });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

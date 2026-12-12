@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { requireClient, cardVisibleToClient } from '../../shared/clientAccess.ts';
 import { leadDays } from '../../shared/reorderForecast.ts';
 import { holidayRange, shiftDate, kstToday } from '../../shared/chinaHoliday.ts';
@@ -81,6 +82,6 @@ export default async function (req: Request) {
       }),
     });
   } catch (error) {
-    return Response.json({ error: (error as Error).message }, { status: 500 });
+    return serverError(error);
   }
 }

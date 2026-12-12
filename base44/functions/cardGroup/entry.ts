@@ -34,7 +34,7 @@ function cleanFields(raw: any) {
     if (!(k in (raw || {}))) continue;
     const v = raw[k];
     if (k === 'photos') {
-      f.photos = (Array.isArray(v) ? v : []).filter((p: any) => p && typeof p.url === 'string' && /^https?:\/\//.test(p.url)).slice(0, 12).map((p: any) => ({ url: p.url.slice(0, 1000), name: s(p.name, 120) }));
+      f.photos = (Array.isArray(v) ? v : []).filter((p: any) => p && typeof p.url === 'string' && (/^https?:\/\//.test(p.url) || /^[\w.-]+:\/\/[^\s]+$|^[\w./-]+$/.test(p.url))).slice(0, 12).map((p: any) => ({ url: p.url.slice(0, 1000), name: s(p.name, 120) }));
     } else if (k === 'severity') { if (v in SEVERITY) f.severity = v; else throw fail('중요도는 HIGH·MID·LOW 중 하나입니다'); }
     else if (k === 'status') { if (v in ISSUE_STATUS) f.status = v; else throw fail('상태 값이 맞지 않습니다'); }
     else if (k === 'source') { if (v in ISSUE_SOURCE) f.source = v; }

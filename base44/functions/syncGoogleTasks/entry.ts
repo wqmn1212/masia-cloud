@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { taskBody, syncHash, planPush, pullDone, sameAsGoogle } from '../../shared/googleTaskSync.ts';
 
 // 할일 ↔ Google Tasks('Masia 업무' 목록).
@@ -139,6 +140,6 @@ export default async function (req: Request) {
     if (String(error?.message).includes('API 429')) {
       return Response.json({ error: 'Google Tasks 일일 사용 한도를 초과했습니다. 한국시간 오후 4~5시경(태평양시 자정) 한도가 초기화된 뒤 다시 시도해 주세요.' }, { status: 429 });
     }
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

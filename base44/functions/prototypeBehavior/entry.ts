@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { SCHEMA, FORMAT, normalizeSpec, parseSpecJson } from './spec.ts';
 
 // 제품 맞춤 작동 시뮬레이터: 제품마다 다른 동작 설명·자료를 AI 가 분석해 필요한 기능을 뽑고,
@@ -111,6 +112,6 @@ ${FORMAT}`;
     });
     return Response.json({ sim: saved });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 }

@@ -11,10 +11,11 @@ async function hash(s: string) {
   return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
 }
 
+// cf-connecting-ip 는 Cloudflare 가 넣는 값이라 위조할 수 없다. X-Forwarded-For 는 보내는 쪽이 아무 값이나 넣을 수 있어 뒤로 미룬다
 export function clientIp(req: Request) {
   const h = req.headers;
   if (!h) return '';
-  return (h.get('x-forwarded-for') || '').split(',')[0].trim() || h.get('x-real-ip') || h.get('cf-connecting-ip') || '';
+  return h.get('cf-connecting-ip') || (h.get('x-forwarded-for') || '').split(',')[0].trim() || h.get('x-real-ip') || '';
 }
 
 // 보내도 되면 기록을 남기고 true

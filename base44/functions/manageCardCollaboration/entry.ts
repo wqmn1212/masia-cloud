@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { schedulePatch, scheduleDiff, deliveryDate, validDate } from '../../shared/cardSchedule.ts';
 import { sendCollaborationEmail } from '../../shared/collaborationEmail.ts';
 import { syncCardLedger } from '../../shared/cardLedger.ts';
@@ -140,5 +141,5 @@ export default async function(req) {
       } catch (_e) { /* 알림 실패가 저장을 막지 않는다 */ }
     }
     return Response.json({ saved: true, change_id: change.id, email_status: change.email_status, ledger_id: ledger?.id || null, ledger_status: ledger?.status || null });
-  } catch (error) { return Response.json({ error: error.message }, { status: 500 }); }
+  } catch (error) { return serverError(error); }
 }

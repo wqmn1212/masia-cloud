@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 import { appendEvent } from '../../shared/signatureServer.ts';
 import { internalUsersOfTenant, notifyUsers } from '../../shared/notify.ts';
 
@@ -41,6 +42,6 @@ export default async function (req: Request) {
     }
     return Response.json({ ok: true, expired, reminded });
   } catch (error) {
-    return Response.json({ error: (error as Error).message }, { status: 500 });
+    return serverError(error);
   }
 }
