@@ -487,6 +487,7 @@ export default function QuotationTab({ card, user }) {
               options={form.quote_options}
               onChange={(opts) => setForm(f => ({ ...f, quote_options: opts }))}
               calc={quoteCalc}
+              form={form}
               usdToKrw={Number(form.exchange_rate_usd) || 0}
               usdToCny={Number(form.exchange_rate_usd_cny) || 0}
             />

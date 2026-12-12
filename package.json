@@ -26,6 +26,7 @@
     "check:design-archive": "node --import ./scripts/fnmock/register.mjs scripts/check-design-archive.mjs",
     "check:qc-precheck": "node scripts/check-qc-precheck.mjs",
     "check:quote-compare": "node scripts/check-quote-compare.mjs",
+    "check:quote-margin": "node scripts/check-quote-margin.mjs",
     "check:order-cost": "node scripts/check-order-cost.mjs",
     "check:signature": "node scripts/check-signature.mjs",
     "check:dest-cost-invoice": "node scripts/check-dest-cost-invoice.mjs",

@@ -3,16 +3,46 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Plus, Trash2 } from 'lucide-react';
-import { toUSD, formatMoney, CURRENCY_DIGITS } from '@/components/quotation/quoteCurrency';
+import { toUSD, formatMoney, formatPercent, CURRENCY_DIGITS, CURRENCY_SYMBOL, solveOptionMargin, solveTotalMargin } from '@/components/quotation/quoteCurrency';
 
 const fmtUSD = (v) => '$' + Number(v || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const optionToUSD = toUSD;
+// 좁은 숫자 칸: 화살표 버튼을 숨기고 여백을 줄여 숫자가 잘리지 않게
+const NUM = 'h-7 text-caption px-1.5 tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none';
 
-export default function QuoteOptionsEditor({ options = [], onChange, usdToKrw = 0, usdToCny = 0, calc }) {
+// 숫자 칸: 보고 있을 때는 정리된 값(display), 입력하는 동안은 친 글자 그대로 보여 준다.
+// 마진%·최종 금액처럼 다른 칸에서 거꾸로 계산돼 바뀌는 값을 쓸 때 커서가 튀지 않게 한다
+function DraftNumber({ display, onValue, ...props }) {
+  const [draft, setDraft] = useState(null);
+  return (
+    <Input
+      type="number"
+      {...props}
+      value={draft ?? display ?? ''}
+      onFocus={(e) => { setDraft(String(display ?? '')); props.onFocus?.(e); }}
+      onChange={(e) => { setDraft(e.target.value); onValue(e.target.value); }}
+      onBlur={(e) => { setDraft(null); props.onBlur?.(e); }}
+    />
+  );
+}
+
+export default function QuoteOptionsEditor({ options = [], onChange, usdToKrw = 0, usdToCny = 0, calc, form }) {
   const [bulkMargin, setBulkMargin] = useState('');
 
   const update = (i, field, value) => {
     onChange(options.map((o, idx) => (idx === i ? { ...o, [field]: value } : o)));
+  };
+  // 공급가 + 마진% = 최종 단가. 최종 단가를 고치면 마진%를 거꾸로 계산해 넣는다
+  const baseForm = { ...(form || {}), quote_options: options };
+  const setFinalUnit = (i, value) => {
+    if (value === '' || !(Number(value) > 0)) return;
+    const m = solveOptionMargin(baseForm, i, Number(value));
+    if (m != null) update(i, 'margin_percent', m);
+  };
+  const setFinalTotal = (value) => {
+    if (value === '' || !(Number(value) > 0)) return;
+    const next = solveTotalMargin(baseForm, Number(value));
+    if (next) onChange(next);
   };
   const add = () => onChange([...options, { option_name: '', specification: '', quantity: 1, unit_price: '', currency: 'CNY', margin_percent: '' }]);
   const remove = (i) => onChange(options.filter((_, idx) => idx !== i));
@@ -29,11 +59,14 @@ export default function QuoteOptionsEditor({ options = [], onChange, usdToKrw = 
   const clientTotalUSD = included.reduce((s, o) => s + lineClientUSD(o), 0);
   // 고객 금액은 calculateQuote 결과(견적 통화, 품목별 올림)를 그대로 표시
   const cur = calc?.currency || 'USD';
+  const rateOk = (o) => usdToCny > 0 || o.currency !== 'CNY';
   const showLine = (o, i) => {
-    if (!(usdToCny > 0 || o.currency !== 'CNY')) return '환율 필요';
+    if (!rateOk(o)) return '환율 필요';
     const l = calc?.optionLine?.[i];
-    return l ? `${formatMoney(l.unit_price, cur)} × ${l.quantity} = ${formatMoney(l.total, cur)}` : fmtUSD(lineClientUSD(o));
+    return l ? formatMoney(l.total, cur) : fmtUSD(lineClientUSD(o));
   };
+  // 최종 단가 칸을 쓸 수 있는지: 공급가·환율이 있어 고객 단가가 계산된 줄만
+  const finalLine = (o, i) => (rateOk(o) && Number(o.unit_price) > 0 ? calc?.optionLine?.[i] : null);
   const sumLines = (rows) => rows.reduce((s, l) => s + Math.round(l.total * 10 ** CURRENCY_DIGITS[cur]), 0) / 10 ** CURRENCY_DIGITS[cur];
   const optionsClientTotal = calc ? sumLines(options.map((_, i) => calc.optionLine?.[i]).filter((l) => l && !l.optional)) : null;
   const optionalCount = options.filter((o) => o.optional).length;
@@ -41,7 +74,10 @@ export default function QuoteOptionsEditor({ options = [], onChange, usdToKrw = 
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <p className="text-caption font-semibold">옵션 / 세부 항목 (공장 견적 기본 통화: CNY/RMB)</p>
+        <div>
+          <p className="text-caption font-semibold">옵션 / 세부 항목 (공장 견적 기본 통화: CNY/RMB)</p>
+          <p className="text-micro text-muted-foreground">공급가 + 마진 % = 최종 단가 · 마진 %를 고치면 최종 단가가, 최종 단가(또는 합산 총액)를 고치면 마진 %가 따라 바뀝니다</p>
+        </div>
         <div className="flex items-center gap-1.5">
           <Input type="number" min="0" step="0.1" value={bulkMargin} onChange={(e) => setBulkMargin(e.target.value)}
             placeholder="마진 %" className="h-6 text-micro w-16 px-2" />
@@ -60,17 +96,17 @@ export default function QuoteOptionsEditor({ options = [], onChange, usdToKrw = 
         </p>
       ) : (
         <div className="space-y-1.5">
-          <div className="hidden sm:grid grid-cols-[1fr_1fr_50px_44px_80px_65px_55px_150px_44px_28px] gap-1.5 px-1 text-micro text-muted-foreground font-medium">
-            <span>항목명</span><span>세부 사양</span><span>수량</span><span>단위</span><span>단가</span><span>통화</span><span>마진 %</span><span className="text-right">고객 단가 × 수량 ({cur})</span><span className="text-center" title="합계에 넣지 않고 견적서에 선택 사양으로 따로 표시">선택</span><span />
+          <div className="hidden sm:grid grid-cols-[1fr_1fr_44px_40px_88px_68px_64px_96px_80px_30px_20px] gap-1.5 px-1 text-micro text-muted-foreground font-medium">
+            <span>항목명</span><span>세부 사양</span><span>수량</span><span>단위</span><span>공급가 (단가)</span><span>통화</span><span title="공급가에 얹는 비율. 최종 단가를 고치면 자동으로 바뀝니다">마진 %</span><span title="고객에게 제시할 단가. 고치면 마진 %가 거꾸로 계산됩니다">최종 단가 ({CURRENCY_SYMBOL[cur] || cur})</span><span className="text-right">금액 ({cur})</span><span className="text-center" title="합계에 넣지 않고 견적서에 선택 사양으로 따로 표시">선택</span><span />
           </div>
           {options.map((o, i) => (
-            <div key={i} className={`grid grid-cols-2 sm:grid-cols-[1fr_1fr_50px_44px_80px_65px_55px_150px_44px_28px] gap-1.5 items-center ${o.optional ? 'rounded-md bg-muted/50 opacity-80' : ''}`}>
+            <div key={i} className={`grid grid-cols-2 sm:grid-cols-[1fr_1fr_44px_40px_88px_68px_64px_96px_80px_30px_20px] gap-1.5 items-center ${o.optional ? 'rounded-md bg-muted/50 opacity-80' : ''}`}>
               <Input value={o.option_name || ''} onChange={(e) => update(i, 'option_name', e.target.value)} placeholder="옵션명" className="h-7 text-caption" title={o.option_name_cn ? `공장 원문: ${o.option_name_cn}` : undefined} />
               <Input value={o.specification || ''} onChange={(e) => update(i, 'specification', e.target.value)} placeholder="사양" className="h-7 text-caption" title={o.specification || undefined} />
-              <Input type="number" min="0" value={o.quantity} onChange={(e) => update(i, 'quantity', e.target.value)} placeholder="수량" className="h-7 text-caption" />
+              <Input type="number" min="0" value={o.quantity} onChange={(e) => update(i, 'quantity', e.target.value)} placeholder="수량" className={NUM} />
               <Input value={o.unit_label || ''} onChange={(e) => update(i, 'unit_label', e.target.value)} placeholder="개" className="h-7 text-caption px-1.5" aria-label="단위" />
               <Input type="number" min="0" step="0.00001" value={o.unit_price} onChange={(e) => update(i, 'unit_price', e.target.value)}
-                placeholder={o.currency === 'KRW' ? '₩' : o.currency === 'CNY' ? '¥' : '$'} className="h-7 text-caption" />
+                placeholder={o.currency === 'KRW' ? '₩' : o.currency === 'CNY' ? '¥' : '$'} className={NUM} />
               <Select value={o.currency || 'CNY'} onValueChange={(v) => update(i, 'currency', v)}>
                 <SelectTrigger className="h-7 text-caption px-2"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -79,7 +115,9 @@ export default function QuoteOptionsEditor({ options = [], onChange, usdToKrw = 
                   <SelectItem value="KRW" className="text-caption">₩ KRW</SelectItem>
                 </SelectContent>
               </Select>
-              <Input type="number" min="0" step="0.1" value={o.margin_percent ?? ''} onChange={(e) => update(i, 'margin_percent', e.target.value)} placeholder="%" className="h-7 text-caption" />
+              <DraftNumber step="0.1" display={formatPercent(o.margin_percent)} onValue={(v) => update(i, 'margin_percent', v)} placeholder="%" className={NUM} aria-label="마진 %" title={o.margin_percent !== '' && o.margin_percent != null ? `마진 ${o.margin_percent}%` : undefined} />
+              <DraftNumber min="0" step={10 ** -(CURRENCY_DIGITS[cur] ?? 2)} display={finalLine(o, i)?.unit_price ?? ''} onValue={(v) => setFinalUnit(i, v)}
+                disabled={!finalLine(o, i)} placeholder={rateOk(o) ? '최종 단가' : '환율 필요'} className={`${NUM} font-semibold`} aria-label="최종 단가" />
               <span className={`text-caption font-semibold text-right pr-1 ${o.optional ? 'text-muted-foreground' : ''}`} title={`원가 ${fmtUSD(lineBaseUSD(o))}`}>{o.optional ? '선택 시 ' : ''}{showLine(o, i)}</span>
               <label className="flex justify-center" title="선택 사양 (합계 미포함)"><input type="checkbox" checked={!!o.optional} onChange={(e) => update(i, 'optional', e.target.checked)} aria-label="선택 사양" /></label>
               <button type="button" onClick={() => remove(i)} className="text-muted-foreground hover:text-destructive justify-self-center">
@@ -91,7 +129,17 @@ export default function QuoteOptionsEditor({ options = [], onChange, usdToKrw = 
             {optionalCount > 0 && <span className="text-micro text-muted-foreground">선택 사양 {optionalCount}개는 합계 미포함</span>}
             <span className="text-micro text-muted-foreground">원가 합계 {fmtUSD(baseTotalUSD)}</span>
             <span className="text-micro text-muted-foreground">합산 총액 (마진 포함)</span>
-            <span className="text-body font-bold text-primary">{usdToCny > 0 || options.every(o => o.currency !== 'CNY') ? (optionsClientTotal != null ? formatMoney(optionsClientTotal, cur) : fmtUSD(clientTotalUSD)) : '직접 환율 입력 필요'}</span>
+            {!(usdToCny > 0 || options.every(o => o.currency !== 'CNY')) ? (
+              <span className="text-body font-bold text-primary">직접 환율 입력 필요</span>
+            ) : optionsClientTotal != null && optionsClientTotal > 0 ? (
+              <span className="flex items-center gap-1" title="합계를 고치면 모든 품목에 같은 마진 %를 넣어 맞춥니다">
+                <span className="text-body font-bold text-primary">{CURRENCY_SYMBOL[cur] || ''}</span>
+                <DraftNumber min="0" step={10 ** -(CURRENCY_DIGITS[cur] ?? 2)} display={optionsClientTotal} onValue={setFinalTotal}
+                  className={`${NUM} w-32 !text-body font-bold text-primary text-right`} aria-label="합산 총액" />
+              </span>
+            ) : (
+              <span className="text-body font-bold text-primary">{optionsClientTotal != null ? formatMoney(optionsClientTotal, cur) : fmtUSD(clientTotalUSD)}</span>
+            )}
           </div>
         </div>
       )}
