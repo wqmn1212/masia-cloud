@@ -114,3 +114,60 @@ export function coreRects(hf) {
   rects.push(...open.values());
   return rects.map((r) => ({ x: [x0 + r.i0 * g, x0 + (r.i1 + 1) * g], y: [y0 + r.j0 * g, y0 + (r.j1 + 1) * g], h: r.h }));
 }
+/**
+ * 테두리 계단: 제품 외곽에서 ring 칸 안쪽까지만 본다.
+ * 제품 밑면이 파팅 평면보다 떠 있는 칸(아치 · 구멍 밑) → 코어를 제품 밑면(살 속)까지 올리는 상자 (kind 'up'),
+ * 제품 윗면이 파팅 평면보다 낮은 칸 → 캐비티를 제품 윗면(살 속)까지 내리는 상자 (kind 'dn').
+ * 바깥과 이어지는 통로만 막으면 안쪽은 "블록 윗면에 닿는가" 규칙으로 바르게 나뉜다.
+ * 이웃 칸은 나눌 높이 범위가 겹치는 동안 한 상자로 묶는다 (높이가 제품 살 속에 숨으므로 강재에 계단이 남지 않는다)
+ */
+export function ringRects(hf, ring = 2) {
+  const { nx, ny, g, x0, y0, state, pz, lo, hi, top } = hf;
+  const n = nx * ny;
+  const dist = new Int16Array(n).fill(-1);
+  let q = [];
+  for (let k = 0; k < n; k++) if (state[k] === 2) { dist[k] = 0; q.push(k); }
+  for (let d = 1; d <= ring; d++) {
+    const nq = [];
+    for (const k of q) {
+      const i = k % nx;
+      for (const m of [i > 0 ? k - 1 : -1, i < nx - 1 ? k + 1 : -1, k - nx, k + nx]) {
+        if (m >= 0 && m < n && dist[m] < 0 && state[m] === 1) { dist[m] = d; nq.push(m); }
+      }
+    }
+    q = nq;
+  }
+  const cellUp = (k) => {
+    if (dist[k] < 1 || lo[k] <= pz + 0.15) return null;
+    const m = Math.min(0.3, (hi[k] - lo[k]) / 2) * 0.5;
+    return [lo[k] + m, hi[k] - m];
+  };
+  const cellDn = (k) => {
+    if (dist[k] < 1 || top[k] >= pz - 0.15) return null;
+    return [top[k] - Math.min(1, (hi[k] - lo[k]) * 0.6), top[k] - 0.1];
+  };
+  const out = [];
+  const pad = g * 0.75;
+  for (const [fn, kind] of [[cellUp, 'up'], [cellDn, 'dn']]) {
+    for (let j = 0; j < ny; j++) {
+      let i = 0;
+      while (i < nx) {
+        const iv = fn(j * nx + i);
+        if (!iv) { i++; continue; }
+        let [a, b] = iv;
+        const s = i;
+        while (i + 1 < nx) {
+          const v = fn(j * nx + i + 1);
+          if (!v) break;
+          const na = Math.max(a, v[0]), nb = Math.min(b, v[1]);
+          if (na > nb) break;
+          a = na; b = nb; i++;
+        }
+        // 한 칸 가까이 넓힌다: 칸 중심만 보는 격자라 구멍 가장자리에 0.1mm 틈이 남으면 그 틈으로 바깥과 이어진다 (제품 자리는 나중에 빠진다)
+        out.push({ kind, x: [x0 + s * g - pad, x0 + (i + 1) * g + pad], y: [y0 + j * g - pad, y0 + (j + 1) * g + pad], h: Math.round(((a + b) / 2) * 1000) / 1000 });
+        i++;
+      }
+    }
+  }
+  return out;
+}

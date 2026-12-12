@@ -5,7 +5,7 @@
 import opencascade from 'replicad-opencascadejs';
 import wasmUrl from 'replicad-opencascadejs/wasm?url';
 import * as R from 'replicad';
-import { buildHeightfield, coreRects } from './heightfield.js';
+import { buildHeightfield, ringRects } from './heightfield.js';
 import { placeEjectors, ejectStroke, defaultPinCount } from './ejectors.js';
 import { planFeed } from './feedPlan.js';
 import { planCooling } from './coolPlan.js';
@@ -70,24 +70,39 @@ async function split(d, progress) {
   progress(`수축률 ${d.shrinkPct}% 만큼 키우는 중`);
   const product = solid.scale(xf.f, c);
   const [mn, mx] = product.boundingBox.bounds;
-  const pz = Math.min(mx[2] - 0.05, Math.max(mn[2] + 0.05, c[2] + (d.partingH - c[2]) * xf.f + (d.offset || 0)));
+  let pz = Math.min(mx[2], Math.max(mn[2], c[2] + (d.partingH - c[2]) * xf.f + (d.offset || 0)));
+  // 제품 끝면 0.3mm 안쪽이면 끝면에 딱 맞춘다: 0.05mm 같은 얇은 틈이 남으면 OCC 불리언이 조용히 틀린 결과를 낸다
+  if (pz - mn[2] < 0.3) pz = mn[2];
+  else if (mx[2] - pz < 0.3) pz = mx[2];
   const { side, top, bottom } = d.margin;
   const B0 = [mn[0] - side, mn[1] - side, mn[2] - bottom];
   const B1 = [mx[0] + side, mx[1] + side, mx[2] + top];
   progress('제품 높이맵으로 파팅면 찾는 중');
   const pm = meshOf(product, 0.05);
   const hf = buildHeightfield(pm.positions, pm.indices, [mn, mx], pz);
-  const rects = coreRects(hf);
+  const rects = ringRects(hf);
   progress('금형 블록에서 제품 자리 빼는 중');
   const hollow = box(B0, B1).cut(product.clone());
-  progress(`파팅면으로 코어 · 캐비티 나누는 중 (높이 조정 구역 ${rects.length}개)`);
-  let region = box(B0, [B1[0], B1[1], pz]);
-  const up = rects.filter((r) => r.h > pz).map((r) => box([r.x[0], r.y[0], pz], [r.x[1], r.y[1], r.h]));
-  const down = rects.filter((r) => r.h < pz).map((r) => box([r.x[0], r.y[0], r.h], [r.x[1], r.y[1], pz]));
-  if (up.length) region = region.fuse(R.makeCompound(up));
-  if (down.length) region = region.cut(R.makeCompound(down));
-  const core = hollow.clone().intersect(region.clone());
-  const cavity = hollow.cut(region);
+  // 높이맵 칸 수천 개를 상자로 합치면 휜 제품에서 수십 분이 걸린다. 파팅 평면 아래 블록을 코어로 두고,
+  // 제품 테두리에서 바깥과 이어지는 통로(아치 · 구멍 밑 · 파팅보다 낮은 끝단)만 상자 몇 개로 올리고 내린 뒤,
+  // 캐비티 중 블록 윗면에 닿지 않는 덩어리(제품 안쪽에 갇힌 강재)는 코어로 보낸다
+  progress(`파팅면으로 코어 · 캐비티 나누는 중 (테두리 계단 ${rects.length}곳)`);
+  const up = rects.filter((r) => r.kind === 'up' && r.h > pz + 0.01).map((r) => box([r.x[0], r.y[0], pz - 0.01], [r.x[1], r.y[1], r.h]));
+  const down = rects.filter((r) => r.kind === 'dn' && r.h < pz - 0.01).map((r) => box([r.x[0], r.y[0], r.h], [r.x[1], r.y[1], pz + 0.01]));
+  let core = box(B0, [B1[0], B1[1], pz]);
+  if (up.length) core = core.fuse(R.makeCompound(up));
+  if (down.length) core = core.cut(R.makeCompound(down));
+  core = core.cut(product.clone());
+  let cavity = hollow.cut(core.clone());
+  const solidsOf = (sh) => (sh && sh.solids && sh.solids.length ? sh.solids : sh ? [sh] : []).filter((x) => vol(x) > 0.01);
+  const pieces = solidsOf(cavity);
+  // 블록 윗면에 닿지 않는 덩어리 중 "들어 올리면 제품에 걸리고, 내리면 걸리지 않는" 것만 코어로 보낸다 (제품 밑에 갇힌 강재)
+  const hits = (x, dz) => { try { return vol(x.clone().translate([0, 0, dz]).intersect(product.clone())); } catch { return 0; } };
+  const trapped = pieces.filter((x) => Math.abs(x.boundingBox.bounds[1][2] - B1[2]) > 0.01 && hits(x, 0.5) > hits(x, -0.5) + 0.01);
+  if (trapped.length && trapped.length < pieces.length) {
+    core = trapped.reduce((a, b) => a.fuse(b), core);
+    cavity = pieces.filter((x) => !trapped.includes(x)).reduce((a, b) => a.fuse(b));
+  }
   cur = {
     base: { core: core.clone(), cavity: cavity.clone() }, after: { core: core.clone(), cavity: cavity.clone() },
     core, cavity, product, hf, xf, B0, B1, pz, area: meshArea(pm), mechs: [], pins: [], pinPlan: [], avoid: [], feed: null,

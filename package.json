@@ -26,6 +26,7 @@
     "check:design-archive": "node --import ./scripts/fnmock/register.mjs scripts/check-design-archive.mjs",
     "check:qc-precheck": "node scripts/check-qc-precheck.mjs",
     "check:quote-compare": "node scripts/check-quote-compare.mjs",
+    "check:quote-margin": "node scripts/check-quote-margin.mjs",
     "check:order-cost": "node scripts/check-order-cost.mjs",
     "check:signature": "node scripts/check-signature.mjs",
     "check:dest-cost-invoice": "node scripts/check-dest-cost-invoice.mjs",
@@ -79,7 +80,8 @@
     "check:leadmagnet": "node --import ./scripts/fnmock/register.mjs scripts/check-leadmagnet.mjs",
     "check:showroom": "node --import ./scripts/alias/register.mjs scripts/check-showroom.mjs",
     "check:quick-cad": "node --import ./scripts/fnmock/register.mjs --import ./scripts/alias/register.mjs scripts/check-quick-cad.mjs",
-    "check:contract-templates": "node --import ./scripts/alias/register.mjs scripts/check-contract-templates.mjs"
+    "check:contract-templates": "node --import ./scripts/alias/register.mjs scripts/check-contract-templates.mjs",
+    "check:real-mold": "node --import ./scripts/alias/register.mjs --import ./scripts/realmold/register.mjs scripts/check-real-mold.mjs"
   },
   "dependencies": {
     "@base44/sdk": "^0.8.65",
