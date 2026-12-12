@@ -6,7 +6,8 @@ import { Loader2 } from 'lucide-react';
 // 디자인 확인처럼 쪽 위에 표시를 얹을 때는 overlay(쪽 번호) 와 onPageClick(쪽, x, y — 0~1 비율) 을 넘긴다.
 let pdfjsPromise = null;
 const loadPdfjs = () => {
-  pdfjsPromise ||= Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.js?url')]).then(([lib, worker]) => {
+  // legacy 빌드: 오래된 휴대폰 브라우저(Safari 16 등)에서도 열리게. 4.2.67 미만은 악성 PDF 코드 실행 취약점(CVE-2024-4367)이 있다
+  pdfjsPromise ||= Promise.all([import('pdfjs-dist/legacy/build/pdf.mjs'), import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')]).then(([lib, worker]) => {
     lib.GlobalWorkerOptions.workerSrc = worker.default;
     return lib;
   });
@@ -71,7 +72,7 @@ export default function PdfViewer({ url, onReachEnd, className = '', overlay, on
     if (!url) return undefined;
     let alive = true, loaded = null;
     setDoc(null); setError(''); fired.current = false;
-    loadPdfjs().then((lib) => lib.getDocument({ url }).promise).then((d) => { loaded = d; if (alive) setDoc(d); }).catch((e) => { console.error('PdfViewer', e); if (alive) setError(errorText); });
+    loadPdfjs().then((lib) => lib.getDocument({ url, isEvalSupported: false }).promise).then((d) => { loaded = d; if (alive) setDoc(d); }).catch((e) => { console.error('PdfViewer', e); if (alive) setError(errorText); });
     return () => { alive = false; loaded?.destroy?.(); };
   }, [url]);
 

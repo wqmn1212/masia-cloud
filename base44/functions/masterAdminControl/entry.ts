@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.49';
+import { tierOf, activePatch } from '../../shared/accountStatus.ts';
 
 // SaaS 마스터 전용: 전체 팀·계정 조회, 팀 중지/활성/삭제, 계정 삭제
 const MANAGED_TIERS = ['service', 'sub', 'client'];
@@ -17,15 +18,15 @@ export default async function(req) {
     if (action === 'list_all') {
       const [users, tenants] = await Promise.all([svc.User.list('-created_date', 1000), svc.Tenant.list('-created_date', 500)]);
       const accounts = users
-        .filter((u) => MANAGED_TIERS.includes(u.account_tier))
-        .map((u) => ({ id: u.id, email: u.email, full_name: u.full_name, account_tier: u.account_tier, account_label: u.account_label, tenant_id: u.tenant_id, is_active: u.is_active }));
+        .filter((u) => MANAGED_TIERS.includes(tierOf(u)))
+        .map((u) => ({ id: u.id, email: u.email, full_name: u.full_name, account_tier: tierOf(u), account_label: u.account_label, tenant_id: u.tenant_id, is_active: u.is_active }));
       return Response.json({ accounts, tenants });
     }
 
     if (action === 'delete_user') {
       const [target] = await svc.User.filter({ id: target_user_id });
       if (!target) return Response.json({ error: '계정을 찾을 수 없습니다' }, { status: 404 });
-      if (!MANAGED_TIERS.includes(target.account_tier)) return Response.json({ error: '마스터 계정은 삭제할 수 없습니다' }, { status: 403 });
+      if (!MANAGED_TIERS.includes(tierOf(target))) return Response.json({ error: '마스터 계정은 삭제할 수 없습니다' }, { status: 403 });
       if ((confirm || '').trim().toLowerCase() !== String(target.email).toLowerCase()) {
         return Response.json({ error: '확인용 이메일이 일치하지 않습니다' }, { status: 400 });
       }
@@ -61,8 +62,8 @@ export default async function(req) {
       }
       const members = await svc.User.filter({ tenant_id: tenant.id }, '-created_date', 1000);
       // 내장 User 엔티티는 일괄 수정이 지원되지 않아 개별 수정한다
-      for (const m of members.filter((m) => m.account_tier !== 'master' && m.is_active !== false)) {
-        await svc.User.update(m.id, { is_active: false });
+      for (const m of members.filter((m) => tierOf(m) !== 'master' && m.is_active !== false)) {
+        await svc.User.update(m.id, activePatch(m, false));
       }
       const invites = await svc.PendingInvitation.filter({ tenant_id: tenant.id, claimed: false });
       for (const inv of invites) await svc.PendingInvitation.delete(inv.id);
