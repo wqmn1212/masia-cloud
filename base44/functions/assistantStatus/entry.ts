@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { approvalQueue } from '../../shared/quoteReview.ts';
 import { resolveMargin, billingModeReader } from '../../shared/marginRule.ts';
 import { pickOwner } from '../../shared/inquiryIntake.ts';

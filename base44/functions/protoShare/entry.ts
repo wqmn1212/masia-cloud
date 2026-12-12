@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { sha256Hex, pinHash, newToken, newPin, validToken, validPin, checkPin } from '../../shared/factoryRequest.ts';
 
 // 개발 미팅 공유 링크: 고객이 계정 없이 링크 + PIN 으로 미팅 내용(진행 단계·결정 사항·할 일)을 보고, 결정 사항에 확인 표시를 남긴다.

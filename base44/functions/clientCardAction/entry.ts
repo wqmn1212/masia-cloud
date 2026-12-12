@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { requireClient, cardVisibleToClient, quotationVisibleToClient } from '../../shared/clientAccess.ts';
 import { notifyUsers, internalUsersOfTenant, clientUsersOfCompany } from '../../shared/notify.ts';
 import { fillMissingTranslation } from '../../shared/bilingualTranslation.ts';

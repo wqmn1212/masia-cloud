@@ -1,0 +1,89 @@
+{
+  "name": "AdminAuditLog",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "\uae30\ub85d\uc774 \uc18d\ud55c \ud300(\ub300\uc0c1 \uacc4\uc815\uc758 \ud300, \uc5c6\uc73c\uba74 \uc2e4\ud589\ud55c \uc0ac\ub78c\uc758 \ud300)"
+    },
+    "action": {
+      "type": "string",
+      "description": "\uc791\uc5c5 \uc885\ub958 (user.deactivate, user.activate, user.delete, member.role, role.create, role.update, role.delete, invite.sub, invite.service, password.reset, client.member_active, client.member_role, tenant.suspend, tenant.resume, tenant.delete)"
+    },
+    "actor_id": {
+      "type": "string",
+      "description": "\uc2e4\ud589\ud55c \uc0ac\ub78c User ID"
+    },
+    "actor_email": {
+      "type": "string",
+      "description": "\uc2e4\ud589\ud55c \uc0ac\ub78c \uc774\uba54\uc77c"
+    },
+    "actor_tier": {
+      "type": "string",
+      "description": "\uc2e4\ud589\ud55c \uc0ac\ub78c \uc5ed\ud560"
+    },
+    "target_user_id": {
+      "type": "string",
+      "description": "\ub300\uc0c1 \uacc4\uc815 ID"
+    },
+    "target_email": {
+      "type": "string",
+      "description": "\ub300\uc0c1 \uacc4\uc815 \uc774\uba54\uc77c"
+    },
+    "summary": {
+      "type": "string",
+      "description": "\ud55c \uc904 \uc694\uc57d"
+    },
+    "data": {
+      "type": "object",
+      "description": "\ubc14\ub010 \uac12 \ub4f1 \uc0c1\uc138"
+    },
+    "at": {
+      "type": "string",
+      "description": "\uae30\ub85d \uc2dc\uac01 (ISO)"
+    }
+  },
+  "required": [
+    "action",
+    "actor_id",
+    "at"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "data.account_tier": "system"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.account_tier": "master"
+          }
+        },
+        {
+          "$and": [
+            {
+              "data.tenant_id": "{{user.data.tenant_id}}"
+            },
+            {
+              "user_condition": {
+                "data.account_tier": "service"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "data.account_tier": "system"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "data.account_tier": "system"
+      }
+    }
+  }
+}

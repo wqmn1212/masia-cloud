@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+import AdminAuditPanel from '@/components/admin/AdminAuditPanel';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -219,6 +220,7 @@ export default function TeamManagement() {
         </DialogContent>
       </Dialog>
 
+      {isServiceAdmin && <AdminAuditPanel title="우리 팀 관리 작업 기록" />}
     </div>
   );
 }

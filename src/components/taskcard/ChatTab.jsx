@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+import { uploadPrivate, openStoredFile } from '@/lib/storedFile';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Send, Paperclip, Loader2 } from 'lucide-react';
@@ -77,7 +78,8 @@ export default function ChatTab({ card, user, viewLang = 'KR' }) {
 
   const handleFileAttach = async (file) => {
     setUploading(true);
-    const { file_url } = await base44.integrations.Core.UploadFile({ file });
+    // 채팅 첨부는 비공개로 둔다. 고객에게 공개된 메시지는 서버가 서명 주소로 보여 준다
+    const file_url = await uploadPrivate(file);
     sendMutation.mutate({
       card_id: card.id,
       sender_name: user?.full_name || '사용자',
@@ -112,10 +114,10 @@ export default function ChatTab({ card, user, viewLang = 'KR' }) {
                 <div className={`px-3 py-2 rounded-2xl text-body leading-snug ${mine ? 'bg-primary text-primary-foreground rounded-br-sm' : 'bg-muted rounded-bl-sm'}`}>
                   {cnOrKo(msg, 'message_text', viewLang === 'CN' ? 'zh' : 'ko')}
                   {msg.file_url && (
-                    <a href={msg.file_url} target="_blank" rel="noopener noreferrer"
-                       className={`block text-caption mt-1 underline ${mine ? 'text-primary-foreground/80' : 'text-primary'}`}>
+                    <button type="button" onClick={() => openStoredFile(msg.file_url).catch(() => {})}
+                       className={`block text-left text-caption mt-1 underline ${mine ? 'text-primary-foreground/80' : 'text-primary'}`}>
                       📎 {msg.file_name || '첨부파일'}
-                    </a>
+                    </button>
                   )}
                 </div>
                 <p className="text-micro text-muted-foreground px-1">

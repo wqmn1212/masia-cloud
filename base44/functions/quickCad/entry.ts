@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { QUICK_SCHEMA, quickPrompt, cleanQuick, cleanQuickInput, QUICK_TEMPLATES, EDIT_SCHEMA, editPrompt, cleanEdit, cleanEditInput, DFM_SCHEMA, dfmPrompt, cleanDfm, cleanDfmInput, REPLY_SCHEMA, replyPrompt, cleanReply, cleanReplyInput } from '../../shared/quickCad.ts';
 import { uploadPrivateAttachments } from '../../shared/privateAttachments.ts';
 import { imageSize, b64Bytes } from '../../shared/protoVision.ts';

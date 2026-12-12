@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { notifyUsers, clientUsersOfCompany } from '../../shared/notify.ts';
 import { kstToday } from '../../shared/chinaHoliday.ts';
 import { quoteSummary, reviewChecks, canSend, isPublished, approvalQueue } from '../../shared/quoteReview.ts';

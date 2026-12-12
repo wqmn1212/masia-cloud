@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+import { uploadPrivate, openStoredFile } from '@/lib/storedFile';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
 import { Input } from '@/components/ui/input';
@@ -198,7 +199,8 @@ export default function QuotationTab({ card, user }) {
     setUploading(true);
     let fileUrl = '';
     try {
-      fileUrl = (await base44.integrations.Core.UploadFile({ file })).file_url;
+      // 공장 원가가 적힌 원본이라 비공개로 둔다. 열 때 서명 주소를 만든다
+      fileUrl = await uploadPrivate(file);
       setForm(f => ({ ...f, raw_file_url: fileUrl }));
     } catch (e) {
       toast({ title: '파일을 올리지 못했습니다', description: e.message, variant: 'destructive' });
@@ -206,7 +208,7 @@ export default function QuotationTab({ card, user }) {
     } finally { setUploading(false); }
     setParsing(true);
     try {
-      const res = await base44.functions.invoke('parseQuotationFile', { file_url: fileUrl, file_name: file.name });
+      const res = await base44.functions.invoke('parseQuotationFile', { file_uri: fileUrl, file_name: file.name });
       if (res.data?.import) setImportResult({ ...res.data.import, kind: res.data.kind, file_name: file.name });
       else throw new Error(res.data?.error || '견적 내용을 읽지 못했습니다');
     } catch (e) {
@@ -763,9 +765,9 @@ export default function QuotationTab({ card, user }) {
                   <p className="text-micro text-muted-foreground">공장이 업로드 링크로 올린 견적서를 읽어 만든 초안입니다 (공장 원가 그대로). 수정에서 마진·수수료·환율을 확인하고 저장한 뒤 위에서 검토를 요청하세요.{/읽기 확인:/.test(q.internal_notes || '') ? ' 내부 메모에 읽기 확인 항목이 있습니다.' : ''}</p>
                 )}
                 {q.raw_file_url && (
-                  <a href={q.raw_file_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-micro text-primary hover:underline">
+                  <button type="button" onClick={() => openStoredFile(q.raw_file_url).catch((e) => toast({ title: '파일을 열지 못했습니다', description: e.message, variant: 'destructive' }))} className="flex items-center gap-1 text-micro text-primary hover:underline">
                     <ExternalLink className="w-3 h-3" />원본 파일 보기
-                  </a>
+                  </button>
                 )}
               </div>
             );

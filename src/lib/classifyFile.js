@@ -1,4 +1,5 @@
 import { base44 } from '@/api/base44Client';
+import { aiLLM } from '@/lib/aiAssist';
 
 const SCHEMA = {
   type: 'object',
@@ -13,12 +14,13 @@ const SCHEMA = {
 
 /** 파일 1개를 업로드하고 AI로 적합한 태스크 카드를 판별한다 (등록은 하지 않음) */
 export async function classifyFile(file, cards, clients) {
-  const { file_url } = await base44.integrations.Core.UploadFile({ file });
+  // 비공개 저장 → 카드 첨부는 getDocumentAccess 가 서명 주소로 연다
+  const { file_uri: file_url } = await base44.integrations.Core.UploadPrivateFile({ file });
   const cardLines = cards
     .map(c => `- id: ${c.id} | 제목: ${c.title} | 고객사: ${c.client_name || '미지정'} | 공장: ${c.factory_name || '미지정'} | 상태: ${c.status}`)
     .join('\n') || '(기존 카드 없음)';
 
-  const result = await base44.integrations.Core.InvokeLLM({
+  const result = await aiLLM({
     prompt: `당신은 중국 소싱 무역 회사의 문서 관리자입니다. 첨부된 파일의 내용과 파일명을 보고 어떤 프로젝트(태스크 카드)에 속하는 문서인지 판별하세요.
 
 파일명: ${file.name}
@@ -33,7 +35,7 @@ ${clients.map(c => c.company_name).join(', ') || '없음'}
 - 파일 내용의 고객사명, 공장명, 제품/모델명을 기존 카드와 비교해 가장 잘 맞는 카드 1개를 고르고 matched_card_id에 그 id를 넣으세요.
 - 확실히 맞는 카드가 없으면 matched_card_id는 빈 문자열로 두고, new_card_title에 새 카드 제목을 간결하게 제안하세요 (예: "OO커피 드립백 기계 견적").
 - 모든 텍스트는 한국어로 작성하세요.`,
-    file_urls: [file_url],
+    file_uris: [file_url],
     response_json_schema: SCHEMA,
   });
 

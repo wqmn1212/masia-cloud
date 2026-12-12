@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff, BookmarkPlus } from 'lucide-react';
 import CaseLogDialog from '@/components/knowledge/CaseLogDialog';
 import { base44 } from '@/api/base44Client';
+import { openStoredFile } from '@/lib/storedFile';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
@@ -65,7 +66,7 @@ export default function QCReportHistory({ card, user, reports }) {
       </div>
       <p className="mt-1 text-muted-foreground">{report.inspector_name || '검수자 미지정'} · {new Date(report.created_date).toLocaleString('ko-KR')}</p>
       {report.comments && <p className="mt-2 whitespace-pre-wrap">{report.comments}</p>}
-      {!!report.media_urls?.length && <div className="mt-2 flex flex-wrap gap-2">{report.media_urls.map((url, i) => <a key={url} href={url} target="_blank" rel="noreferrer" className="text-primary underline">{report.media_names?.[i] || `증빙 ${i + 1}`}</a>)}</div>}
+      {!!report.media_urls?.length && <div className="mt-2 flex flex-wrap gap-2">{report.media_urls.map((url, i) => <button type="button" key={url} onClick={() => openStoredFile(url).catch(() => {})} className="text-primary underline">{report.media_names?.[i] || `증빙 ${i + 1}`}</button>)}</div>}
       {decision && <div className="mt-2 rounded-md bg-muted/50 p-2">
         <Badge className={`${decision.className} border-0`}>{report.inspection_type === 'SAMPLE' ? decision.sampleLabel : decision.label}</Badge>
         <span className="ml-2 text-muted-foreground">{report.client_decided_by_name} · {report.client_decided_at ? new Date(report.client_decided_at).toLocaleString('ko-KR') : ''}</span>

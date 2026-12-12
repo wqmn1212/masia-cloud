@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { requireClient, cardVisibleToClient } from '../../shared/clientAccess.ts';
 
 // 고객 '내 금형': 공개된 프로젝트의 금형 대장과 고객사 중국 상표 상태.

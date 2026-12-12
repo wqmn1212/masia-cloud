@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { notifyUsers } from '../../shared/notify.ts';
 
 // 발행된 포트폴리오 항목의 수정 요청 → 같은 팀 service + master 에게 알림

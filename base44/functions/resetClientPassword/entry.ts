@@ -1,4 +1,5 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { adminAudit } from '../../shared/adminAudit.ts';
 
 // 마스터/서비스 관리자가 고객 이메일로 비밀번호 재설정 링크를 발송한다.
 // 플랫폼이 관리자의 직접 비밀번호 설정을 지원하지 않으므로 resetPasswordRequest(이메일 발송) 방식만 사용한다.
@@ -29,6 +30,7 @@ export default async function (req) {
     if (!canReset) return Response.json({ error: '해당 고객 계정에 대한 권한이 없습니다' }, { status: 403 });
 
     await base44.auth.resetPasswordRequest(target);
+    await adminAudit(base44.asServiceRole, user, { action: 'password.reset', target: users?.[0] || { email: target }, summary: `비밀번호 재설정 메일: ${target}` });
     return Response.json({ ok: true, email: target });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });

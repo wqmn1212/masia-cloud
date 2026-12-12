@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { requireClient } from '../../shared/clientAccess.ts';
 import { latestSentSpecs } from '../../shared/clientQc.ts';
 import { CARD_STATUS_LABEL, kstDateOf } from '../../shared/monthlyReport.ts';

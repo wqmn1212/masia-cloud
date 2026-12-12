@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { taskBody, syncHash, planPush, pullDone, sameAsGoogle } from '../../shared/googleTaskSync.ts';
 
 // 할일 ↔ Google Tasks('Masia 업무' 목록).

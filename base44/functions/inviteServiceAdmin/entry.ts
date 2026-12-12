@@ -1,4 +1,5 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { adminAudit } from '../../shared/adminAudit.ts';
 import { findUserByEmail, requestPasswordSetup } from '../../shared/invitationUser.ts';
 
 // 마스터 관리자 전용: 새 서비스 관리자 초대 (Base44 admin 권한으로 초대 + 가입 후 자동 tier 적용)
@@ -31,6 +32,7 @@ export default async function(req) {
       if (existing) {
         if (existing.account_tier === 'master') return Response.json({ error: '마스터 계정은 팀 관리자로 바꿀 수 없습니다' }, { status: 409 });
         await base44.asServiceRole.entities.User.update(existing.id, { account_tier: 'service', tenant_id: team.id, is_active: true, account_label: label });
+        await adminAudit(base44.asServiceRole, user, { action: 'invite.service', tenant_id: team.id, target: existing, summary: `팀 관리자 지정: ${normalized} (${team.name})` });
         return Response.json({ ok: true, applied: true, tenant: team });
       }
       await base44.users.inviteUser(normalized, 'user');
@@ -38,6 +40,7 @@ export default async function(req) {
       const inviteData = { email: normalized, account_tier: 'service', tenant_id: team.id, account_label: label, claimed: false };
       if (invites[0]) await base44.asServiceRole.entities.PendingInvitation.update(invites[0].id, inviteData);
       else await base44.asServiceRole.entities.PendingInvitation.create(inviteData);
+      await adminAudit(base44.asServiceRole, user, { action: 'invite.service', tenant_id: team.id, target: { email: normalized }, summary: `팀 관리자 초대: ${normalized} (${team.name})` });
       return Response.json({ ok: true, pending: true, tenant: team });
     }
 
@@ -69,6 +72,7 @@ export default async function(req) {
       });
       await base44.asServiceRole.entities.Tenant.update(tenant.id, { master_user_id: found.id });
       const passwordSetup = await requestPasswordSetup(base44, normalizedEmail, send_password_setup, true, tenant.name);
+      await adminAudit(base44.asServiceRole, user, { action: 'invite.service', tenant_id: tenant.id, target: found, summary: `팀 관리자 지정: ${normalizedEmail} (${tenant.name})` });
       return Response.json({ ok: true, applied: true, tenant, password_setup: passwordSetup });
     }
 
@@ -81,6 +85,7 @@ export default async function(req) {
       claimed: false,
     });
     const passwordSetup = await requestPasswordSetup(base44, normalizedEmail, send_password_setup, false);
+    await adminAudit(base44.asServiceRole, user, { action: 'invite.service', tenant_id: tenant.id, target: { email: normalizedEmail }, summary: `팀 관리자 초대: ${normalizedEmail} (${tenant.name})` });
     return Response.json({ ok: true, pending: true, tenant, password_setup: passwordSetup });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });

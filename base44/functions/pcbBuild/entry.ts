@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { unzipSync } from 'npm:fflate@0.8.2';
 
 // 기판 제조 묶음 서버 연결: 워크벤치 개발 설정을 GitHub Actions(.github/workflows/pcb.yml)로 보내

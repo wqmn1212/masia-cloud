@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 
 const ENTITIES = [
   'TaskCard', 'TaskItem', 'Quotation', 'Company', 'CardAttachment', 'CardFolder', 'CardChat',

@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { usersOfTier } from '../../shared/accountStatus.ts';
 
 // 팀 관리자 또는 마스터: 선택한 팀의 팀원 + 대기 초대 조회

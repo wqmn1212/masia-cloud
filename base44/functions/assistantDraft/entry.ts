@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 
 // AI 비서용 초안 만들기. 고객에게는 아무것도 나가지 않는다 (공개·서명 요청은 직원이 화면에서).
 //  kind 'comparison' — 카드 견적으로 견적 비교표 초안. 줄 맞추기·금액 계산은 직원이 비교표를 열 때 화면이 한다.

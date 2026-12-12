@@ -29,6 +29,8 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends kicad > /dev/null
           kicad-cli version
       - run: npm ci
+      - name: 라이브러리 취약점 (치명 등급이 있으면 실패)
+        run: npm audit --omit=dev --audit-level=critical
       - name: 검산 전체
         run: npm run check
       - name: 빌드

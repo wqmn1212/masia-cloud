@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 
 // 매일 09시 KST 워크플로우(DailyExchangeRates)가 호출 — 로그인 세션이 없는 스케줄러 호출이라
 // 인증을 강제할 수 없음. 대신 짧은 시간 내 재조회를 막아 공개 함수 URL 남용(외부 API 스팸 호출,

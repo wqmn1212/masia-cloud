@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+import { aiTranslate } from '@/lib/aiAssist';
+import { uploadPrivate, openStoredFile } from '@/lib/storedFile';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -69,16 +71,18 @@ export default function Requirements() {
   const handleTranslate = async () => {
     if (!form.description_kr) return;
     setTranslating(true);
-    const result = await base44.integrations.Core.InvokeLLM({
-      prompt: `${TRANSLATE_PROMPT}\n\n한국어 원문:\n${form.description_kr}`,
-    });
-    setForm(p => ({ ...p, description_cn: result }));
-    setTranslating(false);
+    try {
+      const result = await aiTranslate([{ key: 'cn', text: form.description_kr, lang: 'zh' }], TRANSLATE_PROMPT);
+      setForm(p => ({ ...p, description_cn: result?.cn || p.description_cn }));
+    } catch (e) {
+      toast({ title: '번역하지 못했습니다', description: e.message, variant: 'destructive' });
+    } finally { setTranslating(false); }
   };
 
   const handleEvidenceUpload = async (reqId, file) => {
     setUploadingEvidence(reqId);
-    const { file_url } = await base44.integrations.Core.UploadFile({ file });
+    // 실물 증빙 사진·문서는 비공개로 둔다
+    const file_url = await uploadPrivate(file);
     await base44.entities.ProjectRequirement.update(reqId, {
       evidence_file_url: file_url,
       status: 'VERIFIED',
@@ -98,10 +102,8 @@ export default function Requirements() {
     const updateData = { status: nextStatus };
     // Auto-translate on APPROVED
     if (nextStatus === 'APPROVED' && req.description_kr && !req.description_cn) {
-      const cn = await base44.integrations.Core.InvokeLLM({
-        prompt: `${TRANSLATE_PROMPT}\n\n한국어 원문:\n${req.description_kr}`,
-      });
-      updateData.description_cn = cn;
+      const cn = await aiTranslate([{ key: 'cn', text: req.description_kr, lang: 'zh' }], TRANSLATE_PROMPT).catch(() => null);
+      if (cn?.cn) updateData.description_cn = cn.cn;
     }
     updateMutation.mutate({ id: req.id, data: updateData });
   };
@@ -206,10 +208,10 @@ export default function Requirements() {
                       )}
 
                       {req.evidence_file_url && (
-                        <a href={req.evidence_file_url} target="_blank" rel="noopener noreferrer"
+                        <button type="button" onClick={() => openStoredFile(req.evidence_file_url).catch((e) => toast({ title: '파일을 열지 못했습니다', description: e.message, variant: 'destructive' }))}
                            className="inline-flex items-center gap-1.5 mt-2 text-caption text-primary hover:underline">
                           <ShieldCheck className="w-3 h-3" /> 실물 증빙 파일 확인
-                        </a>
+                        </button>
                       )}
                     </div>
 

@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { sha256Hex, pinHash, newToken, newPin, validToken, validPin, checkPin } from '../../shared/factoryRequest.ts';
 import { modelSnapshot } from '../../shared/protoClient.ts';
 import { FROM_NAME, emailBody } from '../../shared/notify.ts';

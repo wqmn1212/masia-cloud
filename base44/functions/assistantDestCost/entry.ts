@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { summarizeInvoice, matchShipment, WARNING_TEXT, LINE_KINDS } from '../../shared/destCostInvoice.ts';
 import { assertPublicHttpUrl, safeFetch } from '../../shared/safeUrl.ts';
 

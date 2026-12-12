@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { CLIENT_MENU } from '../../shared/clientAccess.ts';
 import { cleanEmails, inviteConflict, inviteClients } from '../../shared/clientInvite.ts';
 

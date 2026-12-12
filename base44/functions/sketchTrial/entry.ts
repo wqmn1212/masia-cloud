@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { SKETCH_PLAN_SCHEMA, SKETCH_VARIANTS, sketchPlanPrompt, frontPrompt, koFix } from '../../shared/protoSketch.ts';
 import { imageSize, b64Bytes } from '../../shared/protoVision.ts';
 import { TRIAL_SOURCE, TRIAL_MAX_BYTES, TRIAL_MIN_PX, cleanTrialInput, isToken, sketchKind, trialLimit, publicTrial } from '../../shared/sketchTrial.ts';

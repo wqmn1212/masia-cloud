@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { schedulePatch, scheduleDiff, deliveryDate, validDate } from '../../shared/cardSchedule.ts';
 import { sendCollaborationEmail } from '../../shared/collaborationEmail.ts';
 import { syncCardLedger } from '../../shared/cardLedger.ts';

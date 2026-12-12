@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { notifyUsers, internalUsersOfTenant } from '../../shared/notify.ts';
 import { publishPostToInstagram, MAX_ATTEMPTS } from '../../shared/instagramPublish.ts';
 

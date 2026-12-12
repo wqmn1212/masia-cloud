@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { requireClient } from '../../shared/clientAccess.ts';
 import { BLOCK_TEXT, maskEmail, maskIp, otpFreshForSigning, signerBlock, verifyChain } from '../../shared/signature.ts';
 import { STAFF_TIERS, appendEvent, listEvents, signedUrl, staffCanAccess } from '../../shared/signatureServer.ts';

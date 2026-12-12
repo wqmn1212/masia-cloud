@@ -1,4 +1,5 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.49';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { adminAudit } from '../../shared/adminAudit.ts';
 import { tierOf, activePatch } from '../../shared/accountStatus.ts';
 
 // SaaS 마스터 전용: 전체 팀·계정 조회, 팀 중지/활성/삭제, 계정 삭제
@@ -33,6 +34,7 @@ export default async function(req) {
       const invites = await svc.PendingInvitation.filter({ email: target.email, claimed: false });
       for (const inv of invites) await svc.PendingInvitation.delete(inv.id);
       await svc.User.delete(target.id);
+      await adminAudit(base44.asServiceRole, user, { action: 'user.delete', target, summary: `계정 삭제: ${target.email}` });
       return Response.json({ ok: true });
     }
 
@@ -43,6 +45,7 @@ export default async function(req) {
     if (action === 'set_tenant_active') {
       if (typeof is_active !== 'boolean') return Response.json({ error: '잘못된 요청' }, { status: 400 });
       await svc.Tenant.update(tenant.id, { is_active });
+      await adminAudit(base44.asServiceRole, user, { action: is_active ? 'tenant.resume' : 'tenant.suspend', tenant_id: tenant.id, summary: `팀 ${is_active ? '재개' : '중지'}: ${tenant.name}` });
       return Response.json({ ok: true });
     }
 
@@ -68,6 +71,7 @@ export default async function(req) {
       const invites = await svc.PendingInvitation.filter({ tenant_id: tenant.id, claimed: false });
       for (const inv of invites) await svc.PendingInvitation.delete(inv.id);
       await svc.Tenant.delete(tenant.id);
+      await adminAudit(base44.asServiceRole, user, { action: 'tenant.delete', tenant_id: tenant.id, summary: `팀 삭제: ${tenant.name} (계정 ${members.length}개 사용 중지)` });
       return Response.json({ ok: true });
     }
 

@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { buildPerformanceReport, draftHighlights, periodLabel, validDate } from '../../shared/performanceReport.ts';
 import { notifyUsers, clientUsersOfCompany } from '../../shared/notify.ts';
 

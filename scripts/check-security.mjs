@@ -32,5 +32,26 @@ ok('PdfViewer isEvalSupported: false', fs.readFileSync('src/components/signature
 // S-4 앱 MCP 서버는 로그인 없이 열지 않는다
 ok('MCP auth != none', JSON.parse(fs.readFileSync('base44/mcp/config.json', 'utf8')).auth !== 'none');
 
+
+// 5 화면은 AI(InvokeLLM·추출)를 직접 부르지 않는다 → aiAssist 서버 함수 (로그인·역할·활성 확인)
+const srcText = src('src').map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+ok('화면에 InvokeLLM·ExtractData 직접 호출 없음', !/Core\.(InvokeLLM|ExtractDataFromUploadedFile|SendEmail|GenerateImage)/.test(srcText));
+const ai = fs.readFileSync('base44/functions/aiAssist/entry.ts', 'utf8');
+ok('aiAssist 가 비활성·역할을 확인', ai.includes("is_active === false") && ai.includes("if (!staff) return"));
+
+// 6 공장 원가가 적힌 견적 원본·채팅 첨부·QC 증빙·사업자등록증은 비공개 업로드
+for (const f of ['src/components/taskcard/QuotationTab.jsx', 'src/pages/AgentQuotes.jsx', 'src/components/taskcard/ChatTab.jsx', 'src/components/taskcard/QCReportPanel.jsx', 'src/pages/Clients.jsx', 'src/lib/classifyFile.js', 'src/pages/Requirements.jsx']) {
+  const t = fs.readFileSync(f, 'utf8');
+  const publicUploads = (t.match(/Core\.UploadFile\(/g) || []).length;
+  ok(`${f} 민감 파일 비공개`, f.endsWith('QuotationTab.jsx') ? publicUploads === 1 /* 제품 사진만 공개 */ : publicUploads === 0);
+}
+
+// 8 관리 작업 기록: 서버만 쓰고, 관리 함수마다 남긴다
+const audit = JSON.parse(fs.readFileSync('base44/entities/AdminAuditLog.jsonc', 'utf8'));
+ok('AdminAuditLog 쓰기는 서버 전용', ['create', 'update', 'delete'].every((op) => audit.rls[op]?.user_condition?.['data.account_tier'] === 'system'));
+for (const fn of ['toggleUserActive', 'updateMemberPermissions', 'manageTeamRoles', 'inviteSubAccount', 'inviteServiceAdmin', 'resetClientPassword', 'masterAdminControl', 'manageClientTeam']) {
+  ok(`${fn} 감사 기록`, fs.readFileSync(`base44/functions/${fn}/entry.ts`, 'utf8').includes('adminAudit('));
+}
+
 console.log(fails ? `${fails} FAIL` : 'ALL OK');
 if (fails) process.exit(1);

@@ -1,4 +1,5 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { adminAudit } from '../../shared/adminAudit.ts';
 import { CLIENT_ROLES, normalizeMembers, normalizeRoleList, normalizeRules, teamMembers, rolesOf, hasRoleSetup, can, validateTeam } from '../../shared/clientRoles.ts';
 import { cleanEmails, inviteConflict, inviteClients, seatsTaken } from '../../shared/clientInvite.ts';
 
@@ -103,6 +104,7 @@ export default async function (req: Request) {
       const invalid = validateTeam(members, company.approval_rules);
       if (invalid) return Response.json({ error: invalid }, { status: 400 });
       await save(members, normalizeRules(company.approval_rules));
+      await adminAudit(svc, user, { action: 'client.member_role', tenant_id: company.tenant_id, target: { email: target }, summary: `${company.company_name || '고객사'} ${target} 역할 → ${roles.join(', ') || '없음'}`, data: { company_id: company.id, roles } });
       return respond();
     }
 
@@ -118,6 +120,7 @@ export default async function (req: Request) {
         if (person.pending) await svc.entities.PendingInvitation.delete(person.invite_id);
         else await svc.entities.User.update(person.user_id, { is_active: false });
         if (members.length !== teamMembers(company).length) await save(members, normalizeRules(company.approval_rules));
+        await adminAudit(svc, user, { action: 'client.member_active', tenant_id: company.tenant_id, target: { id: person.user_id || '', email: target }, summary: `${company.company_name || '고객사'} ${target} 사용 중지`, data: { company_id: company.id, active: false } });
         return respond();
       }
       if (person.pending || person.active) return respond();
@@ -125,6 +128,7 @@ export default async function (req: Request) {
       const limit = Number(tenant?.seat_limit) || 2;
       if (taken.size + 1 > limit) return Response.json({ error: `담당자 좌석 상한(${limit}명)을 초과합니다. 현재 ${taken.size}명이 등록되어 있습니다.` }, { status: 403 });
       await svc.entities.User.update(person.user_id, { is_active: true });
+      await adminAudit(svc, user, { action: 'client.member_active', tenant_id: company.tenant_id, target: { id: person.user_id, email: target }, summary: `${company.company_name || '고객사'} ${target} 사용 재개`, data: { company_id: company.id, active: true } });
       return respond();
     }
 

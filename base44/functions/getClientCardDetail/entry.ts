@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { requireClient, cardVisibleToClient } from '../../shared/clientAccess.ts';
 import { clientCardDocuments, documentMetadata, documentUrl } from '../../shared/cardDocuments.ts';
 import { clientQcReport, clientQualitySpec, latestSentSpecs } from '../../shared/clientQc.ts';
@@ -63,6 +63,12 @@ export default async function (req) {
       ? (await svc.entities.CardMilestone.filter({ card_id }, 'seq', 100)).filter((m) => m.client_visible !== false && m.status !== 'skipped')
       : [];
 
+    // 비공개로 올린 채팅 첨부·QC 증빙은 고객에게 짧은 서명 주소로 준다 (예전 공개 주소는 그대로)
+    const privateFiles = new Set<string>();
+    for (const c of chats) if ((c.is_client_visible === true || c.sender_role === 'CLIENT') && c.file_url && !/^https?:\/\//i.test(c.file_url)) privateFiles.add(c.file_url);
+    for (const r of qcReports) for (const u of r.media_urls || []) if (u && !/^https?:\/\//i.test(u)) privateFiles.add(u);
+    const signedFile = new Map(await Promise.all([...privateFiles].map(async (u) => [u, await documentUrl(svc, u).catch(() => '')] as [string, string])));
+    const fileOf = (u: string) => (u && signedFile.has(u) ? signedFile.get(u) || '' : u || '');
     return Response.json({
       attachments: documents.map(documentMetadata),
       pm,
@@ -110,7 +116,7 @@ export default async function (req) {
           sender_name: c.sender_name,
           sender_role: c.sender_role || 'HQ',
           message_text: c.message_text, message_text_cn: c.message_text_cn || '',
-          file_url: c.file_url || '',
+          file_url: fileOf(c.file_url),
           file_name: c.file_name || '',
           created_date: c.created_date,
         })),
@@ -127,7 +133,7 @@ export default async function (req) {
       factory_check: await clientFactoryCheck(svc, card),
       claims: claims.map((c) => clientClaim(c, claimPhotos)),
       import_requirements: clientImportRequirements(card),
-      qc_reports: qcReports.filter((r) => r.card_id === card.id && r.client_visible === true).map(clientQcReport),
+      qc_reports: qcReports.filter((r) => r.card_id === card.id && r.client_visible === true).map((r) => clientQcReport({ ...r, media_urls: (r.media_urls || []).map(fileOf) })),
       quality_spec: spec ? clientQualitySpec(spec) : null,
       shipments: shipments.map((s) => ({
         id: s.id, label: s.label || '', mode: s.mode || '', status: s.status || 'PREPARING', carrier: s.carrier || '', tracking_no: s.tracking_no || '',

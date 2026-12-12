@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 
 // 가입 직후 호출: 이메일로 저장된 PendingInvitation 을 찾아 본인 계정에 tier/service_admin_id 적용
 export default async function(req) {

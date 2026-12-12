@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { extractQuotation } from '../../shared/quoteExtract.ts';
 import { pendingQuoteSubs, markSubs, sameSub, draftQuotation, draftLine } from '../../shared/factoryQuote.ts';
 import { notifyUsers, internalUsersOfTenant } from '../../shared/notify.ts';

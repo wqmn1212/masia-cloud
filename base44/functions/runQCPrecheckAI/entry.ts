@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 
 // 사전 QC 점검 AI 보강: 규칙·우리 사례 점검이 끝난 기록(QCPrecheck)에 없는 위험·공장 질문만 최대 8개 더한다.
 // 같은 구성품·사양으로 이미 AI 점검을 했으면 다시 호출하지 않는다 (크레딧 절약).

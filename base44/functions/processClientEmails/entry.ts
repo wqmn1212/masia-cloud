@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { processMessageIds } from '../../shared/clientEmailProposals.ts';
 
 export default async function (req) {
