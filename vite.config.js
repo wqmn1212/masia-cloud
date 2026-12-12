@@ -30,6 +30,8 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
+        // .mjs 자산(PDF.js 워커)을 .js 로 내보낸다 — 호스팅이 .mjs 를 JS 형식으로 안 줄 때 워커가 안 열리는 것을 막는다
+        assetFileNames: (info) => (/\.mjs$/.test(info.names?.[0] || info.name || '') ? 'assets/[name]-[hash].js' : 'assets/[name]-[hash][extname]'),
         manualChunks(id) {
           if (id.includes('three')) return 'three';
           if (id.includes('occt-import-js')) return 'occt';

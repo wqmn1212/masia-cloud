@@ -8,9 +8,10 @@
         "master",
         "service",
         "sub",
-        "client"
+        "client",
+        "disabled"
       ],
-      "description": "master=\uc2dc\uc2a4\ud15c \ub9c8\uc2a4\ud130, service=\ud300 \uad00\ub9ac\uc790, sub=\ud300\uc6d0, client=\uace0\uac1d\uc0ac \uacc4\uc815. \uc11c\ubc84 \ud568\uc218(\ucd08\ub300 \uc218\ub77d\u00b7\ud300 \uad00\ub9ac)\ub9cc \ubc14\uafbc\ub2e4",
+      "description": "master=\uc2dc\uc2a4\ud15c \ub9c8\uc2a4\ud130, service=\ud300 \uad00\ub9ac\uc790, sub=\ud300\uc6d0, client=\uace0\uac1d\uc0ac \uacc4\uc815. \uc11c\ubc84 \ud568\uc218(\ucd08\ub300 \uc218\ub77d\u00b7\ud300 \uad00\ub9ac)\ub9cc \ubc14\uafbc\ub2e4. disabled=\uc0ac\uc6a9 \uc911\uc9c0(\uc6d0\ub798 \uc5ed\ud560\uc740 disabled_tier \uc5d0 \ubcf4\uad00 \u2014 \ub370\uc774\ud130 \uc811\uadfc \uaddc\uce59\uc5d0\uc11c \ubc14\ub85c \ube60\uc9c4\ub2e4)",
       "rls": {
         "update": {
           "user_condition": {
@@ -32,19 +33,47 @@
     },
     "company_id": {
       "type": "string",
-      "description": "client \uacc4\uc815\uc758 \uc18c\uc18d \uace0\uac1d\uc0ac Company ID"
+      "description": "client \uacc4\uc815\uc758 \uc18c\uc18d \uace0\uac1d\uc0ac Company ID. \ubcf8\uc778\uc774 \ubc14\uafc0 \uc218 \uc5c6\ub2e4(\uc11c\ubc84 \ud568\uc218\ub9cc)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "service_admin_id": {
       "type": "string",
-      "description": "\ud300 \uad00\ub9ac\uc790 User ID"
+      "description": "\ud300 \uad00\ub9ac\uc790 User ID. \ubcf8\uc778\uc774 \ubc14\uafc0 \uc218 \uc5c6\ub2e4(\uc11c\ubc84 \ud568\uc218\ub9cc)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "team_role_id": {
       "type": "string",
-      "description": "\ubc30\uc815\ub41c \ud300 \uc5ed\ud560 ID"
+      "description": "\ubc30\uc815\ub41c \ud300 \uc5ed\ud560 ID. \ubcf8\uc778\uc774 \ubc14\uafc0 \uc218 \uc5c6\ub2e4(\uc11c\ubc84 \ud568\uc218\ub9cc)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "team_role_name": {
       "type": "string",
-      "description": "\ubc30\uc815\ub41c \ud300 \uc5ed\ud560\uba85"
+      "description": "\ubc30\uc815\ub41c \ud300 \uc5ed\ud560\uba85. \ubcf8\uc778\uc774 \ubc14\uafc0 \uc218 \uc5c6\ub2e4(\uc11c\ubc84 \ud568\uc218\ub9cc)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "team_role": {
       "type": "string",
@@ -54,23 +83,62 @@
         "viewer"
       ],
       "default": "member",
-      "description": "\ub808\uac70\uc2dc \ud300 \uc5ed\ud560"
+      "description": "\ub808\uac70\uc2dc \ud300 \uc5ed\ud560. \ubcf8\uc778\uc774 \ubc14\uafc0 \uc218 \uc5c6\ub2e4(\uc11c\ubc84 \ud568\uc218\ub9cc)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "allowed_tabs": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "\ubc30\uc815\ub41c \uc5ed\ud560\uc5d0\uc11c \ub3d9\uae30\ud654\ub41c \uba54\ub274 \uacbd\ub85c"
+      "description": "\ubc30\uc815\ub41c \uc5ed\ud560\uc5d0\uc11c \ub3d9\uae30\ud654\ub41c \uba54\ub274 \uacbd\ub85c. \ubcf8\uc778\uc774 \ubc14\uafc0 \uc218 \uc5c6\ub2e4(\uc11c\ubc84 \ud568\uc218\ub9cc)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "is_active": {
       "type": "boolean",
       "default": true,
-      "description": "\uacc4\uc815 \ud65c\uc131\ud654 \uc5ec\ubd80"
+      "description": "\uacc4\uc815 \ud65c\uc131\ud654 \uc5ec\ubd80. \ubcf8\uc778\uc774 \ubc14\uafc0 \uc218 \uc5c6\ub2e4(\uc11c\ubc84 \ud568\uc218\ub9cc)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "disabled_tier": {
+      "type": "string",
+      "description": "\uc0ac\uc6a9 \uc911\uc9c0\ub41c \uacc4\uc815\uc758 \uc6d0\ub798 \uc5ed\ud560(service\u00b7sub). \ub2e4\uc2dc \ucf1c\uba74 \uc774 \uac12\uc73c\ub85c \ub418\ub3cc\ub9b0\ub2e4. \uc11c\ubc84 \ud568\uc218\ub9cc \ubc14\uafbc\ub2e4",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "account_label": {
       "type": "string",
-      "description": "\ud68c\uc0ac/\ud300 \ub610\ub294 \uc0ac\uc6a9\uc790 \ud45c\uc2dc\uba85"
+      "description": "\ud68c\uc0ac/\ud300 \ub610\ub294 \uc0ac\uc6a9\uc790 \ud45c\uc2dc\uba85. \ubcf8\uc778\uc774 \ubc14\uafc0 \uc218 \uc5c6\ub2e4(\uc11c\ubc84 \ud568\uc218\ub9cc)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "preferred_language": {
       "type": "string",
