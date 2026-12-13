@@ -39,7 +39,8 @@ export function computeQuoteUsd(q) {
   // cny
   if (num(q.final_price_usd) > 0) return { usd: round2(num(q.final_price_usd)), fx: null, how: 'final_price_usd' };
   const cny = num(q.final_client_price);
-  if (usdKrw > 0 && cnyKrw > 0) return { usd: round2(cny * cnyKrw / usdKrw), fx: Math.round(usdKrw / cnyKrw * 1e4) / 1e4, how: 'via_krw' };
+  // 잘못 들어간 환율(예: 1달러=0.00066원)은 쓰지 않는다
+  if (usdKrw >= 500 && usdKrw <= 3000 && cnyKrw >= 100 && cnyKrw <= 400) return { usd: round2(cny * cnyKrw / usdKrw), fx: Math.round(usdKrw / cnyKrw * 1e4) / 1e4, how: 'via_krw' };
   return { usd: null, fx: null, how: 'no_rate' };
 }
 
