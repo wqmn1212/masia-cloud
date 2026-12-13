@@ -75,6 +75,7 @@ const STAFF_GROUPS = [
     key: 'finance', labelKey: 'nav.g.finance',
     items: [
       { path: '/settlement', icon: Calculator, labelKey: 'nav.settlement' },
+      { path: '/accounting', icon: Calculator, labelKey: 'nav.accounting', tiers: ['master', 'service'] },
       { path: '/financial-report', icon: BarChart3, labelKey: 'nav.financial' },
       { path: '/logistics-rates', icon: Ship, labelKey: 'nav.logisticsRates' },
     ],

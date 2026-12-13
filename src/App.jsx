@@ -30,6 +30,7 @@ const Timeline = lazy(() => import('@/pages/Timeline'));
 const SerialLookup = lazy(() => import('@/pages/SerialLookup'));
 const ASRequests = lazy(() => import('@/pages/ASRequests'));
 const Settlement = lazy(() => import('@/pages/Settlement'));
+const Accounting = lazy(() => import('@/pages/Accounting'));
 const Requirements = lazy(() => import('@/pages/Requirements'));
 const TaskBoard = lazy(() => import('@/pages/TaskBoard'));
 const FactoryDashboard = lazy(() => import('@/pages/FactoryDashboard'));
@@ -188,6 +189,7 @@ const AuthenticatedApp = () => {
         <Route path="/serials" element={<SerialLookup />} />
         <Route path="/as-requests" element={<ASRequests />} />
         <Route path="/settlement" element={<Settlement />} />
+        <Route path="/accounting" element={<Accounting />} />
         <Route path="/requirements" element={<Requirements />} />
         <Route path="/task-board" element={<TaskBoard />} />
         <Route path="/assistant" element={<Assistant />} />

@@ -1,0 +1,271 @@
+{
+  "name": "AccountingMaster",
+  "type": "object",
+  "description": "\uce74\ub4dc\ubcc4 \ud68c\uacc4 \uac70\ub798 \ud56d\ubaa9 (\ub9c8\uc9c4 \uc720\uc785 \u00b7 \uc0d8\ud50c\ube44 \u00b7 \ud65c\ub3d9\ube44 \u00b7 \ube44\uc6a9 \u00b7 \uc870\uc815). \uc4f0\uae30\ub294 accountingAction \ud568\uc218\ub85c\ub9cc \ud558\uba70 \ubcc0\uacbd \u00b7 \ud655\uc815 \u00b7 \ubc18\ub824 \uc774\ub825\uc774 history \uc5d0 \ub0a8\ub294\ub2e4. \uc794\uc561 = \uc720\uc785 \u2212 \uc9c0\ucd9c + \uc870\uc815 (USD \ud658\uc0b0)",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "\uc18c\uc18d \ud300 ID (\ub370\uc774\ud130 \uaca9\ub9ac \ud0a4)"
+    },
+    "card_id": {
+      "type": "string",
+      "description": "\uc5f0\uacb0\ub41c TaskCard"
+    },
+    "card_title": {
+      "type": "string"
+    },
+    "client_id": {
+      "type": "string"
+    },
+    "client_name": {
+      "type": "string"
+    },
+    "category": {
+      "type": "string",
+      "description": "\ud68c\uacc4 \ub9c8\uc2a4\ud130 \ubd84\ub958 (\uc608: \ud5e4\uc5b4\ub864, \uc790\uc11d)"
+    },
+    "transaction_type": {
+      "type": "string",
+      "enum": [
+        "INFLOW_MARGIN",
+        "OUTFLOW_SAMPLE",
+        "OUTFLOW_ACTIVITY",
+        "OUTFLOW_COST",
+        "ADJUSTMENT"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "yellow",
+        "red",
+        "purple"
+      ]
+    },
+    "description": {
+      "type": "string"
+    },
+    "txn_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "month": {
+      "type": "string",
+      "description": "YYYY-MM (\uc6d4\ubcc4 \uc9d1\uacc4\uc6a9)"
+    },
+    "currency": {
+      "type": "string",
+      "enum": [
+        "USD",
+        "CNY",
+        "KRW"
+      ],
+      "enumColors": [
+        "blue",
+        "red",
+        "gray"
+      ]
+    },
+    "amount": {
+      "type": "number",
+      "description": "\uc6d0 \ud1b5\ud654 \uae08\uc561 (\uc870\uc815\uc740 \u00b1 \ubd80\ud638)"
+    },
+    "rate_usd_cny": {
+      "type": "number",
+      "description": "\ud658\uc0b0 \uae30\uc900 1 USD = ? CNY"
+    },
+    "rate_usd_krw": {
+      "type": "number",
+      "description": "\ud658\uc0b0 \uae30\uc900 1 USD = ? KRW"
+    },
+    "amount_usd": {
+      "type": "number"
+    },
+    "amount_cny": {
+      "type": "number"
+    },
+    "inflow_usd": {
+      "type": "number",
+      "description": "\uc720\uc785\uc561 (USD, \uc591\uc218)"
+    },
+    "outflow_usd": {
+      "type": "number",
+      "description": "\uc9c0\ucd9c\uc561 (USD, \uc591\uc218)"
+    },
+    "signed_usd": {
+      "type": "number",
+      "description": "\uc794\uc561 \uae30\uc5ec\ubd84 (\uc720\uc785 +, \uc9c0\ucd9c \u2212, \uc870\uc815 \u00b1)"
+    },
+    "signed_cny": {
+      "type": "number"
+    },
+    "payment_method": {
+      "type": "string",
+      "enum": [
+        "BANK",
+        "CASH",
+        "AGENT_HK",
+        "DIRECT_FACTORY"
+      ],
+      "enumColors": [
+        "blue",
+        "gray",
+        "purple",
+        "green"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "DRAFT",
+        "CONFIRMED",
+        "REJECTED"
+      ],
+      "enumColors": [
+        "gray",
+        "green",
+        "red"
+      ],
+      "default": "DRAFT"
+    },
+    "needs_review": {
+      "type": "boolean",
+      "default": false
+    },
+    "review_reason": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "AUTO_DONE",
+        "LEDGER",
+        "MANUAL"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "gray"
+      ],
+      "default": "MANUAL"
+    },
+    "auto_key": {
+      "type": "string",
+      "description": "\uc790\ub3d9 \uc0dd\uc131 \uc911\ubcf5 \ubc29\uc9c0 \ud0a4"
+    },
+    "source_ref": {
+      "type": "string",
+      "description": "\uc6d0\ubcf8 \uae30\ub85d ID (FinancialLedger \ub4f1)"
+    },
+    "quotation_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "calc_basis": {
+      "type": "object",
+      "description": "\uc790\ub3d9 \uacc4\uc0b0 \uadfc\uac70 {client_total_usd, factory_cost_usd, quotes[], recalc}"
+    },
+    "decision_log_id": {
+      "type": "string",
+      "description": "\ub9e4\uce6d\ub41c DecisionLog(PRICING)"
+    },
+    "evidence_attachment_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "\uc99d\ube59 CardAttachment ID"
+    },
+    "evidence_file_uri": {
+      "type": "string",
+      "description": "\uc9c1\uc811 \uc62c\ub9b0 \uc99d\ube59 (\ube44\uacf5\uac1c \uc800\uc7a5\uc18c)"
+    },
+    "evidence_file_name": {
+      "type": "string"
+    },
+    "is_verified": {
+      "type": "boolean",
+      "default": false,
+      "description": "\uc99d\ube59 \ub9e4\uce6d \uc5ec\ubd80"
+    },
+    "confirmed_by_name": {
+      "type": "string"
+    },
+    "confirmed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "before_usd": {
+            "type": "number"
+          },
+          "after_usd": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "note": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "transaction_type"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "data.account_tier": "master"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.account_tier": "master"
+          }
+        },
+        {
+          "$and": [
+            {
+              "data.tenant_id": "{{user.data.tenant_id}}"
+            },
+            {
+              "user_condition": {
+                "data.account_tier": "service"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "data.account_tier": "master"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "data.account_tier": "master"
+      }
+    }
+  }
+}
