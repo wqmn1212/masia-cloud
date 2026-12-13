@@ -24,6 +24,18 @@
       "items": {
         "type": "object"
       }
+    },
+    "approved": {
+      "type": "boolean",
+      "description": "소유자가 이 점검 결과대로 반영하기로 확인함 (관리자가 표시)"
+    },
+    "applied_at": {
+      "type": "string",
+      "description": "반영한 시각"
+    },
+    "applied_count": {
+      "type": "number",
+      "description": "반영한 건수"
     }
   },
   "required": [

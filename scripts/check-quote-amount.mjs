@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { quoteAmount, quoteEra, computeQuoteUsd, quoteUsdFields } from '../base44/shared/quoteAmount.ts';
-import { auditQuote, summarize } from '../base44/shared/quoteAmountAudit.ts';
+import { auditQuote, summarize, fillPatch } from '../base44/shared/quoteAmountAudit.ts';
 
 let fails = 0;
 const ok = (name, cond) => { if (!cond) fails += 1; console.log(cond ? 'OK  ' : 'FAIL', name); };
@@ -28,6 +28,9 @@ ok('빈 견적', quoteAmount(empty).total === null && quoteAmount(empty).usd ===
 ok('저장된 final_total_usd 가 우선', quoteAmount({ ...finalCny, final_total_usd: 10000 }).usd === 10000);
 ok('저장할 필드', JSON.stringify(quoteUsdFields(finalCny)) === JSON.stringify({ final_total_usd: 10179.64, fx_rate_used: 6.68, amount_era: 'final' }));
 ok('환율 기록 (원화 경유)', computeQuoteUsd(cnyViaKrw).fx === Math.round(1380 / 190 * 1e4) / 1e4);
+
+ok('말이 안 되는 환율은 쓰지 않음', quoteAmount({ final_client_price: 92.4, exchange_rate_usd: 0.00066, exchange_rate_krw: 213.82 }).usd === null);
+ok('채우기: 비어 있을 때만', fillPatch(finalCny)?.final_total_usd === 10179.64 && fillPatch({ ...finalCny, final_total_usd: 1 }) === null && fillPatch(cnyNoRate) === null);
 
 // 예전 읽기 방식과 비교: 고객 금액은 하나도 바뀌면 안 된다
 const rows = [cnyNoRate, cnyWithUsd, cnyViaKrw, usdOld, finalUsd, finalCny, empty].map((q) => ({ ...q, status: 'SENT' })).map(auditQuote);

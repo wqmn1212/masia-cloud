@@ -45,6 +45,14 @@ export function auditQuote(q: any) {
   return row;
 }
 
+/** 승인된 점검 결과로 채울 값: final_total_usd 가 비어 있는 견적만, 지금 값으로 다시 계산 */
+export function fillPatch(q: any) {
+  if (q.final_total_usd != null) return null;
+  const { usd, fx } = computeQuoteUsd(q);
+  if (usd == null) return null;
+  return { final_total_usd: usd, fx_rate_used: fx, amount_era: quoteEra(q) };
+}
+
 export function summarize(rows: ReturnType<typeof auditQuote>[]) {
   const count = (f: string) => rows.filter((r) => r.flags.includes(f)).length;
   const by: Record<string, number> = {};

@@ -1,3 +1,4 @@
+import { quoteAmount } from '../../shared/quoteAmount.ts';
 // 회계 금액 계산: 원 금액 + 환산 기준 → USD/CNY 환산 · 유입/지출/잔액 기여분
 // 잔액 = 유입 − 지출 + 조정 (USD)
 export const TYPES = ['INFLOW_MARGIN', 'OUTFLOW_SAMPLE', 'OUTFLOW_ACTIVITY', 'OUTFLOW_COST', 'ADJUSTMENT'];
@@ -33,10 +34,10 @@ export function computeAmounts(rec: any) {
 
 // 카드 완료 시 마진 근거: 수락 → 승인/발송 견적 순으로 고객 최종가 − 공장 원가, 없으면 기존 원장
 export function marginBasis(quotes: any[], ledgers: any[]) {
-  const pick = (sts: string[]) => quotes.filter((q) => sts.includes(q.status) && Number(q.final_price_usd) > 0);
+  const pick = (sts: string[]) => quotes.filter((q) => sts.includes(q.status) && (quoteAmount(q).usd || 0) > 0);
   const chosen = pick(['ACCEPTED']).length ? pick(['ACCEPTED']) : pick(['APPROVED', 'SENT']);
   if (chosen.length) {
-    const client = chosen.reduce((s, q) => s + (Number(q.final_price_usd) || 0), 0);
+    const client = chosen.reduce((s, q) => s + (quoteAmount(q).usd || 0), 0);
     const factory = chosen.reduce((s, q) => s + (Number(q.options_total_usd) || 0), 0);
     if (factory > 0) {
       return {
