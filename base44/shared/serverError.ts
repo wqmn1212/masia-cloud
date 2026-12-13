@@ -5,6 +5,7 @@ import { FROM_NAME } from './notify.ts';
 // 라이브러리·플랫폼 내부 오류 문구(경로·쿼리·스택이 섞일 수 있음)는 로그에만 남기고 일반 문구로 바꾼다.
 // req 를 넘기면 내부 오류(일반 문구로 바꾼 것)를 ServerErrorLog 에 남기고, 급하면 master 에게 바로 메일을 보낸다.
 const FRIENDLY = /[가-힣一-鿿]/;
+const AUTH_ERROR = /authentication required|not authenticated|unauthori[sz]ed|invalid token|jwt (expired|malformed)/i;
 const GENERIC = '처리 중 문제가 생겼습니다. 잠시 뒤 다시 시도해 주세요';
 
 // 돈·계약·고객 화면에 닿는 함수는 한 번만 나도 바로 알린다. 나머지는 1시간에 BURST 번 이상일 때
@@ -57,6 +58,8 @@ async function record(req: Request, message: string, status: number) {
 
 export async function serverError(error: unknown, req?: Request, status = 500) {
   const message = String((error as any)?.message ?? error ?? '');
+  // 로그인하지 않은 호출이 auth.me() 에서 걸린 것은 고장이 아니다 → 401, 기록·알림 없음
+  if (AUTH_ERROR.test(message)) return Response.json({ error: 'Unauthorized' }, { status: 401 });
   console.error('[server-error]', message, (error as any)?.stack || '');
   const friendly = FRIENDLY.test(message);
   if (req && !friendly) {
