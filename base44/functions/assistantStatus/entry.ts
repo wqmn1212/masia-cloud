@@ -177,6 +177,6 @@ export default async function (req: Request) {
     }
     return Response.json(out);
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

@@ -28,6 +28,6 @@ export default async function(req) {
     await adminAudit(base44.asServiceRole, user, { action: is_active ? 'user.activate' : 'user.deactivate', target, summary: `${target.email} ${is_active ? '사용 재개' : '사용 중지'} (${tier})` });
     return Response.json({ ok: true });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

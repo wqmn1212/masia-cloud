@@ -19,6 +19,6 @@ export default async function (req) {
     const results = await processMessageIds(base44, messageIds);
     return Response.json({ processed: results.length, results });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

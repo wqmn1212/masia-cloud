@@ -121,6 +121,6 @@ ${JSON.stringify(ctx, null, 2)}`,
     await svc.entities.QCPrecheck.update(rec.id, { items: [...(rec.items || []), ...added], ai_status: 'DONE', ai_ran_at: new Date().toISOString(), ai_input_hash: inputHash, ai_error: '' });
     return Response.json({ ok: true, added: added.length });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

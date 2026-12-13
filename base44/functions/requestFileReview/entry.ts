@@ -65,6 +65,6 @@ export default async function (req: Request) {
     } catch (_e) { /* 알림 실패가 요청을 막지 않는다 */ }
     return Response.json({ ok: true, review_id: review.id, sent });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

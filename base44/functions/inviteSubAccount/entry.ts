@@ -83,6 +83,6 @@ export default async function(req) {
     await adminAudit(base44.asServiceRole, user, { action: 'invite.sub', tenant_id: targetTenantId, target: { email: normalizedEmail }, summary: `팀원 초대: ${normalizedEmail}` });
     return Response.json({ ok: true, pending: true, password_setup: passwordSetup });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

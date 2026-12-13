@@ -57,6 +57,6 @@ export default async function (req: Request) {
     }
     return Response.json({ ok: true, request: factoryView({ ...request, ...out.patch, ...(saved || {}) }, card, now.toISOString()) });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

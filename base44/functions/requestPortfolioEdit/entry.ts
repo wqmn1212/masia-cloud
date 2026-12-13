@@ -37,6 +37,6 @@ export default async function (req) {
     });
     return Response.json({ sent });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

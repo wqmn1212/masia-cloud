@@ -11,6 +11,6 @@ export default async function (req) {
     if (auth.error) return auth.error;
     return Response.json(await clientOverview(base44.asServiceRole, { user: auth.user, companyId: auth.companyId }));
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

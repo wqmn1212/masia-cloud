@@ -186,6 +186,6 @@ export default async function (req) {
       return await fail(String(e?.message || e).slice(0, 200), 502);
     }
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

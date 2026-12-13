@@ -34,6 +34,6 @@ export default async function (req: Request) {
     }
     return Response.json({ checked: due.length, published: results.filter((r) => r.status === 'published').length, results });
   } catch (e) {
-    return serverError(e);
+    return serverError(e, req);
   }
 }

@@ -80,6 +80,6 @@ export default async function (req: Request) {
     }
     return Response.json({ error: '잘못된 요청입니다.' }, { status: 400 });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

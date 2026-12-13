@@ -64,6 +64,6 @@ export default async function (req: Request) {
     for (const o of included) totals[o.currency] = (totals[o.currency] || 0) + o.quantity * o.unit_price;
     return Response.json({ ok: true, quotation_id: created.id, card_title: card.title || '', factory_name: record.factory_name, items: included.length, optional_items: options.length - included.length, cost_totals: totals, margin_rule: { default_pct: rule.default_pct, min_pct: rule.min_pct, label: rule.default_label }, next: '견적 화면에서 기준 마진·수수료·환율을 확인해 저장한 뒤, 견적 탭 위 "견적 승인 · 고객 발송"에서 검토를 요청하세요.' });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

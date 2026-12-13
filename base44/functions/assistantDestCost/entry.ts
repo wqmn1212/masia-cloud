@@ -118,6 +118,6 @@ export default async function (req: Request) {
 
     return Response.json({ error: 'action 은 find · parse · apply 중 하나입니다' }, { status: 400 });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

@@ -144,6 +144,6 @@ export default async function (req) {
         : null,
     });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

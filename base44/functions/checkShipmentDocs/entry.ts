@@ -87,6 +87,6 @@ Deno.serve(async (req) => {
     }
     return Response.json({ checked: list.length, sent });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 });

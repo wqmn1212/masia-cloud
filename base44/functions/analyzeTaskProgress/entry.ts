@@ -79,6 +79,6 @@ ${JSON.stringify(ctx, null, 2)}`,
       counts: { meetings: meetings.length, tasks: items.length, emails: proposals.length },
     });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

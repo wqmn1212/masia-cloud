@@ -30,6 +30,6 @@ export default async function (req) {
       rate_date: latest?.rate_date || null,
     });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

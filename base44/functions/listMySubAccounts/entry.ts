@@ -24,6 +24,6 @@ export default async function(req) {
     const pending = await base44.asServiceRole.entities.PendingInvitation.filter({ tenant_id: tenantId, account_tier: accountTier, claimed: false });
     return Response.json({ members, subs: members, pending, tenant_type: tenant.tenant_type || 'internal' });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

@@ -654,6 +654,6 @@ ${briefText(concept.questions)}
     const saved = await svc.entities.ProtoConcept.update(concept.id, { mold, last_request_id: rid });
     return Response.json({ concept: saved, link });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

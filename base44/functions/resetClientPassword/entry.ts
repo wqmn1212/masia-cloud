@@ -34,6 +34,6 @@ export default async function (req) {
     await adminAudit(base44.asServiceRole, user, { action: 'password.reset', target: users?.[0] || { email: target }, summary: `비밀번호 재설정 메일: ${target}` });
     return Response.json({ ok: true, email: target });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

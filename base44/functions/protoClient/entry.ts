@@ -163,6 +163,6 @@ export default async function (req: Request) {
     await notifyUsers(svc, await internalUsersOfTenant(svc, p.tenant_id), { type: 'proto_client_reply', title: `[고객] ${p.title} ${tell.split(' — ')[0]}`, body: `${by.by}: ${tell}`, link: `/prototypes/${p.id}/develop?step=test`, task_card_id: card.id, card_title: card.title }).catch(() => 0);
     return Response.json({ ok: true, project: clientView({ ...p, client_review: review }) });
   } catch (e) {
-    return serverError(e);
+    return serverError(e, req);
   }
 }

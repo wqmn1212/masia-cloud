@@ -1,0 +1,47 @@
+{
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "system_health_digest",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "system_health_digest": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "systemHealth",
+            "args": {
+              "action": "digest"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "시스템 상태 요약",
+            "description": "매일 08:20 KST, 지난 24시간 서버 오류와 백업 상태를 master 에게 메일로 보냅니다 (오류가 없고 백업이 정상이면 보내지 않음)"
+          }
+        }
+      }
+    ]
+  },
+  "description": "매일 08:20 KST, 지난 24시간 서버 오류와 백업 상태를 master 에게 메일로 보냅니다 (오류가 없고 백업이 정상이면 보내지 않음)",
+  "name": "시스템 상태 요약",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "20 8 * * *",
+      "one_time_date": null,
+      "timezone": "Asia/Seoul",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  }
+}

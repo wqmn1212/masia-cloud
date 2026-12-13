@@ -53,6 +53,6 @@ export default async function (req: Request) {
     }
     return Response.json({ checked: stages.length, reminded, overdue });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

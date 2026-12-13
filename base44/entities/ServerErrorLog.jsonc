@@ -1,0 +1,56 @@
+{
+  "name": "ServerErrorLog",
+  "type": "object",
+  "properties": {
+    "fn": {
+      "type": "string",
+      "description": "서버 함수 이름"
+    },
+    "message": {
+      "type": "string",
+      "description": "오류 문구 (앞 500자)"
+    },
+    "status": {
+      "type": "number",
+      "description": "돌려준 HTTP 상태"
+    },
+    "day": {
+      "type": "string",
+      "description": "KST 날짜 (YYYY-MM-DD)"
+    },
+    "at": {
+      "type": "string",
+      "description": "발생 시각 (ISO)"
+    },
+    "alerted": {
+      "type": "boolean",
+      "description": "이 오류로 즉시 알림 메일을 보냈는지"
+    }
+  },
+  "required": [
+    "fn",
+    "at"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "data.account_tier": "system"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "data.account_tier": "master"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "data.account_tier": "system"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "data.account_tier": "system"
+      }
+    }
+  }
+}

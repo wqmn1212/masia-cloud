@@ -559,6 +559,6 @@ export default async function (req) {
 
     return await runAction();
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

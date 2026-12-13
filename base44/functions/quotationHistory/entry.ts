@@ -70,6 +70,6 @@ export default async function(req) {
     await base44.entities.Quotation.update(quotation_id, patch);
     return Response.json({ saved: true, archived: fields.length > 0 });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

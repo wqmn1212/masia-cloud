@@ -128,6 +128,6 @@ export default async function (req) {
 
     return Response.json({ ok: true, tenant_id: tenant.id, company_id: company.id, invited });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }
