@@ -1,6 +1,9 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { serverError } from '../../shared/serverError.ts';
 import { editableFields, restrictedFields, changedFields, historyVersion } from '../../shared/quotationHistory.ts';
+import { quoteUsdFields } from '../../shared/quoteAmount.ts';
+
+const AMOUNT_KEYS = new Set(['final_total', 'final_currency', 'rounding_version', 'final_client_price', 'final_price_usd', 'exchange_rate_usd_cny', 'exchange_rate_usd', 'exchange_rate_krw']);
 
 const APPROVER_ONLY_STATUS = ['APPROVED', 'SENT'];
 const APPROVAL_FIELDS = ['review_requested_at', 'review_requested_by_id', 'review_requested_by_name', 'review_note', 'review_rejected_reason', 'approved_at', 'approved_by_id', 'approved_by_name', 'sent_at'];
@@ -24,6 +27,7 @@ export default async function(req) {
         const card = await base44.asServiceRole.entities.TaskCard.get(record.card_id).catch(() => null);
         if (!card || (user.account_tier !== 'master' && card.tenant_id !== user.tenant_id)) return Response.json({ error: '이 업무 카드에 견적을 등록할 권한이 없습니다.' }, { status: 403 });
       }
+      Object.assign(record, quoteUsdFields(record)); // 보고·정산용 달러 금액 (base44/shared/quoteAmount.ts)
       const created = await base44.asServiceRole.entities.Quotation.create(record);
       return Response.json(created);
     }
@@ -67,6 +71,11 @@ export default async function(req) {
     }
     const fresh = await base44.entities.Quotation.get(quotation_id);
     if (fresh.updated_date !== expected_updated_date) return Response.json({ error: '다른 변경이 먼저 저장되었습니다. 새로고침 후 다시 수정해주세요.' }, { status: 409 });
+    // 금액이 바뀌면 달러 금액을 같은 규칙으로 다시 남긴다 (직원(sub)은 금액 필드를 못 고치므로 해당 없음)
+    if (user.account_tier !== 'sub' && Object.keys(patch).some((k) => AMOUNT_KEYS.has(k))) {
+      const full = await base44.asServiceRole.entities.Quotation.get(quotation_id);
+      Object.assign(patch, quoteUsdFields({ ...full, ...patch }));
+    }
     await base44.entities.Quotation.update(quotation_id, patch);
     return Response.json({ saved: true, archived: fields.length > 0 });
   } catch (error) {

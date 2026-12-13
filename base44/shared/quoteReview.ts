@@ -1,3 +1,4 @@
+import { quoteAmount } from './quoteAmount.ts';
 // 견적 승인: 고객에게 보내기 전 요약(고객 금액·원가·마진)과 확인 항목, 보낼 수 있는 상태, 관리자 승인함 목록.
 // 서버 함수 quoteApproval 이 쓰고, 화면은 그 결과를 그대로 보여 준다. 검산: npm run check:quote-approval
 export const MIN_MARGIN_PCT = 10;
@@ -17,8 +18,8 @@ const addDays = (ymd: string, d: number) => new Date(Date.parse(ymd) + d * DAY).
 
 // 저장된 견적의 고객 금액 (견적 통화)
 export function clientTotal(q: any) {
-  if (q.rounding_version === 2 && q.final_total != null) return { amount: num(q.final_total), currency: q.final_currency || 'USD' };
-  return { amount: num(q.final_client_price), currency: num(q.exchange_rate_usd_cny) > 0 ? 'USD' : 'CNY' };
+  const a = quoteAmount(q);
+  return { amount: num(a.total), currency: a.currency };
 }
 
 // 고객 금액·원가·마진 (수수료 포함 총 마진, 원가에 얹은 비율: (고객 금액 − 원가) ÷ 원가). 물류비 별도 견적은 양쪽에서 물류비를 뺀다. 선택 사양은 빼고 센다

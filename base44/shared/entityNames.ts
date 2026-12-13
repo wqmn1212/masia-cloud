@@ -43,6 +43,7 @@ export const ENTITY_NAMES: string[] = [
   'LogisticsRate',
   'MachineCategory',
   'MachineTemplate',
+  'MaintenanceReport',
   'ManufacturingLead',
   'MarketingMetric',
   'MarketingPost',

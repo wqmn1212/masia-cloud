@@ -13,6 +13,7 @@ import { buildStandardContract } from '@/lib/contractTemplate';
 import { addEsignClause, buildServiceContract, buildSupplyContract, defaultContractType } from '@/lib/esignContracts';
 import { generateContractPDF } from '@/lib/generateContractPDF';
 import { templateFields, templateForCompany, templateOf } from '@/lib/contractTemplates';
+import { quoteAmount } from '@/lib/quoteAmount';
 
 const EMPTY_FORM = {
   id: null,
@@ -112,7 +113,7 @@ export default function Contracts() {
         contract_title: prev.contract_title || (tpl ? tpl.title(tf) : `${q.client_name || ''} ${q.quote_title || q.product_name || ''} ${TITLE_SUFFIX[type]}`.trim()),
         client_name: q.client_name || prev.client_name,
         factory_name: q.factory_name || prev.factory_name,
-        amount_usd: q.final_price_usd ?? prev.amount_usd,
+        amount_usd: quoteAmount(q).usd ?? prev.amount_usd,
       };
     });
   };
@@ -153,7 +154,7 @@ export default function Contracts() {
       contract_title: prev.contract_title || `${q.client_name || ''} ${q.quote_title || q.product_name || ''} ${TITLE_SUFFIX[prev.contract_type] || ''}`.trim(),
       client_name: q.client_name || prev.client_name,
       factory_name: q.factory_name || prev.factory_name,
-      amount_usd: q.final_price_usd ?? prev.amount_usd,
+      amount_usd: quoteAmount(q).usd ?? prev.amount_usd,
       body: prev.contract_type === 'TRIPARTITE' ? buildStandardContract(q, { contractDate: prev.contract_date }) : buildSupplyContract(q, { clientName: q.client_name || prev.client_name, contractDate: prev.contract_date }),
     }));
     toast({ title: '견적서 정보로 계약서 초안을 생성했습니다.' });

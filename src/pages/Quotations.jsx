@@ -22,6 +22,7 @@ import MarginRulesPanel from '@/components/quotation/MarginRulesPanel';
 import { quotePriceLabel, calculateQuote } from '@/components/quotation/quoteCurrency';
 import saveBilingualQuotation from '@/lib/saveBilingualQuotation';
 import { findDailyQuotationRates } from '@/lib/quotationRates';
+import { quoteUsdFields } from '@/lib/quoteAmount';
 
 const CATEGORY_LABELS = {
   DRIP_BAG: '드립백 포장기',
@@ -110,7 +111,7 @@ export default function Quotations() {
   }, [form.machine_category, qcLogs]);
 
   const createMutation = useMutation({
-    mutationFn: (data) => saveBilingualQuotation({ ...data, final_currency: 'USD', final_price_usd: data.final_client_price, rounding_version: 2, final_total: data.final_client_price, auto_total: data.final_client_price, price_lines: calculateQuote({ ...data, final_currency: 'USD', quote_options: [], factory_cost_currency: 'CNY', logistics_cost_currency: 'CNY' }).lines, exchange_rate_usd: Number(data.exchange_rate_usd), exchange_rate_usd_cny: Number(data.exchange_rate_usd_cny), tenant_id: me?.tenant_id }),
+    mutationFn: (data) => { const q = { ...data, final_currency: 'USD', final_price_usd: data.final_client_price, rounding_version: 2, final_total: data.final_client_price, auto_total: data.final_client_price, price_lines: calculateQuote({ ...data, final_currency: 'USD', quote_options: [], factory_cost_currency: 'CNY', logistics_cost_currency: 'CNY' }).lines, exchange_rate_usd: Number(data.exchange_rate_usd), exchange_rate_usd_cny: Number(data.exchange_rate_usd_cny), tenant_id: me?.tenant_id }; return saveBilingualQuotation({ ...q, ...quoteUsdFields(q) }); },
     onSuccess: (saved) => {
       queryClient.invalidateQueries({ queryKey: ['quotations'] });
       setCreateOpen(false);

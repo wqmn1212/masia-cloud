@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { serverError } from '../../shared/serverError.ts';
+import { quoteAmount } from '../../shared/quoteAmount.ts';
 
 // AI 비서용 초안 만들기. 고객에게는 아무것도 나가지 않는다 (공개·서명 요청은 직원이 화면에서).
 //  kind 'comparison' — 카드 견적으로 견적 비교표 초안. 줄 맞추기·금액 계산은 직원이 비교표를 열 때 화면이 한다.
@@ -61,7 +62,7 @@ export default async function (req: Request) {
         contract_title: `${clientName} ${ag ? '' : `${q.quote_title || q.product_name || ''} `}${TITLE[type as keyof typeof TITLE]}`.replace(/\s+/g, ' ').trim(),
         client_name: clientName, client_id: ag?.company_id || q?.client_id || card?.client_id || '', card_id: card?.id || '',
         quotation_id: q?.id || '', service_agreement_id: ag?.id || '', factory_name: q?.factory_name || '',
-        amount_usd: q?.final_price_usd ?? undefined, contract_date: new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10),
+        amount_usd: q ? (quoteAmount(q).usd ?? undefined) : undefined, contract_date: new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10),
       });
       return Response.json({
         ok: true, contract_id: contract.id, title: contract.contract_title, contract_type: type, link: `${APP()}/contracts?contract=${contract.id}`,

@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { Plus, Save, TrendingUp, DollarSign } from 'lucide-react';
 import SettlementQuotePicker from './SettlementQuotePicker';
 import SettlementQuoteLines from './SettlementQuoteLines';
+import { quoteAmount } from '@/lib/quoteAmount';
 
 const STATUS_META = {
   PENDING:           { label: '대기 중',         color: 'bg-muted text-muted-foreground' },
@@ -93,6 +94,7 @@ export default function SettlementTab({ card, user }) {
   // 선택한 견적서 금액을 그대로 정산 기준으로 채운다
   const pickQuote = (ids, quotes) => {
     const sum = (k) => quotes.reduce((s, q) => s + (Number(q[k]) || 0), 0);
+    const usdSum = quotes.reduce((s, q) => s + (quoteAmount(q).usd || 0), 0);
     const q = quotes[0];
     setForm(f => ({
       ...f,
@@ -108,10 +110,10 @@ export default function SettlementTab({ card, user }) {
         total_usd: Number(o.total_usd) || 0,
       }))),
       quotation_id: ids[0] || '',
-      quote_amount_usd: sum('final_price_usd'),
-      client_to_factory_usd: sum('final_price_usd'),
+      quote_amount_usd: usdSum,
+      client_to_factory_usd: usdSum,
       factory_base_cost_usd: sum('options_total_usd'),
-      actual_margin_rmb: Number(quotes.reduce((s, x) => s + ((Number(x.final_price_usd) || 0) - (Number(x.options_total_usd) || 0)) * (Number(x.exchange_rate_usd_cny) || 7.2), 0).toFixed(2)),
+      actual_margin_rmb: Number(quotes.reduce((s, x) => s + ((quoteAmount(x).usd || 0) - (Number(x.options_total_usd) || 0)) * (Number(x.exchange_rate_usd_cny) || 7.2), 0).toFixed(2)),
       exchange_rate: q?.exchange_rate_usd_cny || f.exchange_rate,
       incoterms: ['EXW', 'FOB_SHANGHAI', 'FOB_GUANGZHOU', 'CIF'].includes(q?.incoterms) ? q.incoterms : f.incoterms,
       machine_description: f.machine_description || quotes.map(x => x.product_name).filter(Boolean).join(' + '),
