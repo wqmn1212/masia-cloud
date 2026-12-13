@@ -88,7 +88,7 @@
     "check:real-mold": "node --import ./scripts/alias/register.mjs --import ./scripts/realmold/register.mjs scripts/check-real-mold.mjs"
   },
   "dependencies": {
-    "@base44/sdk": "^0.8.65",
+    "@base44/sdk": "^0.8.66",
     "@base44/vite-plugin": "^1.0.56",
     "@hello-pangea/dnd": "^17.0.0",
     "@hookform/resolvers": "^4.1.2",
