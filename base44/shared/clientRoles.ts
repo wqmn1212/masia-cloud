@@ -1,3 +1,4 @@
+import { quoteAmount as readQuoteAmount } from './quoteAmount.ts';
 // 고객사 역할과 사내 결재 공용 규칙 (2단계 C).
 // 역할·결재 규칙은 고객이 직접 쓸 수 없는 Company 레코드(client_roles · approval_rules)에 서버만 쓴다.
 // User 레코드는 본인이 고칠 수 있으므로 역할을 두지 않는다.
@@ -140,7 +141,6 @@ export function notificationAudience(company: any, users: any[], type: string) {
 // 견적서 총액과 통화 (결재 금액 기준용 근사값 — 고객 화면 금액은 getQuotationPresentation 이 계산)
 export function quoteAmount(q: any): { amount: number | null; currency: string; fx: any } {
   const fx = { usd_krw: Number(q?.exchange_rate_krw) || null, usd_cny: Number(q?.exchange_rate_usd_cny) || null };
-  if (q?.rounding_version === 2 && q?.final_total != null) return { amount: Number(q.final_total), currency: ['CNY', 'KRW'].includes(q.final_currency) ? q.final_currency : 'USD', fx };
-  const usd = Number(q?.final_client_price) || Number(q?.final_price_usd) || 0;
-  return { amount: usd > 0 ? usd : null, currency: 'USD', fx };
+  const a = readQuoteAmount(q);
+  return { amount: a.total && a.total > 0 ? a.total : null, currency: a.currency, fx };
 }

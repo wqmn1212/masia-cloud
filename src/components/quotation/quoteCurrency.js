@@ -1,3 +1,4 @@
+import { quoteAmount } from '../../lib/quoteAmount.js';
 export const isUsdQuote = (quote) => Number(quote.exchange_rate_usd_cny) > 0;
 
 // 통화별 표기 단위: USD $0.01 · CNY ¥0.1 · KRW ₩1
@@ -180,8 +181,8 @@ export const formatPercent = (v) => {
 
 // 저장된 견적의 최종 금액(견적 통화 기준)
 export function quoteTotal(quote) {
-  if (quote.rounding_version === 2 && quote.final_total != null) return { amount: Number(quote.final_total), currency: quote.final_currency || 'USD' };
-  return { amount: Number(quote.final_client_price || 0), currency: isUsdQuote(quote) ? 'USD' : 'CNY', legacy: true };
+  const a = quoteAmount(quote);
+  return a.era === 'final' ? { amount: a.total, currency: a.currency } : { amount: a.total || 0, currency: a.currency, legacy: true };
 }
 
 export function quotePriceLabel(quote) {

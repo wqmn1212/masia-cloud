@@ -27,6 +27,7 @@
     "check:qc-precheck": "node scripts/check-qc-precheck.mjs",
     "check:quote-compare": "node scripts/check-quote-compare.mjs",
     "check:quote-margin": "node scripts/check-quote-margin.mjs",
+    "check:quote-amount": "node --import ./scripts/fnmock/register.mjs scripts/check-quote-amount.mjs",
     "check:system-health": "node --import ./scripts/fnmock/register.mjs scripts/check-system-health.mjs",
     "check:security": "node --import ./scripts/fnmock/register.mjs scripts/check-security.mjs",
     "check:order-cost": "node scripts/check-order-cost.mjs",

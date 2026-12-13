@@ -1,3 +1,4 @@
+import { quoteAmount } from './quoteAmount.ts';
 // 카드당 1건의 정산 원장(FinancialLedger)을 입금 확인 상태에 맞춰 자동 생성·갱신한다.
 const LEDGER_INCOTERMS = ['EXW', 'FOB_SHANGHAI', 'FOB_GUANGZHOU', 'CIF'];
 const QUOTE_PRIORITY = ['ACCEPTED', 'SENT', 'APPROVED', 'REVIEW', 'DRAFT'];
@@ -20,7 +21,7 @@ function amountsFromQuote(quote) {
   if (!quote) return {};
   const rate = num(quote.exchange_rate_usd_cny);
   const toUsd = (cny) => (rate > 0 ? cny / rate : 0);
-  const sale = num(quote.final_price_usd) || toUsd(num(quote.final_client_price));
+  const sale = quoteAmount(quote).usd || 0;
   const cost = num(quote.options_total_usd) || toUsd(num(quote.factory_total_cost));
   const result = {
     client_to_factory_usd: round(sale),

@@ -34,6 +34,7 @@ import QuoteComparisonPanel from '@/components/taskcard/quotecompare/QuoteCompar
 import createQuotation from '@/lib/createQuotation';
 import QuoteTermsFields from '@/components/quotation/QuoteTermsFields';
 import QuoteImportDialog from '@/components/quotation/QuoteImportDialog';
+import { quoteUsdFields } from '@/lib/quoteAmount';
 
 const STATUS_META = {
   DRAFT:    { label: '초안',     color: 'bg-muted text-muted-foreground' },
@@ -351,6 +352,8 @@ export default function QuotationTab({ card, user }) {
       logistics_destination: form.logistics_destination || '',
       logistics_total: quoteCalc.logisticsTotal,
     };
+    // 보고·정산용 달러 금액을 같은 규칙으로 함께 남긴다 (base44/shared/quoteAmount.ts)
+    Object.assign(payload, quoteUsdFields(payload));
     if (editingId) {
       updateMutation.mutate({ quote: editingQuote, data: payload });
     } else {

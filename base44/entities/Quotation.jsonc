@@ -4,36 +4,36 @@
   "properties": {
     "tenant_id": {
       "type": "string",
-      "description": "\uc18c\uc18d \ud300 ID (\ub370\uc774\ud130 \uaca9\ub9ac \ud0a4)"
+      "description": "소속 팀 ID (데이터 격리 키)"
     },
     "card_id": {
       "type": "string",
-      "description": "\uc5f0\uacb0\ub41c TaskCard ID"
+      "description": "연결된 TaskCard ID"
     },
     "factory_id": {
       "type": "string",
-      "description": "\uacf5\uc7a5 ID"
+      "description": "공장 ID"
     },
     "factory_name": {
       "type": "string",
-      "description": "\uacf5\uc7a5\uba85 (\ub0b4\ubd80\uc6a9 \u2014 \uace0\uac1d PDF \ubbf8\ub178\ucd9c)"
+      "description": "공장명 (내부용 — 고객 PDF 미노출)"
     },
     "client_id": {
       "type": "string",
-      "description": "\uace0\uac1d\uc0ac Company ID \u2014 client \uacc4\uc815\uc758 User.company_id \uc640 \ub9e4\uce6d\ub418\ub294 \uc2a4\ucf54\ud504 \ud0a4"
+      "description": "고객사 Company ID — client 계정의 User.company_id 와 매칭되는 스코프 키"
     },
     "client_name": {
       "type": "string",
-      "description": "\uace0\uac1d\uc0ac\uba85"
+      "description": "고객사명"
     },
     "client_published_at": {
       "type": "string",
       "format": "date-time",
-      "description": "\uace0\uac1d \ud3ec\ud138 \uacf5\uac1c \uc2dc\uc810. \uac12\uc774 \uc5c6\uc73c\uba74 \uace0\uac1d\uc5d0\uac8c \ub178\ucd9c\ub418\uc9c0 \uc54a\ub294\ub2e4"
+      "description": "고객 포털 공개 시점. 값이 없으면 고객에게 노출되지 않는다"
     },
     "machine_template_id": {
       "type": "string",
-      "description": "\uc7a5\ube44 \ud15c\ud50c\ub9bf ID"
+      "description": "장비 템플릿 ID"
     },
     "machine_category": {
       "type": "string",
@@ -43,7 +43,7 @@
         "DESKTOP_LABELER",
         "TUBE_SEALER"
       ],
-      "description": "\uc7a5\ube44 \uce74\ud14c\uace0\ub9ac"
+      "description": "장비 카테고리"
     },
     "incoterms": {
       "type": "string",
@@ -62,7 +62,7 @@
         "FOB_SHANGHAI",
         "FOB_GUANGZHOU"
       ],
-      "description": "\uc778\ucf54\ud140\uc988 (Incoterms 2020)"
+      "description": "인코텀즈 (Incoterms 2020)"
     },
     "settlement_route": {
       "type": "string",
@@ -71,7 +71,7 @@
         "CLIENT_TO_AEGIS"
       ],
       "default": "CLIENT_TO_AEGIS",
-      "description": "\uc815\uc0b0 \uacbd\ub85c"
+      "description": "정산 경로"
     },
     "quote_issuer": {
       "type": "string",
@@ -80,39 +80,39 @@
         "FACTORY"
       ],
       "default": "AEGIS",
-      "description": "\uacac\uc801\uc11c \ubc1c\ud589 \uba85\uc758"
+      "description": "견적서 발행 명의"
     },
     "quote_title": {
       "type": "string",
-      "description": "\uacac\uc801\uc11c \uc81c\ubaa9"
+      "description": "견적서 제목"
     },
     "product_name": {
       "type": "string",
-      "description": "\uc81c\ud488\uba85"
+      "description": "제품명"
     },
     "model_name": {
       "type": "string",
-      "description": "\ubaa8\ub378\uba85"
+      "description": "모델명"
     },
     "product_image_url": {
       "type": "string",
-      "description": "\uc81c\ud488 \uc0ac\uc9c4 URL (PDF \ud45c\uc2dc)"
+      "description": "제품 사진 URL (PDF 표시)"
     },
     "remarks": {
       "type": "string",
-      "description": "\ube44\uace0 (PDF \ud45c\uc2dc)"
+      "description": "비고 (PDF 표시)"
     },
     "advance_payment_percent": {
       "type": "number",
-      "description": "\uc120\uae08 %"
+      "description": "선금 %"
     },
     "balance_payment_percent": {
       "type": "number",
-      "description": "\uc794\uae08 %"
+      "description": "잔금 %"
     },
     "shipping_days": {
       "type": "number",
-      "description": "\ucd9c\ud558\uc77c (\ubc1c\uc8fc \uc2dc\uc810\uc73c\ub85c\ubd80\ud130 N\uc77c)"
+      "description": "출하일 (발주 시점으로부터 N일)"
     },
     "final_currency": {
       "type": "string",
@@ -122,35 +122,35 @@
         "KRW"
       ],
       "default": "USD",
-      "description": "\uace0\uac1d PDF \ucd5c\uc885 \uba54\uc778 \ud45c\uc2dc \ud1b5\ud654"
+      "description": "고객 PDF 최종 메인 표시 통화"
     },
     "cargo_length_cm": {
       "type": "number",
-      "description": "\ud3ec\uc7a5 \uae30\uc900 \uac00\ub85c (cm)"
+      "description": "포장 기준 가로 (cm)"
     },
     "cargo_width_cm": {
       "type": "number",
-      "description": "\ud3ec\uc7a5 \uae30\uc900 \uc138\ub85c (cm)"
+      "description": "포장 기준 세로 (cm)"
     },
     "cargo_height_cm": {
       "type": "number",
-      "description": "\ud3ec\uc7a5 \uae30\uc900 \ub192\uc774 (cm)"
+      "description": "포장 기준 높이 (cm)"
     },
     "cargo_weight_kg": {
       "type": "number",
-      "description": "1\uac1c \uae30\uc900 \uc911\ub7c9 (kg)"
+      "description": "1개 기준 중량 (kg)"
     },
     "cargo_quantity": {
       "type": "number",
-      "description": "\ud3ec\uc7a5 \uac1c\uc218"
+      "description": "포장 개수"
     },
     "cargo_cbm": {
       "type": "number",
-      "description": "\ucd1d \ubd80\ud53c (CBM, \uc790\ub3d9 \uacc4\uc0b0)"
+      "description": "총 부피 (CBM, 자동 계산)"
     },
     "cargo_chargeable_kg": {
       "type": "number",
-      "description": "\uacfc\uae08 \uc911\ub7c9"
+      "description": "과금 중량"
     },
     "shipping_mode": {
       "type": "string",
@@ -161,7 +161,7 @@
         "AIR",
         "EXPRESS"
       ],
-      "description": "\uc6b4\uc1a1 \ubc29\uc2dd"
+      "description": "운송 방식"
     },
     "shipping_term": {
       "type": "string",
@@ -173,15 +173,15 @@
         "DAP",
         "DDP"
       ],
-      "description": "\ubb3c\ub958\ube44 \uc0b0\uc815 \uc6b4\uc1a1 \uc870\uac74 (D2D = DDP)"
+      "description": "물류비 산정 운송 조건 (D2D = DDP)"
     },
     "logistics_estimated_usd": {
       "type": "number",
-      "description": "\uc790\ub3d9 \ucd94\uc815 \ubb3c\ub958\ube44 \ud569\uacc4 (USD)"
+      "description": "자동 추정 물류비 합계 (USD)"
     },
     "logistics_estimate_lines": {
       "type": "array",
-      "description": "\ubb3c\ub958\ube44 \ucd94\uc815 \uc138\ubd80 \ub0b4\uc5ed",
+      "description": "물류비 추정 세부 내역",
       "items": {
         "type": "object",
         "properties": {
@@ -197,41 +197,41 @@
     "logistics_separate": {
       "type": "boolean",
       "default": false,
-      "description": "\ubb3c\ub958\ube44\ub97c \uacac\uc801 \ud569\uacc4\uc5d0 \ub123\uc9c0 \uc54a\uace0 \ubcc4\ub3c4 \ud45c\uc2dc"
+      "description": "물류비를 견적 합계에 넣지 않고 별도 표시"
     },
     "logistics_origin": {
       "type": "string",
-      "description": "\ubcc4\ub3c4 \ubb3c\ub958\ube44 \ucd9c\ubc1c\uc9c0 (\uc9c1\uc811 \uc785\ub825)"
+      "description": "별도 물류비 출발지 (직접 입력)"
     },
     "logistics_destination": {
       "type": "string",
-      "description": "\ubcc4\ub3c4 \ubb3c\ub958\ube44 \ub3c4\ucc29\uc9c0 (\uc9c1\uc811 \uc785\ub825)"
+      "description": "별도 물류비 도착지 (직접 입력)"
     },
     "logistics_total": {
       "type": "number",
-      "description": "\ubcc4\ub3c4 \ubb3c\ub958\ube44 \uae08\uc561 (\uacac\uc801 \ud1b5\ud654, \uc62c\ub9bc \ud655\uc815\uac12)"
+      "description": "별도 물류비 금액 (견적 통화, 올림 확정값)"
     },
     "quote_options": {
       "type": "array",
-      "description": "\uc81c\ud488 \uc635\uc158/\uc138\ubd80 \ud56d\ubaa9 \ub9ac\uc2a4\ud2b8 (\ud1b5\ud654\ubcc4 \uc785\ub825, USD \ud658\uc0b0 \uc800\uc7a5)",
+      "description": "제품 옵션/세부 항목 리스트 (통화별 입력, USD 환산 저장)",
       "items": {
         "type": "object",
         "properties": {
           "option_name": {
             "type": "string",
-            "description": "\uc635\uc158/\ud56d\ubaa9\uba85"
+            "description": "옵션/항목명"
           },
           "specification": {
             "type": "string",
-            "description": "\uc138\ubd80 \uc0ac\uc591"
+            "description": "세부 사양"
           },
           "quantity": {
             "type": "number",
-            "description": "\uc218\ub7c9"
+            "description": "수량"
           },
           "unit_price": {
             "type": "number",
-            "description": "\ub2e8\uac00 (\uc785\ub825 \ud1b5\ud654 \uae30\uc900)"
+            "description": "단가 (입력 통화 기준)"
           },
           "currency": {
             "type": "string",
@@ -240,39 +240,39 @@
               "CNY",
               "KRW"
             ],
-            "description": "\ub2e8\uac00 \uc785\ub825 \ud1b5\ud654"
+            "description": "단가 입력 통화"
           },
           "margin_percent": {
             "type": "number",
-            "description": "\ud56d\ubaa9\ubcc4 \ub9c8\uc9c4\uc728 (%)"
+            "description": "항목별 마진율 (%)"
           },
           "unit_price_usd": {
             "type": "number",
-            "description": "(\ub808\uac70\uc2dc) \ub2e8\uac00 USD"
+            "description": "(레거시) 단가 USD"
           },
           "total_usd": {
             "type": "number",
-            "description": "\uae08\uc561 (USD \ud658\uc0b0, \ub9c8\uc9c4 \ubbf8\ud3ec\ud568 \uc6d0\uac00)"
+            "description": "금액 (USD 환산, 마진 미포함 원가)"
           },
           "option_name_cn": {
             "type": "string",
-            "description": "\uacf5\uc7a5 \uacac\uc801\uc11c\uc758 \uc911\uad6d\uc5b4 \ud488\ubaa9\uba85 (\ub0b4\ubd80 \ucc38\uace0, \uace0\uac1d PDF \ubbf8\ud45c\uc2dc)"
+            "description": "공장 견적서의 중국어 품목명 (내부 참고, 고객 PDF 미표시)"
           },
           "specification_cn": {
             "type": "string",
-            "description": "\uacf5\uc7a5 \uacac\uc801\uc11c\uc758 \uc911\uad6d\uc5b4 \uc0ac\uc591 (\ub0b4\ubd80 \ucc38\uace0)"
+            "description": "공장 견적서의 중국어 사양 (내부 참고)"
           },
           "unit_label": {
             "type": "string",
-            "description": "\uc218\ub7c9 \ub2e8\uc704 (\ub300\u00b7\uc138\ud2b8\u00b7\uac1c \ub4f1)"
+            "description": "수량 단위 (대·세트·개 등)"
           },
           "optional": {
             "type": "boolean",
-            "description": "\uc120\ud0dd \uc0ac\uc591: \ud569\uacc4\uc5d0 \ub123\uc9c0 \uc54a\uace0 \uacac\uc801\uc11c\uc5d0 \ub530\ub85c '\uc120\ud0dd \uc0ac\uc591'\uc73c\ub85c \ud45c\uc2dc"
+            "description": "선택 사양: 합계에 넣지 않고 견적서에 따로 '선택 사양'으로 표시"
           },
           "lead_time": {
             "type": "string",
-            "description": "\uacf5\uc7a5 \uacac\uc801\uc11c\uc758 \uc904\ubcc4 \ub0a9\uae30 \uc6d0\ubb38"
+            "description": "공장 견적서의 줄별 납기 원문"
           }
         }
       },
@@ -323,7 +323,7 @@
     },
     "options_total_usd": {
       "type": "number",
-      "description": "\uc635\uc158 \ud569\uc0b0 \ucd1d\uc561 (USD) = \uacf5\uc7a5 \uc6d0\uac00",
+      "description": "옵션 합산 총액 (USD) = 공장 원가",
       "rls": {
         "read": {
           "$or": [
@@ -371,7 +371,7 @@
     },
     "final_price_usd": {
       "type": "number",
-      "description": "\ud56d\ubaa9\ubcc4 \ub9c8\uc9c4 + \uc218\uc218\ub8cc \ud3ec\ud568 \ucd5c\uc885 \uc81c\uc548\uac00 (USD)",
+      "description": "항목별 마진 + 수수료 포함 최종 제안가 (USD)",
       "rls": {
         "read": {
           "$or": [
@@ -417,9 +417,115 @@
         }
       }
     },
+    "final_total_usd": {
+      "type": "number",
+      "description": "달러 금액 (보고·정산·계약 기본값). 저장·이관 때 base44/shared/quoteAmount.ts 규칙으로 계산해 둔 값",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "data.account_tier": "master"
+              }
+            },
+            {
+              "$and": [
+                {
+                  "data.tenant_id": "{{user.data.tenant_id}}"
+                },
+                {
+                  "user_condition": {
+                    "data.account_tier": "service"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "write": {
+          "$or": [
+            {
+              "user_condition": {
+                "data.account_tier": "master"
+              }
+            },
+            {
+              "$and": [
+                {
+                  "data.tenant_id": "{{user.data.tenant_id}}"
+                },
+                {
+                  "user_condition": {
+                    "data.account_tier": "service"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "fx_rate_used": {
+      "type": "number",
+      "description": "final_total_usd 계산에 쓴 USD→CNY 환율 (없으면 비움)",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "data.account_tier": "master"
+              }
+            },
+            {
+              "$and": [
+                {
+                  "data.tenant_id": "{{user.data.tenant_id}}"
+                },
+                {
+                  "user_condition": {
+                    "data.account_tier": "service"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "write": {
+          "$or": [
+            {
+              "user_condition": {
+                "data.account_tier": "master"
+              }
+            },
+            {
+              "$and": [
+                {
+                  "data.tenant_id": "{{user.data.tenant_id}}"
+                },
+                {
+                  "user_condition": {
+                    "data.account_tier": "service"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "amount_era": {
+      "type": "string",
+      "enum": [
+        "final",
+        "usd",
+        "cny",
+        "empty"
+      ],
+      "description": "금액 저장 방식 (final: 확정 금액 / usd·cny: 옛 견적 final_client_price 의 통화 / empty)"
+    },
     "raw_file_url": {
       "type": "string",
-      "description": "\uc6d0\ubcf8 \ud30c\uc77c URL"
+      "description": "원본 파일 URL"
     },
     "ai_status": {
       "type": "string",
@@ -429,11 +535,11 @@
         "SUCCESS",
         "FAILED"
       ],
-      "description": "AI \ud30c\uc2f1 \uc0c1\ud0dc"
+      "description": "AI 파싱 상태"
     },
     "line_items": {
       "type": "array",
-      "description": "\uacac\uc801 \ud56d\ubaa9 \ub9ac\uc2a4\ud2b8",
+      "description": "견적 항목 리스트",
       "items": {
         "type": "object",
         "properties": {
@@ -463,7 +569,7 @@
     },
     "factory_total_cost": {
       "type": "number",
-      "description": "\uacf5\uc7a5 \uc6d0\uac00 (CNY \ud658\uc0b0 \uc800\uc7a5)",
+      "description": "공장 원가 (CNY 환산 저장)",
       "rls": {
         "read": {
           "$or": [
@@ -516,11 +622,11 @@
         "USD",
         "KRW"
       ],
-      "description": "\uacf5\uc7a5 \uc6d0\uac00 \uc785\ub825 \ud1b5\ud654"
+      "description": "공장 원가 입력 통화"
     },
     "logistics_cost": {
       "type": "number",
-      "description": "\ubb3c\ub958\ube44 (CNY \ud658\uc0b0 \uc800\uc7a5)",
+      "description": "물류비 (CNY 환산 저장)",
       "rls": {
         "read": {
           "$or": [
@@ -573,7 +679,7 @@
         "USD",
         "KRW"
       ],
-      "description": "\ubb3c\ub958\ube44 \uc785\ub825 \ud1b5\ud654"
+      "description": "물류비 입력 통화"
     },
     "masir_fee_type": {
       "type": "string",
@@ -581,7 +687,7 @@
         "PERCENT",
         "FIXED"
       ],
-      "description": "\ub9c8\uc2dc\uc544 \uc218\uc218\ub8cc \uc720\ud615",
+      "description": "마시아 수수료 유형",
       "rls": {
         "read": {
           "$or": [
@@ -629,7 +735,7 @@
     },
     "masir_fee_value": {
       "type": "number",
-      "description": "\ub9c8\uc2dc\uc544 \uc218\uc218\ub8cc \uac12 (% \ub610\ub294 CNY \uace0\uc815)",
+      "description": "마시아 수수료 값 (% 또는 CNY 고정)",
       "rls": {
         "read": {
           "$or": [
@@ -677,7 +783,7 @@
     },
     "masir_fee_amount_cny": {
       "type": "number",
-      "description": "\ub9c8\uc2dc\uc544 \uc218\uc218\ub8cc \uacc4\uc0b0 \uae08\uc561 (CNY)",
+      "description": "마시아 수수료 계산 금액 (CNY)",
       "rls": {
         "read": {
           "$or": [
@@ -725,7 +831,7 @@
     },
     "final_client_price": {
       "type": "number",
-      "description": "\uace0\uac1d \uc81c\uc548\uac00 (CNY)",
+      "description": "고객 제안가 (CNY)",
       "rls": {
         "read": {
           "$or": [
@@ -773,15 +879,15 @@
     },
     "rounding_version": {
       "type": "number",
-      "description": "2 = \ud1b5\ud654 \ub2e8\uc704 \ud488\ubaa9\ubcc4 \uc62c\ub9bc \uaddc\uce59 \uc801\uc6a9 \uacac\uc801"
+      "description": "2 = 통화 단위 품목별 올림 규칙 적용 견적"
     },
     "final_total": {
       "type": "number",
-      "description": "\uacac\uc801 \ud1b5\ud654(final_currency) \uae30\uc900 \ucd5c\uc885 \uae08\uc561 (\ud45c\uae30 \ub2e8\uc704\ub85c \ud655\uc815)"
+      "description": "견적 통화(final_currency) 기준 최종 금액 (표기 단위로 확정)"
     },
     "price_lines": {
       "type": "array",
-      "description": "\uace0\uac1d \ud45c\uc2dc\uc6a9 \ud488\ubaa9 \uae08\uc561 (\uacac\uc801 \ud1b5\ud654, \uc62c\ub9bc \ud655\uc815\uac12)",
+      "description": "고객 표시용 품목 금액 (견적 통화, 올림 확정값)",
       "items": {
         "type": "object",
         "properties": {
@@ -802,14 +908,14 @@
           },
           "unit_label": {
             "type": "string",
-            "description": "\uc218\ub7c9 \ub2e8\uc704"
+            "description": "수량 단위"
           }
         }
       }
     },
     "auto_total": {
       "type": "number",
-      "description": "\uc790\ub3d9 \uacc4\uc0b0 \ucd5c\uc885 \uae08\uc561 (\uacac\uc801 \ud1b5\ud654)",
+      "description": "자동 계산 최종 금액 (견적 통화)",
       "rls": {
         "read": {
           "$or": [
@@ -857,7 +963,7 @@
     },
     "manual_total": {
       "type": "number",
-      "description": "\uc9c1\uc811 \uc785\ub825\ud55c \ucd5c\uc885 \uae08\uc561 (\uacac\uc801 \ud1b5\ud654). \ube44\uc5b4 \uc788\uc73c\uba74 \uc790\ub3d9 \uacc4\uc0b0",
+      "description": "직접 입력한 최종 금액 (견적 통화). 비어 있으면 자동 계산",
       "rls": {
         "read": {
           "$or": [
@@ -905,7 +1011,7 @@
     },
     "manual_reason": {
       "type": "string",
-      "description": "\ucd5c\uc885 \uae08\uc561 \uc9c1\uc811 \uc785\ub825 \uc0ac\uc720",
+      "description": "최종 금액 직접 입력 사유",
       "rls": {
         "read": {
           "$or": [
@@ -954,19 +1060,19 @@
     "exchange_rate_date": {
       "type": "string",
       "format": "date",
-      "description": "\ud658\uc728 \uae30\uc900 \ub0a0\uc9dc"
+      "description": "환율 기준 날짜"
     },
     "exchange_rate_usd": {
       "type": "number",
-      "description": "\ub2f9\uc77c \ud658\uc728: 1 USD = ? KRW"
+      "description": "당일 환율: 1 USD = ? KRW"
     },
     "exchange_rate_usd_cny": {
       "type": "number",
-      "description": "\ub2f9\uc77c \uc9c1\uc811 \ud658\uc728: 1 USD = ? CNY"
+      "description": "당일 직접 환율: 1 USD = ? CNY"
     },
     "exchange_rate_krw": {
       "type": "number",
-      "description": "(\ub808\uac70\uc2dc) 1 CNY = ? KRW"
+      "description": "(레거시) 1 CNY = ? KRW"
     },
     "status": {
       "type": "string",
@@ -978,24 +1084,24 @@
         "ACCEPTED",
         "REJECTED"
       ],
-      "description": "\uacac\uc801 \uc0c1\ud0dc"
+      "description": "견적 상태"
     },
     "client_accepted_at": {
       "type": "string",
       "format": "date-time",
-      "description": "\uace0\uac1d\uc774 '\uc774 \uacac\uc801\uc73c\ub85c \uc9c4\ud589'\uc744 \ub204\ub978(\uacb0\uc7ac\uac00 \uc788\uc73c\uba74 \uacb0\uc7ac\uac00 \ub05d\ub09c) \uc2dc\uac01"
+      "description": "고객이 '이 견적으로 진행'을 누른(결재가 있으면 결재가 끝난) 시각"
     },
     "client_accepted_by_name": {
       "type": "string",
-      "description": "\uacac\uc801\uc744 \uc218\ub77d\ud55c \uace0\uac1d (\uacb0\uc7ac\uc790 \ud3ec\ud568)"
+      "description": "견적을 수락한 고객 (결재자 포함)"
     },
     "client_accept_note": {
       "type": "string",
-      "description": "\uacac\uc801 \uc218\ub77d \ub54c \uace0\uac1d \uba54\ubaa8"
+      "description": "견적 수락 때 고객 메모"
     },
     "optional_price_lines": {
       "type": "array",
-      "description": "\uc120\ud0dd \uc0ac\uc591 \uace0\uac1d \ud45c\uc2dc \uae08\uc561 (\ud569\uacc4 \ubbf8\ud3ec\ud568, \uacac\uc801 \ud1b5\ud654\u00b7\uc62c\ub9bc \ud655\uc815\uac12)",
+      "description": "선택 사양 고객 표시 금액 (합계 미포함, 견적 통화·올림 확정값)",
       "items": {
         "type": "object",
         "properties": {
@@ -1022,7 +1128,7 @@
     },
     "spec_table": {
       "type": "array",
-      "description": "\uc8fc\uc694 \uae30\uc220 \uc0ac\uc591\ud45c (\uacac\uc801\uc11c PDF '\uc8fc\uc694 \uc0ac\uc591')",
+      "description": "주요 기술 사양표 (견적서 PDF '주요 사양')",
       "items": {
         "type": "object",
         "properties": {
@@ -1040,29 +1146,29 @@
     },
     "lead_time_business_days": {
       "type": "number",
-      "description": "\ub0a9\uae30: \uc120\uae08 \uc785\uae08 \ud6c4 N\uc601\uc5c5\uc77c (\uc788\uc73c\uba74 shipping_days \ubcf4\ub2e4 \uc6b0\uc120)"
+      "description": "납기: 선금 입금 후 N영업일 (있으면 shipping_days 보다 우선)"
     },
     "validity_days": {
       "type": "number",
-      "description": "\uacac\uc801 \uc720\ud6a8\uae30\uac04 (\ubc1c\ud589\uc77c\ub85c\ubd80\ud130 N\uc77c, \uae30\ubcf8 30)"
+      "description": "견적 유효기간 (발행일로부터 N일, 기본 30)"
     },
     "payment_terms_pending": {
       "type": "boolean",
-      "description": "\uacb0\uc81c \uc870\uac74 \ubbf8\uc815: \uacac\uc801\uc11c\uc5d0 '\uacc4\uc57d \uc2dc \ud655\uc815'\uc73c\ub85c \ud45c\uc2dc (\uc120\uae08\u00b7\uc794\uae08 % \ub300\uc2e0)"
+      "description": "결제 조건 미정: 견적서에 '계약 시 확정'으로 표시 (선금·잔금 % 대신)"
     },
     "internal_notes": {
       "type": "string",
-      "description": "\ub0b4\ubd80 \uba54\ubaa8 (\uacf5\uc7a5 \uacac\uc801 \uc6d0\ubb38 \uc870\uac74\u00b7\uacf5\uc7a5 \uacac\uc801\uc77c \ub4f1, \uace0\uac1d PDF \ubbf8\ud45c\uc2dc)"
+      "description": "내부 메모 (공장 견적 원문 조건·공장 견적일 등, 고객 PDF 미표시)"
     },
     "factory_quote_date": {
       "type": "string",
-      "description": "\uacf5\uc7a5 \uacac\uc801\uc77c",
+      "description": "공장 견적일",
       "format": "date"
     },
     "review_requested_at": {
       "type": "string",
       "format": "date-time",
-      "description": "\uc9c1\uc6d0\uc774 \uacac\uc801 \uc2b9\uc778\uc744 \uc694\uccad\ud55c \uc2dc\uac01"
+      "description": "직원이 견적 승인을 요청한 시각"
     },
     "review_requested_by_id": {
       "type": "string"
@@ -1072,16 +1178,16 @@
     },
     "review_note": {
       "type": "string",
-      "description": "\uc2b9\uc778 \uc694\uccad \uba54\ubaa8 (\uc9c1\uc6d0 \u2192 \ud300 \uad00\ub9ac\uc790)"
+      "description": "승인 요청 메모 (직원 → 팀 관리자)"
     },
     "review_rejected_reason": {
       "type": "string",
-      "description": "\ubc18\ub824 \uc0ac\uc720 (\ud300 \uad00\ub9ac\uc790 \u2192 \uc9c1\uc6d0)"
+      "description": "반려 사유 (팀 관리자 → 직원)"
     },
     "approved_at": {
       "type": "string",
       "format": "date-time",
-      "description": "\ud300 \uad00\ub9ac\uc790\uac00 \uc2b9\uc778\ud558\uace0 \uace0\uac1d\uc5d0\uac8c \ubcf4\ub0b8 \uc2dc\uac01"
+      "description": "팀 관리자가 승인하고 고객에게 보낸 시각"
     },
     "approved_by_id": {
       "type": "string"
@@ -1092,11 +1198,11 @@
     "sent_at": {
       "type": "string",
       "format": "date-time",
-      "description": "\uace0\uac1d\uc5d0\uac8c \ubc1c\uc1a1(\ud3ec\ud138 \uacf5\uac1c)\ud55c \uc2dc\uac01"
+      "description": "고객에게 발송(포털 공개)한 시각"
     },
     "factory_request_id": {
       "type": "string",
-      "description": "\uacf5\uc7a5 \uc5c5\ub85c\ub4dc \ub9c1\ud06c\ub85c \ubc1b\uc740 \uacac\uc801\uc11c\uc5d0\uc11c \ub9cc\ub4e0 \ucd08\uc548\uc774\uba74 \uadf8 FactoryRequest"
+      "description": "공장 업로드 링크로 받은 견적서에서 만든 초안이면 그 FactoryRequest"
     }
   },
   "required": [

@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { usePayeeAccounts } from '@/components/payments/PayeeAccountsPanel';
+import { quoteAmount } from '@/lib/quoteAmount';
 
 // 직원 → 고객 결제 요청: 금액·기한·받는 곳을 정해 보낸다. 받는 곳은 마스터가 등록한 이지스 계좌나 이지스가 확인한 공장 계좌만.
 // 고객에게 메일·앱 알림이 가고, 계좌 번호는 메일에 넣지 않고 포털 결제 탭에서만 보여 준다.
@@ -23,14 +24,16 @@ export default function PaymentRequestDialog({ card, stage, onClose, onSaved }) 
     enabled: open,
     queryFn: async () => {
       const rows = await base44.entities.Quotation.filter({ card_id: card.id }, '-created_date', 20);
-      return rows.find((q) => q.status === 'ACCEPTED' && q.final_total) || rows.find((q) => q.client_published_at && q.final_total) || null;
+      return rows.find((q) => q.status === 'ACCEPTED' && quoteAmount(q).total) || rows.find((q) => q.client_published_at && quoteAmount(q).total) || null;
     },
   });
+  const quoteTotalLine = quote && quoteAmount(quote).total ? quoteAmount(quote) : null;
   const [f, setF] = useState(null);
   useEffect(() => {
     if (!stage) { setF(null); return; }
-    const suggested = quote?.final_total ? Math.round(Number(quote.final_total) * (Number(stage.percentage) || 0)) / 100 : '';
-    const currency = stage.requested_at ? stage.currency : stage.currency || quote?.final_currency || 'USD';
+    const qa = quote ? quoteAmount(quote) : null;
+    const suggested = qa?.total ? Math.round(qa.total * (Number(stage.percentage) || 0)) / 100 : '';
+    const currency = stage.requested_at ? stage.currency : stage.currency || qa?.currency || 'USD';
     setF({
       amount: stage.requested_at ? stage.amount : stage.amount || suggested,
       currency,
@@ -72,7 +75,7 @@ export default function PaymentRequestDialog({ card, stage, onClose, onSaved }) 
                 </select>
               </label>
             </div>
-            {quote?.final_total && <p className="text-caption text-muted-foreground">견적 총액 {quote.final_currency} {Number(quote.final_total).toLocaleString('ko-KR')}의 {stage.percentage}% = {quote.final_currency} {(Math.round(Number(quote.final_total) * Number(stage.percentage)) / 100).toLocaleString('ko-KR')}</p>}
+            {quoteTotalLine && <p className="text-caption text-muted-foreground">견적 총액 {quoteTotalLine.currency} {quoteTotalLine.total.toLocaleString('ko-KR')}의 {stage.percentage}% = {quoteTotalLine.currency} {(Math.round(quoteTotalLine.total * Number(stage.percentage)) / 100).toLocaleString('ko-KR')}</p>}
             <label className="block text-label">결제 기한
               <Input className="mt-1 text-label" type="date" required min={kstDate(Date.now())} value={f.due_date} onChange={set('due_date')} disabled={pending} />
             </label>

@@ -1,0 +1,45 @@
+{
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "quote_amount_check",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "quote_amount_check": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "quoteAmountCheck",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "견적 금액 점검",
+            "description": "모든 견적의 고객 금액·달러 금액이 공용 규칙과 맞는지 점검해 기록합니다 (고치지 않음)"
+          }
+        }
+      }
+    ]
+  },
+  "description": "매월 1일 09:47 KST, 모든 견적의 고객 금액·달러 금액이 공용 규칙(quoteAmount)과 맞는지 점검해 기록합니다. 데이터는 고치지 않습니다.",
+  "name": "견적 금액 점검",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "47 9 1 * *",
+      "one_time_date": null,
+      "timezone": "Asia/Seoul",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "name": "MaintenanceReport",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "description": "점검 종류 (quote_amount 등)"
+    },
+    "at": {
+      "type": "string",
+      "description": "만든 시각 (ISO)"
+    },
+    "trigger": {
+      "type": "string",
+      "description": "schedule 또는 manual"
+    },
+    "summary": {
+      "type": "object",
+      "description": "요약 숫자"
+    },
+    "rows": {
+      "type": "array",
+      "description": "항목별 결과",
+      "items": {
+        "type": "object"
+      }
+    }
+  },
+  "required": [
+    "kind",
+    "at"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "data.account_tier": "system"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "data.account_tier": "master"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "data.account_tier": "system"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "data.account_tier": "system"
+      }
+    }
+  }
+}

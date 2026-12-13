@@ -1,3 +1,4 @@
+import { quoteAmount } from './quoteAmount.js';
 // 계약서 양식(템플릿). 계약 상대나 거래 종류마다 쓰는 문안이 달라서 양식마다 입력 칸(fields)과 본문 만들기(build)를 둔다.
 // 양식으로 만든 본문은 지금의 계약서 편집기·전자서명(서명 요청 → 본인 확인 → 완료본 보관)에 그대로 들어간다.
 // 문안은 실제 체결본을 옮긴 것이며, 양식을 바꾸면 운영 전에 법무 검토를 받는다.
@@ -165,7 +166,8 @@ export function templateFields(tpl, { company, quotation, current = {} } = {}) {
   if (quotation) {
     const name = quoteItemName(quotation);
     if (name) f.items = parseItems(f.items).some((i) => i.ko === name) ? f.items : name;
-    if (quotation.final_price_usd) { f.amount = Math.round(quotation.final_price_usd * 100) / 100; f.currency = 'USD'; }
+    const usd = quoteAmount(quotation).usd;
+    if (usd) { f.amount = Math.round(usd * 100) / 100; f.currency = 'USD'; }
     if (quotation.advance_payment_percent) f.advance_pct = quotation.advance_payment_percent;
     if (quotation.incoterms) f.incoterms = quotation.incoterms;
   }

@@ -2,6 +2,7 @@
 export const ENTITY_NAMES: string[] = [
   'AIProposal',
   'ASRequest',
+  'AccountingMaster',
   'AdminAuditLog',
   'BomItem',
   'CardAttachment',
@@ -43,6 +44,7 @@ export const ENTITY_NAMES: string[] = [
   'LogisticsRate',
   'MachineCategory',
   'MachineTemplate',
+  'MaintenanceReport',
   'ManufacturingLead',
   'MarketingMetric',
   'MarketingPost',
