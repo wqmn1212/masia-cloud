@@ -20,6 +20,7 @@ export const STATUS = {
   DRAFT: { label: '초안', className: 'bg-muted text-muted-foreground' },
   CONFIRMED: { label: '확정', className: 'bg-primary/10 text-primary' },
   REJECTED: { label: '반려', className: 'bg-destructive/10 text-destructive' },
+  DELETED: { label: '삭제됨', className: 'bg-muted text-muted-foreground line-through' },
 };
 
 export const SOURCES = { AUTO_DONE: '카드 완료 자동', LEDGER: '기존 원장', MANUAL: '직접 입력' };

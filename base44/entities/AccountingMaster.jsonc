@@ -1,15 +1,15 @@
 {
   "name": "AccountingMaster",
   "type": "object",
-  "description": "\uce74\ub4dc\ubcc4 \ud68c\uacc4 \uac70\ub798 \ud56d\ubaa9 (\ub9c8\uc9c4 \uc720\uc785 \u00b7 \uc0d8\ud50c\ube44 \u00b7 \ud65c\ub3d9\ube44 \u00b7 \ube44\uc6a9 \u00b7 \uc870\uc815). \uc4f0\uae30\ub294 accountingAction \ud568\uc218\ub85c\ub9cc \ud558\uba70 \ubcc0\uacbd \u00b7 \ud655\uc815 \u00b7 \ubc18\ub824 \uc774\ub825\uc774 history \uc5d0 \ub0a8\ub294\ub2e4. \uc794\uc561 = \uc720\uc785 \u2212 \uc9c0\ucd9c + \uc870\uc815 (USD \ud658\uc0b0)",
+  "description": "카드별 회계 거래 항목 (마진 유입 · 샘플비 · 활동비 · 비용 · 조정). 쓰기는 accountingAction 함수로만 하며 변경 · 확정 · 반려 이력이 history 에 남는다. 잔액 = 유입 − 지출 + 조정 (USD 환산)",
   "properties": {
     "tenant_id": {
       "type": "string",
-      "description": "\uc18c\uc18d \ud300 ID (\ub370\uc774\ud130 \uaca9\ub9ac \ud0a4)"
+      "description": "소속 팀 ID (데이터 격리 키)"
     },
     "card_id": {
       "type": "string",
-      "description": "\uc5f0\uacb0\ub41c TaskCard"
+      "description": "연결된 TaskCard"
     },
     "card_title": {
       "type": "string"
@@ -22,7 +22,7 @@
     },
     "category": {
       "type": "string",
-      "description": "\ud68c\uacc4 \ub9c8\uc2a4\ud130 \ubd84\ub958 (\uc608: \ud5e4\uc5b4\ub864, \uc790\uc11d)"
+      "description": "회계 마스터 분류 (예: 헤어롤, 자석)"
     },
     "transaction_type": {
       "type": "string",
@@ -50,7 +50,7 @@
     },
     "month": {
       "type": "string",
-      "description": "YYYY-MM (\uc6d4\ubcc4 \uc9d1\uacc4\uc6a9)"
+      "description": "YYYY-MM (월별 집계용)"
     },
     "currency": {
       "type": "string",
@@ -67,15 +67,15 @@
     },
     "amount": {
       "type": "number",
-      "description": "\uc6d0 \ud1b5\ud654 \uae08\uc561 (\uc870\uc815\uc740 \u00b1 \ubd80\ud638)"
+      "description": "원 통화 금액 (조정은 ± 부호)"
     },
     "rate_usd_cny": {
       "type": "number",
-      "description": "\ud658\uc0b0 \uae30\uc900 1 USD = ? CNY"
+      "description": "환산 기준 1 USD = ? CNY"
     },
     "rate_usd_krw": {
       "type": "number",
-      "description": "\ud658\uc0b0 \uae30\uc900 1 USD = ? KRW"
+      "description": "환산 기준 1 USD = ? KRW"
     },
     "amount_usd": {
       "type": "number"
@@ -85,15 +85,15 @@
     },
     "inflow_usd": {
       "type": "number",
-      "description": "\uc720\uc785\uc561 (USD, \uc591\uc218)"
+      "description": "유입액 (USD, 양수)"
     },
     "outflow_usd": {
       "type": "number",
-      "description": "\uc9c0\ucd9c\uc561 (USD, \uc591\uc218)"
+      "description": "지출액 (USD, 양수)"
     },
     "signed_usd": {
       "type": "number",
-      "description": "\uc794\uc561 \uae30\uc5ec\ubd84 (\uc720\uc785 +, \uc9c0\ucd9c \u2212, \uc870\uc815 \u00b1)"
+      "description": "잔액 기여분 (유입 +, 지출 −, 조정 ±)"
     },
     "signed_cny": {
       "type": "number"
@@ -118,12 +118,14 @@
       "enum": [
         "DRAFT",
         "CONFIRMED",
-        "REJECTED"
+        "REJECTED",
+        "DELETED"
       ],
       "enumColors": [
         "gray",
         "green",
-        "red"
+        "red",
+        "gray"
       ],
       "default": "DRAFT"
     },
@@ -150,11 +152,11 @@
     },
     "auto_key": {
       "type": "string",
-      "description": "\uc790\ub3d9 \uc0dd\uc131 \uc911\ubcf5 \ubc29\uc9c0 \ud0a4"
+      "description": "자동 생성 중복 방지 키"
     },
     "source_ref": {
       "type": "string",
-      "description": "\uc6d0\ubcf8 \uae30\ub85d ID (FinancialLedger \ub4f1)"
+      "description": "원본 기록 ID (FinancialLedger 등)"
     },
     "quotation_ids": {
       "type": "array",
@@ -164,22 +166,22 @@
     },
     "calc_basis": {
       "type": "object",
-      "description": "\uc790\ub3d9 \uacc4\uc0b0 \uadfc\uac70 {client_total_usd, factory_cost_usd, quotes[], recalc}"
+      "description": "자동 계산 근거 {client_total_usd, factory_cost_usd, quotes[], recalc}"
     },
     "decision_log_id": {
       "type": "string",
-      "description": "\ub9e4\uce6d\ub41c DecisionLog(PRICING)"
+      "description": "매칭된 DecisionLog(PRICING)"
     },
     "evidence_attachment_ids": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "\uc99d\ube59 CardAttachment ID"
+      "description": "증빙 CardAttachment ID"
     },
     "evidence_file_uri": {
       "type": "string",
-      "description": "\uc9c1\uc811 \uc62c\ub9b0 \uc99d\ube59 (\ube44\uacf5\uac1c \uc800\uc7a5\uc18c)"
+      "description": "직접 올린 증빙 (비공개 저장소)"
     },
     "evidence_file_name": {
       "type": "string"
@@ -187,7 +189,7 @@
     "is_verified": {
       "type": "boolean",
       "default": false,
-      "description": "\uc99d\ube59 \ub9e4\uce6d \uc5ec\ubd80"
+      "description": "증빙 매칭 여부"
     },
     "confirmed_by_name": {
       "type": "string"
@@ -224,6 +226,18 @@
     },
     "note": {
       "type": "string"
+    },
+    "deleted_at": {
+      "type": "string",
+      "description": "삭제(숨김) 시각 — 기록은 지우지 않는다"
+    },
+    "deleted_by_name": {
+      "type": "string",
+      "description": "삭제한 사람"
+    },
+    "last_edited_by_id": {
+      "type": "string",
+      "description": "마지막으로 입력·수정한 사람 (자기 확정 방지)"
     }
   },
   "required": [

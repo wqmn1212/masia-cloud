@@ -4,6 +4,7 @@ import { Upload, Loader2, FileCheck2, ExternalLink, X } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import DocumentOpenButton from '@/components/files/DocumentOpenButton';
+import { openStoredFile } from '@/lib/storedFile';
 
 // 증빙: 카드 첨부(송금증 · 인보이스 등) 선택, 직접 업로드, 가격 결정 기록(PRICING) 매칭
 export default function EvidencePanel({ record, onLink }) {
@@ -22,10 +23,8 @@ export default function EvidencePanel({ record, onLink }) {
       await onLink({ file_uri, file_name: file.name });
     } finally { setBusy(false); }
   };
-  const openUploaded = async () => {
-    const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: record.evidence_file_uri });
-    window.open(signed_url, '_blank', 'noopener');
-  };
+  // 팝업 차단을 피하려고 창부터 열고 서명 주소를 나중에 넣는다
+  const openUploaded = () => openStoredFile(record.evidence_file_uri).catch(() => {});
   return (
     <div className="space-y-3 rounded-xl border p-4">
       <div className="flex items-center justify-between">

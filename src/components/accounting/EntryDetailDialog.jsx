@@ -37,7 +37,17 @@ export default function EntryDetailDialog({ record: r, onClose, onAction, onEdit
           {r.description && <div className="col-span-full"><Field k="내역" v={r.description} /></div>}
           {(b.client_total_usd != null || b.recalc) && (
             <div className="col-span-full rounded-lg bg-muted/40 p-3 text-caption">
-              계산 근거 ({b.from === 'ledger' ? '기존 원장' : '견적'}): 고객 최종가 {money(b.client_total_usd)} − 공장 원가 {money(b.factory_cost_usd)} = {money((b.client_total_usd || 0) - (b.factory_cost_usd || 0))}
+              계산 근거 ({b.from === 'ledger' ? '기존 원장' : '견적'}): 고객 최종가 {money(b.client_total_usd)} − 공장 원가{(b.quotes || []).some((q) => q.logistics_included) ? '·포함 물류비' : ''} {money(b.factory_cost_usd)} = {money((b.client_total_usd || 0) - (b.factory_cost_usd || 0))}
+              {(b.quotes || []).length > 0 && (
+                <ul className="mt-1.5 space-y-0.5">
+                  {b.quotes.map((q) => (
+                    <li key={q.quotation_id} className="flex flex-wrap gap-x-2">
+                      <span className="min-w-0 flex-1 truncate">{q.title || '견적'}</span>
+                      <span className="font-mono">{money(q.client_usd)} − {q.cost_usd == null ? '원가 모름' : money(q.cost_usd)}{q.logistics_included ? ' (물류비 포함)' : ''} = {q.margin_usd == null ? '—' : money(q.margin_usd)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {b.recalc_margin != null && <span className="block text-warning-text">재계산값 {money(b.recalc_margin)} (확정값은 그대로)</span>}
             </div>
           )}
@@ -48,10 +58,12 @@ export default function EntryDetailDialog({ record: r, onClose, onAction, onEdit
         <div className="space-y-2 border-t pt-3">
           <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="확정 메모 또는 반려 사유" />
           <div className="flex flex-wrap justify-end gap-2">
-            {r.status !== 'CONFIRMED' && <Button variant="ghost" className="text-destructive" disabled={!!busy} onClick={() => run('remove')}>삭제</Button>}
+            {r.status === 'DELETED' ? <p className="mr-auto text-caption text-muted-foreground">삭제됨: {r.deleted_by_name} · {r.deleted_at?.slice(0, 16).replace('T', ' ')} (기록은 보관됩니다)</p> : <>
+            {r.status !== 'CONFIRMED' && <Button variant="ghost" className="text-destructive" disabled={!!busy} onClick={() => run('remove', { reason })}>삭제</Button>}
             <Button variant="outline" onClick={() => onEdit(r)}>수정</Button>
             {r.status !== 'REJECTED' && <Button variant="outline" disabled={!!busy || !reason.trim()} onClick={() => run('reject', { reason })}>{busy === 'reject' && <Loader2 className="animate-spin" />}반려</Button>}
             <Button disabled={!!busy || (r.status === 'CONFIRMED' && !r.needs_review)} onClick={() => run('confirm', { reason })}>{busy === 'confirm' && <Loader2 className="animate-spin" />}{r.status === 'CONFIRMED' ? (r.needs_review ? '확정값 유지 확인' : '확정됨') : '정산 확정'}</Button>
+            </>}
           </div>
         </div>
       </DialogContent>

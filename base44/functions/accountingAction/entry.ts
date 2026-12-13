@@ -10,12 +10,14 @@ const PROOF_TYPES = ['REMITTANCE_DOWN', 'REMITTANCE_BALANCE', 'REMITTANCE_INTERI
 export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
-    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    const caller = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
     const body = await req.json().catch(() => ({}));
     const action = body.action;
+    // 카드 완료 워크플로는 로그인 없이 부를 수 있다 (카드가 실제로 DONE 인지 아래에서 확인)
+    if (!caller && action !== 'card_done') return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    const user: any = caller || { id: 'workflow', account_tier: 'system', full_name: '자동 정산', tenant_id: '' };
     const staff = ['master', 'service'].includes(user.account_tier) && user.is_active !== false;
-    const workflow = action === 'card_done' && user.role === 'admin';
+    const workflow = action === 'card_done' && (!caller || user.role === 'admin');
     if (!staff && !workflow) return Response.json({ error: 'Forbidden' }, { status: 403 });
     const isMaster = user.account_tier === 'master' || workflow;
     const inScope = (t: string) => isMaster || (!!t && t === user.tenant_id);
@@ -30,7 +32,7 @@ export default async function (req: Request): Promise<Response> {
     };
     const rates = async () => {
       const [x] = await svc.entities.ExchangeRate.list('-rate_date', 1);
-      return { rate_usd_cny: x?.usd_cny || 7.1, rate_usd_krw: x?.usd_krw || 1350 };
+      return { rate_usd_cny: Number(x?.usd_cny) || null, rate_usd_krw: Number(x?.usd_krw) || null };
     };
     const log = (r: any, action: string, note: string, after?: any) => [...(r?.history || []), { at: now(), by, action, note, before_usd: r?.signed_usd ?? null, after_usd: after?.signed_usd ?? r?.signed_usd ?? null }].slice(-50);
     const cardInfo = async (cardId: string) => {
@@ -51,6 +53,9 @@ export default async function (req: Request): Promise<Response> {
       if (!Number.isFinite(Number(next.amount)) || !next.txn_date) return Response.json({ error: '금액과 거래일을 입력하세요' }, { status: 400 });
       next.amount = Number(next.amount);
       if (!next.rate_usd_cny || !next.rate_usd_krw) Object.assign(next, { ...(await rates()), ...Object.fromEntries(['rate_usd_cny', 'rate_usd_krw'].filter((k) => next[k]).map((k) => [k, Number(next[k])])) });
+      // 환율 표가 비어 있으면 고정값으로 추측하지 않는다
+      if ((next.currency === 'CNY' || !next.rate_usd_cny) && !next.rate_usd_cny) return Response.json({ error: 'USD→CNY 환율이 없습니다. 환율을 직접 입력하세요' }, { status: 400 });
+      if (next.currency === 'KRW' && !next.rate_usd_krw) return Response.json({ error: 'USD→KRW 환율이 없습니다. 환율을 직접 입력하세요' }, { status: 400 });
       if (next.card_id && next.card_id !== prev?.card_id) {
         const info: any = await cardInfo(next.card_id);
         if (!info.tenant_id || !inScope(info.tenant_id)) return Response.json({ error: '업무 카드를 찾을 수 없습니다' }, { status: 404 });
@@ -61,6 +66,7 @@ export default async function (req: Request): Promise<Response> {
       Object.assign(next, computeAmounts(next));
       const wasConfirmed = prev?.status === 'CONFIRMED';
       if (wasConfirmed) Object.assign(next, { status: 'DRAFT', confirmed_by_name: null, confirmed_at: null });
+      next.last_edited_by_id = user.id;
       next.history = log(prev, prev ? 'edit' : 'create', wasConfirmed ? '확정 기록 수정 → 초안으로 되돌림' : prev ? '수정' : '직접 입력', next);
       delete next.id; delete next.created_date; delete next.updated_date; delete next.created_by_id; delete next.created_by;
       const saved = prev ? await E.update(prev.id, next) : await E.create({ ...next, source: 'MANUAL', status: 'DRAFT' });
@@ -72,6 +78,9 @@ export default async function (req: Request): Promise<Response> {
       if (!r) return Response.json({ error: '기록을 찾을 수 없습니다' }, { status: 404 });
       const reason = String(body.reason || '').slice(0, 500);
       if (action === 'reject' && !reason) return Response.json({ error: '반려 사유를 입력하세요' }, { status: 400 });
+      if (r.status === 'DELETED') return Response.json({ error: '삭제된 기록입니다' }, { status: 400 });
+      // 팀 관리자는 자기가 직접 입력·수정한 기록을 스스로 확정하지 않는다 (대표 또는 다른 관리자가 확정)
+      if (action === 'confirm' && user.account_tier !== 'master' && r.last_edited_by_id && r.last_edited_by_id === user.id) return Response.json({ error: '직접 입력·수정한 기록은 대표나 다른 관리자가 확정해야 합니다' }, { status: 403 });
       const patch = action === 'confirm'
         ? { status: 'CONFIRMED', needs_review: false, review_reason: '', confirmed_by_name: by, confirmed_at: now(), history: log(r, 'confirm', reason || '정산 확정') }
         : { status: 'REJECTED', needs_review: false, confirmed_by_name: null, confirmed_at: null, history: log(r, 'reject', reason) };
@@ -82,7 +91,8 @@ export default async function (req: Request): Promise<Response> {
       const r = await get(body.id);
       if (!r) return Response.json({ error: '기록을 찾을 수 없습니다' }, { status: 404 });
       if (r.status === 'CONFIRMED') return Response.json({ error: '확정된 기록은 반려한 뒤 삭제하세요' }, { status: 400 });
-      await E.delete(r.id);
+      // 회계 기록은 지우지 않고 '삭제됨'으로 남긴다 (변경 이력 보존, 합계·목록에서는 빠짐)
+      await E.update(r.id, { status: 'DELETED', needs_review: false, deleted_at: now(), deleted_by_name: by, history: log(r, 'delete', String(body.reason || '삭제').slice(0, 500)) });
       return Response.json({ ok: true });
     }
 
@@ -118,6 +128,7 @@ export default async function (req: Request): Promise<Response> {
       if (typeof cardId !== 'string' || !cardId) return Response.json({ error: 'card_id is required' }, { status: 400 });
       const card = await svc.entities.TaskCard.get(cardId).catch((e: any) => (e.status === 404 ? null : Promise.reject(e)));
       if (!card || !inScope(card.tenant_id)) return Response.json({ error: '업무 카드를 찾을 수 없습니다' }, { status: 404 });
+      if (!caller && card.status !== 'DONE') return Response.json({ skipped: 'card_not_done' });
       const existingMargin = await E.filter({ card_id: cardId, transaction_type: 'INFLOW_MARGIN' });
       if (existingMargin.some((x: any) => x.source === 'LEDGER')) return Response.json({ skipped: 'ledger_margin_exists' });
       const [quotes, ledgers, decisions, atts] = await Promise.all([
@@ -129,25 +140,30 @@ export default async function (req: Request): Promise<Response> {
       const basis = marginBasis(quotes, ledgers);
       const dl = decisions.find((x: any) => !['REVERSED', 'SUPERSEDED'].includes(x.status));
       const auto = existingMargin.find((x: any) => x.auto_key === `done:${cardId}`);
-      const calc = { client_total_usd: basis.client_total_usd ?? null, factory_cost_usd: basis.factory_cost_usd ?? null, from: basis.from, at: now() };
+      if (auto?.status === 'DELETED') return Response.json({ skipped: 'auto_margin_deleted' });
+      const calc = { client_total_usd: basis.client_total_usd ?? null, factory_cost_usd: basis.factory_cost_usd ?? null, from: basis.from, quotes: basis.quotes || [], at: now() };
       if (auto?.status === 'CONFIRMED') {
         if (basis.margin === null || basis.margin === auto.amount_usd) return Response.json({ record: auto, unchanged: true });
         const upd = await E.update(auto.id, { needs_review: true, review_reason: `카드가 다시 완료됨: 재계산 $${basis.margin} (확정 $${auto.amount_usd}) — 확정 금액은 그대로 둠`, calc_basis: { ...(auto.calc_basis || {}), recalc: calc, recalc_margin: basis.margin }, history: log(auto, 'recalc', `재계산 $${basis.margin}, 확정값 유지`) });
         return Response.json({ record: upd, flagged: true });
       }
-      const rate = basis.rate_usd_cny || (await rates()).rate_usd_cny;
+      const latest = await rates();
+      const rate = basis.rate_usd_cny || latest.rate_usd_cny;
       const base: any = {
         tenant_id: card.tenant_id, card_id: cardId, card_title: card.title, client_id: card.client_id || '', client_name: card.client_name || '',
-        category: auto?.category || card.title, transaction_type: 'INFLOW_MARGIN', description: '카드 완료 자동 마진 (고객 최종가 − 공장 원가)',
+        category: auto?.category || card.title, transaction_type: 'INFLOW_MARGIN', description: '카드 완료 자동 마진 (고객 최종가 − 공장 원가 − 포함된 물류비)',
         txn_date: auto?.txn_date || (card.completed_date || now().slice(0, 10)), currency: 'USD', amount: basis.margin ?? 0,
-        rate_usd_cny: rate, rate_usd_krw: auto?.rate_usd_krw || (await rates()).rate_usd_krw,
+        rate_usd_cny: rate, rate_usd_krw: auto?.rate_usd_krw || latest.rate_usd_krw,
         payment_method: auto?.payment_method || (card.client_pays_factory ? 'DIRECT_FACTORY' : 'BANK'),
         quotation_ids: basis.quotation_ids, calc_basis: calc, source: 'AUTO_DONE', auto_key: `done:${cardId}`, status: 'DRAFT',
         decision_log_id: auto?.decision_log_id || dl?.id || '',
         evidence_attachment_ids: auto?.evidence_attachment_ids?.length ? auto.evidence_attachment_ids : atts[0] ? [atts[0].id] : [],
         evidence_file_uri: auto?.evidence_file_uri || '',
         needs_review: true,
-        review_reason: basis.margin === null ? '견적 · 원장에 고객가와 공장 원가가 없어 마진을 계산하지 못했습니다' : basis.margin < 0 ? '마진이 음수입니다. 견적을 확인하세요' : '자동 계산 초안: 근거를 확인하고 확정하세요',
+        review_reason: basis.margin === null
+          ? ((basis.quotes || []).length ? `원가를 알 수 없는 견적이 있어 마진을 계산하지 못했습니다 (${(basis.quotes || []).filter((x: any) => x.cost_usd == null).map((x: any) => x.title || x.quotation_id).join(', ')})` : '견적 · 원장에 고객가와 공장 원가가 없어 마진을 계산하지 못했습니다')
+          : basis.margin < 0 ? '마진이 음수입니다. 견적을 확인하세요'
+          : `자동 계산 초안: 견적 ${(basis.quotes || []).length || 0}건 합산${(basis.quotes || []).some((x: any) => x.logistics_included) ? ' (물류비 포함 견적은 물류비를 원가로 뺌)' : ''} — 근거를 확인하고 확정하세요`,
       };
       Object.assign(base, computeAmounts(base));
       base.history = log(auto, auto ? 'recalc' : 'auto', basis.margin === null ? '계산 근거 부족' : `${basis.from === 'quotation' ? '견적' : '원장'} 기준 마진 $${basis.margin}`, base);

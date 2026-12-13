@@ -12,14 +12,20 @@ export function useAccounting(filters) {
   const totals = useQuery({
     queryKey: [...k, 'totals'],
     queryFn: async () => {
-      const { rows } = await E().aggregate({ query, groupBy: 'transaction_type', sum: SUMS });
-      const t = { inflow: 0, outflow: 0, adjust: 0, balance: 0 };
+      const [{ rows }, confirmed] = await Promise.all([
+        E().aggregate({ query, groupBy: 'transaction_type', sum: SUMS }),
+        // 확정 기준 잔액 (초안·자동 계산 제외)
+        E().aggregate({ query: { ...query, status: 'CONFIRMED' }, sum: ['signed_usd'] }),
+      ]);
+      const t = { inflow: 0, outflow: 0, adjust: 0, balance: 0, confirmedBalance: confirmed.rows?.[0]?.sum_signed_usd || 0, drafts: 0 };
       for (const r of rows || []) {
         t.inflow += r.sum_inflow_usd || 0;
         t.outflow += r.sum_outflow_usd || 0;
         if (r.transaction_type === 'ADJUSTMENT') t.adjust += r.sum_signed_usd || 0;
         t.balance += r.sum_signed_usd || 0;
+        t.drafts += r.count || 0;
       }
+      t.drafts = Math.max(0, t.drafts - (confirmed.rows?.[0]?.count || 0));
       return t;
     },
   });
