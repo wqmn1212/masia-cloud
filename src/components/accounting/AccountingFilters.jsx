@@ -26,6 +26,7 @@ export default function AccountingFilters({ value, onChange }) {
         <option value="CONFIRMED">확정만</option>
         <option value="DRAFT">초안만</option>
         <option value="REJECTED">반려</option>
+        <option value="DELETED">삭제됨</option>
       </select>
       <div className="relative min-w-[200px] flex-1">
         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />

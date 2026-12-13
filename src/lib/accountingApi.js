@@ -9,9 +9,9 @@ export async function accountingAction(action, payload = {}) {
   }
 }
 
-// 화면 필터 → 서버 조회 조건 (반려 건은 '반려' 상태를 고를 때만)
+// 화면 필터 → 서버 조회 조건 (반려·삭제 건은 그 상태를 고를 때만)
 export function buildQuery(f) {
-  const q = { status: f.status || { $ne: 'REJECTED' } };
+  const q = { status: f.status || { $nin: ['REJECTED', 'DELETED'] } };
   if (f.from || f.to) q.month = { ...(f.from ? { $gte: f.from } : {}), ...(f.to ? { $lte: f.to } : {}) };
   if (f.client) q.client_name = f.client;
   if (f.category) q.category = f.category;
