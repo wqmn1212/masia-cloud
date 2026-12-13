@@ -25,6 +25,9 @@ ok('내부 오류 문구는 숨김', r1.status === 500 && !(await r1.json()).err
 const r2 = await serverError(new Error('견적을 찾을 수 없습니다'), undefined, 404);
 ok('한국어 안내 문구는 그대로', r2.status === 404 && (await r2.json()).error === '견적을 찾을 수 없습니다');
 
+const r3 = await serverError(new Error('Authentication required to view users'), new Request('https://x.app/functions/toggleUserActive'));
+ok('로그인 안 한 호출은 401, 기록 안 함', r3.status === 401);
+
 // 묶기·요약
 const rows = [{ fn: 'a', at: '2026-12-12T10:00:00Z', message: 'x' }, { fn: 'b', at: '2026-12-12T11:00:00Z' }, { fn: 'a', at: '2026-12-12T12:00:00Z', message: 'y' }];
 const g = groupErrors(rows);
