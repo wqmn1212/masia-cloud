@@ -71,6 +71,6 @@ export default async function (req: Request) {
 
     return Response.json({ ok: true, request_id: request.id, document_no: docNo, version, original_sha256: sha, due_at: request.due_at });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

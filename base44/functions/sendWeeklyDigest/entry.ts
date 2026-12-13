@@ -51,6 +51,6 @@ export default async function (req: Request) {
     }
     return Response.json({ ok: true, sent, skipped });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

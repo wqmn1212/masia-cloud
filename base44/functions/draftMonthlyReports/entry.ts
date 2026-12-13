@@ -39,6 +39,6 @@ Deno.serve(async (req) => {
     }
     return Response.json({ month, agreements: agreements.length, created });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 });

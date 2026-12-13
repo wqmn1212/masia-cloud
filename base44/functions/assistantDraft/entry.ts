@@ -71,6 +71,6 @@ export default async function (req: Request) {
     }
     return Response.json({ error: "kind 는 'comparison' 또는 'contract' 입니다" }, { status: 400 });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

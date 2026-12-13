@@ -33,6 +33,6 @@ export default async function (req: Request) {
     }));
     return Response.json({ ok: true, request: { ...factoryView(request, card, now.toISOString()), ref_files: refs.filter((x) => x && x.url) } }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

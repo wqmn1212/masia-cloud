@@ -18,6 +18,6 @@ export default async function (req) {
         .map(({ h, r }) => ({ id: h.id, name: h.name, start_date: h.start_date, end_date: h.end_date, factory_start: r.start, factory_end: r.end, order_cutoff_date: h.order_cutoff_date || '' })),
     });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

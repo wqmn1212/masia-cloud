@@ -51,6 +51,6 @@ export default async function (req: Request) {
     await refreshPlan(svc, saved, { today, holidays: await factoryHolidays(svc, today) }).catch(() => null);
     return Response.json({ ok: true });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

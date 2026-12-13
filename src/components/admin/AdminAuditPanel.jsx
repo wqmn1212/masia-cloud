@@ -8,7 +8,7 @@ import { History } from 'lucide-react';
 // 관리 작업 기록: 계정 켜고 끄기·역할 변경·초대·비밀번호 재설정·팀 중지/삭제.
 // 마스터는 전체, 팀 관리자는 자기 팀 기록만 보인다 (데이터 접근 규칙). 기록은 서버 함수만 남기고 아무도 고치지 못한다.
 const LABEL = {
-  'user.deactivate': '사용 중지', 'user.activate': '사용 재개', 'user.delete': '계정 삭제',
+  'user.deactivate': '사용 중지', 'user.activate': '사용 재개', 'user.delete': '계정 삭제', 'user.tier': '역할 변경',
   'member.role': '팀원 역할', 'role.create': '역할 만듦', 'role.update': '역할 고침', 'role.delete': '역할 삭제',
   'invite.sub': '팀원 초대', 'invite.service': '팀 관리자 초대', 'password.reset': '비밀번호 재설정',
   'client.member_active': '고객 담당자 사용', 'client.member_role': '고객 담당자 역할',

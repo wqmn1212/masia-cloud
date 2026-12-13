@@ -117,6 +117,6 @@ ${project.constraints || ''}
 
     return Response.json({ ok: true, project_id: project.id, images: images.length, verdict: out.verdict });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

@@ -33,6 +33,6 @@ Deno.serve(async (req) => {
     });
     return Response.json({ status: 'became_master' });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 });

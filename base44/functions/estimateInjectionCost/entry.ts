@@ -49,6 +49,6 @@ export default async function (req) {
 
     return Response.json({ result, coefficients, saved: !!save_model });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

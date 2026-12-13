@@ -141,5 +141,5 @@ export default async function(req) {
       } catch (_e) { /* 알림 실패가 저장을 막지 않는다 */ }
     }
     return Response.json({ saved: true, change_id: change.id, email_status: change.email_status, ledger_id: ledger?.id || null, ledger_status: ledger?.status || null });
-  } catch (error) { return serverError(error); }
+  } catch (error) { return serverError(error, req); }
 }

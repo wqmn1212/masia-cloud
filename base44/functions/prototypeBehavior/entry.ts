@@ -112,6 +112,6 @@ ${FORMAT}`;
     });
     return Response.json({ sim: saved });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

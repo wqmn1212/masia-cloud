@@ -156,6 +156,6 @@ Deno.serve(async (req) => {
     }
     return Response.json({ error: '알 수 없는 작업입니다.' }, { status: 400 });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 });

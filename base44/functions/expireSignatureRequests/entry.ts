@@ -42,6 +42,6 @@ export default async function (req: Request) {
     }
     return Response.json({ ok: true, expired, reminded });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

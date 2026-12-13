@@ -25,6 +25,6 @@ export default async function (req: Request) {
     const digest = buildOpsDigest({ user, admin: user.account_tier === 'service', today: kstToday(), now: new Date().toISOString(), data });
     return Response.json({ ok: true, digest, receives_email: user.notification_prefs?.daily?.email !== false }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

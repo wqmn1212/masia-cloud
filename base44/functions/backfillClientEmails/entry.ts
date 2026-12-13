@@ -73,6 +73,6 @@ export default async function (req) {
       done: !nextPageToken,
     });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

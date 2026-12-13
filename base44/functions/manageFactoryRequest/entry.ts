@@ -98,6 +98,6 @@ export default async function (req: Request) {
     }
     return Response.json({ error: '지원하지 않는 동작입니다' }, { status: 400 });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

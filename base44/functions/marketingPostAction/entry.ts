@@ -77,6 +77,6 @@ export default async function(req) {
     const updated = await db.update(id, patch);
     return Response.json({ post: updated });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

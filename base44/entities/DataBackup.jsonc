@@ -1,0 +1,68 @@
+{
+  "name": "DataBackup",
+  "type": "object",
+  "properties": {
+    "at": {
+      "type": "string",
+      "description": "백업 시각 (ISO)"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "READY",
+        "FAILED"
+      ],
+      "description": "결과"
+    },
+    "file_uri": {
+      "type": "string",
+      "description": "비공개 백업 파일 URI (gzip JSON)"
+    },
+    "bytes": {
+      "type": "number",
+      "description": "압축 파일 크기"
+    },
+    "records": {
+      "type": "number",
+      "description": "전체 레코드 수"
+    },
+    "counts": {
+      "type": "object",
+      "description": "엔티티별 레코드 수"
+    },
+    "error": {
+      "type": "string",
+      "description": "실패 사유"
+    },
+    "trigger": {
+      "type": "string",
+      "description": "schedule 또는 manual"
+    }
+  },
+  "required": [
+    "at",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "data.account_tier": "system"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "data.account_tier": "master"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "data.account_tier": "system"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "data.account_tier": "system"
+      }
+    }
+  }
+}

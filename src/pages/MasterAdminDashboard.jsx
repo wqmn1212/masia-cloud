@@ -17,6 +17,7 @@ import { useAuth } from '@/lib/AuthContext';
 import TeamDeleteDialog from '@/components/admin/TeamDeleteDialog';
 import MasterAccountsPanel from '@/components/admin/MasterAccountsPanel';
 import AdminAuditPanel from '@/components/admin/AdminAuditPanel';
+import SystemHealthPanel from '@/components/admin/SystemHealthPanel';
 
 export default function MasterAdminDashboard() {
   const [setupStatus, setSetupStatus] = useState(null);
@@ -187,6 +188,8 @@ export default function MasterAdminDashboard() {
       />
 
       <MasterAccountsPanel />
+
+      <SystemHealthPanel />
 
       <AdminAuditPanel />
 

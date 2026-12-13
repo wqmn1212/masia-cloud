@@ -20,6 +20,6 @@ export default async function (req: Request) {
     catch (e) { return Response.json({ error: (e as Error).message }, { status: 400 }); }
     return Response.json({ success: true, kind: out.kind, import: out.normalized, data: out.legacy });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

@@ -130,6 +130,6 @@ ${body.instruction ? `[담당자 요청] ${String(body.instruction).slice(0, 300
     });
     return Response.json({ review });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

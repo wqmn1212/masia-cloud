@@ -73,6 +73,6 @@ export default async function (req) {
     }
     return Response.json({ conflictCards, notices, reminder });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

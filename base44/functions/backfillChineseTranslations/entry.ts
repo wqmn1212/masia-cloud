@@ -38,6 +38,6 @@ export default async function(req) {
     }
     return Response.json({ translated, skipped, candidates, target_language: target, dry_run: body.dry_run === true });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

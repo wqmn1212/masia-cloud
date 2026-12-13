@@ -1,0 +1,47 @@
+{
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "weekly_data_backup",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "weekly_data_backup": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "systemHealth",
+            "args": {
+              "action": "backup"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "주간 데이터 백업",
+            "description": "매주 일요일 03:17 KST, 모든 데이터를 비공개 파일 하나(gzip JSON)로 보관합니다"
+          }
+        }
+      }
+    ]
+  },
+  "description": "매주 일요일 03:17 KST, 모든 데이터를 비공개 파일 하나(gzip JSON)로 보관합니다",
+  "name": "주간 데이터 백업",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "17 3 * * 0",
+      "one_time_date": null,
+      "timezone": "Asia/Seoul",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  }
+}

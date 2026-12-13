@@ -73,6 +73,6 @@ export default async function (req: Request) {
     }
     return Response.json({ ok: true, reorder_alerts: reorder, factory_overdue: overdue, request_reminders: reminders });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

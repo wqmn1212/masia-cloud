@@ -94,6 +94,6 @@ export default async function (req) {
     }
     return Response.json({ error: '알 수 없는 동작입니다' }, { status: 400 });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

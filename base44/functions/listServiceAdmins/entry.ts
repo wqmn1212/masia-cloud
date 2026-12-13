@@ -23,6 +23,6 @@ Deno.serve(async (req) => {
 
     return Response.json({ serviceAdmins, pending, tenants });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 });

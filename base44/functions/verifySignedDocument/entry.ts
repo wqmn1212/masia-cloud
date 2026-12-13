@@ -34,6 +34,6 @@ export default async function (req: Request) {
       },
     });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

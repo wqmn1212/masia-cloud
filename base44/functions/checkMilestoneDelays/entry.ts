@@ -66,6 +66,6 @@ Deno.serve(async (req) => {
     }
     return Response.json({ cards: cards.length, updated, sent });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 });

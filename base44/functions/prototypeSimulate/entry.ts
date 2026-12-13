@@ -76,6 +76,6 @@ ${v ? `[설계 v${v.version_no} 부품표·연결]\n${JSON.stringify(v).slice(0,
     const saved = await svc.entities.ProtoSimulation.update(sim.id, { result, status: 'RAN', result_stale: false, run_count: (Number(sim.run_count) || 0) + 1 });
     return Response.json({ sim: saved });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

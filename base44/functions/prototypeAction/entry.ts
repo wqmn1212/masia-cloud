@@ -237,6 +237,6 @@ change_note 에는 기준 설계 대비 바뀐 점(처음이면 '첫 초안')을
     await svc.entities.ProtoTest.update(test.id, { ai_analysis });
     return Response.json({ ai_analysis });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

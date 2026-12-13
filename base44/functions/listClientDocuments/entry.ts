@@ -33,6 +33,6 @@ export default async function (req) {
       contracts: contracts.filter((k) => !k.card_id),
     });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

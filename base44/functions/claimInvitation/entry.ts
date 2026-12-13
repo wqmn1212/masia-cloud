@@ -61,6 +61,6 @@ export default async function(req) {
 
     return Response.json({ ok: true, claimed: true, tier: effectiveTier });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

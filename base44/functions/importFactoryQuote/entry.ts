@@ -90,6 +90,6 @@ export default async function (req: Request) {
     } catch (_e) { /* 알림 실패가 처리를 막지 않는다 */ }
     return Response.json({ ok: true, created: ok.length, failed: bad.length, quotation_ids: ok.map((r) => r.quotation_id), errors: bad.map((r) => r.error) });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

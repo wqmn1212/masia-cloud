@@ -45,6 +45,6 @@ Deno.serve(async (req) => {
 
     return Response.json({ success: true, ...record });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 });

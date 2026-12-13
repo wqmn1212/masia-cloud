@@ -104,6 +104,6 @@ export default async function (req: Request) {
       file_url: await signedUrl(svc, r.status === 'COMPLETED' ? r.completed_file_uri : r.original_file_uri),
     }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }

@@ -26,6 +26,6 @@ Deno.serve(async (req) => {
     await adminAudit(base44.asServiceRole, user, { action: 'member.role', target, summary: `${target.email} 역할 → ${role.name}`, data: { from: target.team_role_name || '', to: role.name, allowed_tabs } });
     return Response.json({ ok: true, team_role_id: role.id, team_role_name: role.name, allowed_tabs });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 });

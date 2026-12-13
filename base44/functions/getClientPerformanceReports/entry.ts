@@ -12,6 +12,6 @@ export default async function (req: Request) {
     const rows = await base44.asServiceRole.entities.PerformanceReport.filter({ company_id: auth.companyId, status: 'PUBLISHED' }, '-period_end', 24);
     return Response.json({ reports: rows.filter((r: any) => r.company_id === auth.companyId && r.status === 'PUBLISHED').map(clientPerformanceReport) });
   } catch (error) {
-    return serverError(error);
+    return serverError(error, req);
   }
 }
