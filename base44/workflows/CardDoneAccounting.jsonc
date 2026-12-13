@@ -1,0 +1,41 @@
+{
+  "name": "\uce74\ub4dc \uc644\ub8cc \u2192 \ud68c\uacc4 \uc790\ub3d9 \uc815\uc0b0",
+  "description": "\uc5c5\ubb34 \uce74\ub4dc\uac00 \uc644\ub8cc(DONE)\ub85c \ubc14\ub00c\uba74 \uacac\uc801\uc758 \uace0\uac1d \ucd5c\uc885\uac00 \u2212 \uacf5\uc7a5 \uc6d0\uac00\ub85c \ub9c8\uc9c4 \ucd08\uc548\uc744 \ub9cc\ub4e4\uace0, \uac00\uaca9 \uacb0\uc815 \uae30\ub85d \u00b7 \uc1a1\uae08\uc99d\uc744 \uc5f0\uacb0\ud569\ub2c8\ub2e4. \uc774\ubbf8 \ud655\uc815\ub41c \uae08\uc561\uc740 \ub36e\uc5b4\uc4f0\uc9c0 \uc54a\uace0 \uac80\ud1a0 \ub300\uc0c1\uc73c\ub85c \ud45c\uc2dc\ud569\ub2c8\ub2e4.",
+  "trigger": {
+    "config": {
+      "trigger_type": "entity",
+      "entity_name": "TaskCard",
+      "events": [
+        "update"
+      ]
+    },
+    "condition": "${ .trigger.data.status == \"DONE\" and .trigger.old_data.status != \"DONE\" and (.trigger.data.is_demo != true) }"
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "card_done_accounting",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "create_margin_draft": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "accountingAction",
+            "args": {
+              "action": "card_done",
+              "card_id": "${ .trigger.entity_id }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "\ub9c8\uc9c4 \ucd08\uc548 \uacc4\uc0b0",
+            "description": "\uc911\ubcf5 \uc5c6\uc774 1\uac74"
+          }
+        }
+      }
+    ]
+  }
+}
