@@ -4,6 +4,7 @@ import { FROM_NAME } from '../../shared/notify.ts';
 import { kstToday } from '../../shared/chinaHoliday.ts';
 import { ENTITY_NAMES } from '../../shared/entityNames.ts';
 import { groupErrors, healthDigestText, BACKUP_KEEP, BACKUP_PAGE } from '../../shared/systemHealth.ts';
+import { emailLayout, textToHtml } from '../../shared/emailLayout.ts';
 
 // 시스템 상태 (master 전용 + 예약 실행)
 //  summary  : 최근 7일 서버 오류(함수별)·최근 오류 100건·백업 목록
@@ -95,7 +96,8 @@ export default async function (req: Request) {
       let sent = 0;
       for (const m of masters) {
         try {
-          await svc.integrations.Core.SendEmail({ to: m.email, from_name: FROM_NAME, subject: text.subject, body: text.body });
+          // 줄바꿈이 살아 있도록 HTML 로 보낸다
+          await svc.integrations.Core.SendEmail({ to: m.email, from_name: FROM_NAME, subject: text.subject, body: emailLayout({ kind: 'system', eyebrow: '시스템 상태', title: text.subject.replace('[AEGIS] ', ''), body: textToHtml(text.body) }) });
           await svc.entities.User.update(m.id, { health_digest_sent_for: today });
           sent += 1;
         } catch (_e) { /* 한 사람 실패가 다른 사람을 막지 않는다 */ }

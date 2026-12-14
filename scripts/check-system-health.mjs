@@ -1,7 +1,7 @@
 // 시스템 상태 검산: 오류 즉시 알림 규칙 · 오류 묶기 · 일일 요약 · 백업 대상 목록 · 모든 오류 응답이 기록되는지
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { shouldAlert, fnNameOf, URGENT_FNS, BURST, serverError } from '../base44/shared/serverError.ts';
+import { shouldAlert, fnNameOf, URGENT_FNS, BURST, serverError, clientErrorStatus } from '../base44/shared/serverError.ts';
 import { groupErrors, healthDigestText } from '../base44/shared/systemHealth.ts';
 
 let fails = 0;
@@ -27,6 +27,14 @@ ok('한국어 안내 문구는 그대로', r2.status === 404 && (await r2.json()
 
 const r3 = await serverError(new Error('Authentication required to view users'), new Request('https://x.app/functions/toggleUserActive'));
 ok('로그인 안 한 호출은 401, 기록 안 함', r3.status === 401);
+
+ok('잘못된 요청 JSON 은 400, 기록 안 함', clientErrorStatus('Unexpected token < in JSON at position 0') === 400);
+ok('없는 기록은 404, 기록 안 함', clientErrorStatus('Entity Quotation with id x not found') === 404);
+ok('진짜 서버 오류는 기록', clientErrorStatus("Cannot read properties of undefined (reading 'x')") === null && clientErrorStatus('Request timed out') === null);
+const r4 = await serverError(new Error('Unexpected end of JSON input'), new Request('https://x.app/functions/cardGroup'));
+ok('잘못된 요청은 응답 400', r4.status === 400);
+const sh2 = fs.readFileSync('base44/shared/serverError.ts', 'utf8') + fs.readFileSync('base44/functions/systemHealth/entry.ts', 'utf8');
+ok('메일 받는 사람은 master 만', (sh2.match(/account_tier: 'master'/g) || []).length >= 2 && !/account_tier: \{ \$in: \['service'/.test(sh2));
 
 // 묶기·요약
 const rows = [{ fn: 'a', at: '2026-12-12T10:00:00Z', message: 'x' }, { fn: 'b', at: '2026-12-12T11:00:00Z' }, { fn: 'a', at: '2026-12-12T12:00:00Z', message: 'y' }];
