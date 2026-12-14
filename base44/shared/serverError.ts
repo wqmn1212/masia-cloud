@@ -7,6 +7,16 @@ import { emailLayout, textToHtml } from './emailLayout.ts';
 // req 를 넘기면 내부 오류(일반 문구로 바꾼 것)를 ServerErrorLog 에 남기고, 급하면 master 에게 바로 메일을 보낸다.
 const FRIENDLY = /[가-힣一-鿿]/;
 const AUTH_ERROR = /authentication required|not authenticated|unauthori[sz]ed|invalid token|jwt (expired|malformed)/i;
+// 요청이 잘못됐거나(잘못된 JSON 등) 없는 기록·권한 없음처럼 서버 고장이 아닌 것은 기록·메일하지 않는다
+const CLIENT_ERROR: [RegExp, number][] = [
+  [/unexpected (token|end of json)|is not valid json|json\.parse|bad control character/i, 400],
+  [/\bnot found\b|does not exist|no such (entity|record)/i, 404],
+  [/permission denied|forbidden|not allowed to/i, 403],
+];
+export function clientErrorStatus(message: string): number | null {
+  for (const [re, status] of CLIENT_ERROR) if (re.test(message)) return status;
+  return null;
+}
 const GENERIC = '처리 중 문제가 생겼습니다. 잠시 뒤 다시 시도해 주세요';
 
 // 돈·계약·고객 화면에 닿는 함수는 한 번만 나도 바로 알린다. 나머지는 1시간에 BURST 번 이상일 때
@@ -45,7 +55,8 @@ async function record(req: Request, message: string, status: number) {
   const alert = shouldAlert(fn, recent, now);
   await svc.entities.ServerErrorLog.create({ fn, message: message.slice(0, 500), status, day: kstDay(now), at: new Date(now).toISOString(), alerted: alert });
   if (!alert) return;
-  const masters = await svc.entities.User.filter({ account_tier: 'master', is_active: { $ne: false } }).catch(() => []);
+  // 알림은 사용 중인 master 계정에만 (팀 관리자·직원·고객에게는 보내지 않는다)
+  const masters = (await svc.entities.User.filter({ account_tier: 'master', is_active: { $ne: false } }).catch(() => [])).filter((u: any) => u.account_tier === 'master' && u.email);
   const count = recent.filter((r) => now - Date.parse(r.at) < 3600_000).length + 1;
   for (const m of masters) {
     if (!m.email) continue;
@@ -61,6 +72,8 @@ export async function serverError(error: unknown, req?: Request, status = 500) {
   const message = String((error as any)?.message ?? error ?? '');
   // 로그인하지 않은 호출이 auth.me() 에서 걸린 것은 고장이 아니다 → 401, 기록·알림 없음
   if (AUTH_ERROR.test(message)) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  const clientStatus = clientErrorStatus(message);
+  if (clientStatus) return Response.json({ error: clientStatus === 404 ? '찾을 수 없습니다' : clientStatus === 403 ? '권한이 없습니다' : '요청 형식이 올바르지 않습니다' }, { status: clientStatus });
   console.error('[server-error]', message, (error as any)?.stack || '');
   const friendly = FRIENDLY.test(message);
   if (req && !friendly) {
