@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { FROM_NAME } from './notify.ts';
+import { emailLayout, textToHtml } from './emailLayout.ts';
 
 // 서버 함수의 예상하지 못한 오류 응답. 우리가 일부러 던진 한국어·중국어 안내 문구는 그대로 보여 주고,
 // 라이브러리·플랫폼 내부 오류 문구(경로·쿼리·스택이 섞일 수 있음)는 로그에만 남기고 일반 문구로 바꾼다.
@@ -51,7 +52,7 @@ async function record(req: Request, message: string, status: number) {
     await svc.integrations.Core.SendEmail({
       to: m.email, from_name: FROM_NAME,
       subject: `[AEGIS 오류] ${fn} — 최근 1시간 ${count}건`,
-      body: `서버 함수 ${fn} 에서 예상하지 못한 오류가 났습니다.\n\n최근 1시간: ${count}건\n오류: ${message.slice(0, 300)}\n\n관리자 화면 > 시스템 상태에서 기록을 볼 수 있습니다. 같은 함수는 6시간 동안 다시 알리지 않습니다.`,
+      body: emailLayout({ kind: 'system', eyebrow: '서버 오류', title: `${fn} 오류`, body: textToHtml(`서버 함수 ${fn} 에서 예상하지 못한 오류가 났습니다.\n\n최근 1시간: ${count}건\n오류: ${message.slice(0, 300)}\n\n관리자 화면 > 시스템 상태에서 기록을 볼 수 있습니다. 같은 함수는 6시간 동안 다시 알리지 않습니다.`) }),
     }).catch(() => {});
   }
 }
