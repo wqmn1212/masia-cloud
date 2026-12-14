@@ -19,14 +19,36 @@ function loadOcct() {
   return occtPromise;
 }
 
-// 파일 앞부분으로 STEP 텍스트인지 확인한다 (내려받기 실패 페이지 · 압축 파일 · 다른 형식 구분)
+// 저장 방식이 다른 STEP(gzip 압축 · UTF-16 텍스트)을 변환기가 읽는 일반 텍스트로 바꾼다
+async function normalize(bytes) {
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  const le = bytes[0] === 0xff && bytes[1] === 0xfe; const be = bytes[0] === 0xfe && bytes[1] === 0xff;
+  const noBomLe = bytes[1] === 0 && bytes[3] === 0 && bytes[0] !== 0;
+  if (le || be || noBomLe) {
+    const text = new TextDecoder(be ? 'utf-16be' : 'utf-16le').decode(bytes);
+    return new TextEncoder().encode(text.replace(/^\uFEFF/, ''));
+  }
+  return bytes;
+}
+
+// 확실히 STEP 이 아닌 경우만 미리 막는다. 애매하면 변환기에 맡긴다
 function checkHeader(bytes) {
-  const head = new TextDecoder('latin1').decode(bytes.subarray(0, 512)).replace(/^\uFEFF/, '').trimStart();
-  if (head.startsWith('ISO-10303-21')) return;
+  const head = new TextDecoder('latin1').decode(bytes.subarray(0, 4096));
+  if (/ISO-10303-21/i.test(head)) return;
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) throw new Error('압축(zip/stpZ) 파일입니다. 압축을 푼 .step/.stp 파일을 올려 주세요');
-  if (/^<(\?xml|!doctype|html|error)/i.test(head)) throw new Error('도면 대신 오류 응답을 받았습니다 (파일 링크 만료 또는 접근 권한). 화면을 새로고침한 뒤 다시 열어 주세요');
-  if (/ISO-10303-28|<iso_10303_28/i.test(head)) throw new Error('STEP-XML(ISO-10303-28) 형식은 지원하지 않습니다. CAD 에서 AP214/AP242 STEP(.step)으로 다시 내보내 주세요');
-  throw new Error('STEP 파일 형식이 아닙니다 (파일 첫 줄에 ISO-10303-21 이 없음). 확장자만 .step/.stp 인 다른 파일인지 확인해 주세요');
+  const start = head.replace(/^\uFEFF|^\u00EF\u00BB\u00BF/, '').trimStart();
+  if (/^<(\?xml|!doctype|html|error)/i.test(start) && !/ISO-10303-28|iso_10303_28/i.test(start)) throw new Error('도면 대신 오류 응답(웹 문서)이 들어 있습니다. 원본 도면을 다시 내려받아 올려 주세요');
+  if (/ISO-10303-28|iso_10303_28/i.test(start)) throw new Error('STEP-XML(ISO-10303-28) 형식은 지원하지 않습니다. CAD 에서 AP214/AP242 STEP(.step)으로 다시 내보내 주세요');
+}
+
+// 파일이 실제로 무엇으로 시작하는지 (원인 확인용)
+function startOf(bytes) {
+  const text = new TextDecoder('latin1').decode(bytes.subarray(0, 40)).replace(/[^\x20-\x7e]/g, '·');
+  const hex = Array.from(bytes.subarray(0, 8), (b) => b.toString(16).padStart(2, '0')).join(' ');
+  return `파일 시작: "${text}" [${hex}]`;
 }
 
 // OpenCascade 내부 오류는 숫자 포인터나 Aborted(...) 로 오므로 읽을 수 있는 문장으로 바꾼다
@@ -51,7 +73,7 @@ self.onmessage = async (event) => {
 
   try {
     const startedAt = performance.now();
-    const bytes = new Uint8Array(buffer);
+    const bytes = await normalize(new Uint8Array(buffer));
     checkHeader(bytes);
 
     let occt = await loadOcct();
@@ -78,7 +100,7 @@ self.onmessage = async (event) => {
     if (!result?.success) {
       throw new Error(failure
         ? `STEP 변환 중 오류: ${failure}`
-        : 'STEP 내용을 해석하지 못했습니다. 손상된 파일이거나 솔리드가 없는 도면일 수 있습니다. CAD 에서 AP214/AP242 STEP 으로 다시 내보내 주세요');
+        : `STEP 내용을 해석하지 못했습니다. 손상된 파일이거나 STEP 이 아닌 파일일 수 있습니다. CAD 에서 AP214/AP242 STEP 으로 다시 내보내 주세요 (${startOf(bytes)})`);
     }
 
     const meshes = result.meshes || [];
