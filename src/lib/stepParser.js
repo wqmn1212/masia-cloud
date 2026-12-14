@@ -41,9 +41,14 @@ export function parseStepFile(buffer, options = {}) {
     };
 
     worker.onerror = (err) => {
+      err?.preventDefault?.();
       worker.terminate();
       const where = err?.filename ? ` (${err.filename}:${err.lineno})` : '';
-      reject(new Error(`STEP 파싱 워커 로드 실패: ${err?.message || '원인 불명'}${where}`));
+      reject(new Error(`STEP 변환기를 시작하지 못했습니다: ${err?.message || '브라우저가 작업 스레드를 열지 못함'}${where}. 새로고침 후 다시 시도해 주세요`));
+    };
+    worker.onmessageerror = () => {
+      worker.terminate();
+      reject(new Error('STEP 변환 결과를 받지 못했습니다 (형상이 너무 큼). 부품 수를 줄이거나 나눠서 올려 주세요'));
     };
 
     worker.postMessage(
@@ -53,12 +58,20 @@ export function parseStepFile(buffer, options = {}) {
   });
 }
 
+/** 저장소 링크에서 도면을 내려받는다 (실패 응답을 도면으로 읽지 않게 상태를 확인) */
+export async function fetchModelBlob(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`도면 파일을 내려받지 못했습니다 (HTTP ${res.status}). 링크가 만료됐을 수 있으니 새로고침 후 다시 열어 주세요`);
+  return res.blob();
+}
+
 /** File 객체를 검증하고 파싱한다. */
 export async function parseStepFileFromFile(file, options = {}) {
   const name = (file?.name || '').toLowerCase();
   if (!name.endsWith('.stp') && !name.endsWith('.step')) {
     throw new Error('STEP(.stp/.step) 파일만 지원합니다');
   }
+  if (!file.size) throw new Error('빈 파일입니다 (0 바이트). 원본 도면을 다시 올려 주세요');
   const sizeMb = file.size / (1024 * 1024);
   if (sizeMb > MAX_FILE_SIZE_MB) {
     throw new Error(`파일 크기 상한(${MAX_FILE_SIZE_MB}MB)을 초과했습니다: ${sizeMb.toFixed(1)}MB`);

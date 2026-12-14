@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { signProtoFile, errorText } from '@/lib/prototypeApi';
-import { parseStepFileFromFile } from '@/lib/stepParser';
+import { parseStepFileFromFile, fetchModelBlob } from '@/lib/stepParser';
 import { parseStl } from '@/lib/moldReview/stl';
 import { classifyPartForMolding } from '@/lib/moldReview/partFilter';
 import { MOLD_REVIEW_DEFLECTION_MM } from '@/lib/moldReview/options';
@@ -17,7 +17,7 @@ export default function useRealMoldSource(projectId, file) {
     let blob = null;
     (async () => {
       const url = await signProtoFile(projectId, file.id);
-      blob = await (await fetch(url)).blob();
+      blob = await fetchModelBlob(url);
       if (/\.stl$/i.test(file.name)) {
         const mesh = parseStl(await blob.arrayBuffer(), 1);
         return [{ part_name: file.name.replace(/\.stl$/i, ''), triangle_count: mesh.indices.length / 3, mesh, molded: true }];
