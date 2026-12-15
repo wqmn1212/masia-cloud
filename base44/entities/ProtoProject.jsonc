@@ -122,7 +122,7 @@
     },
     "pcb_photo": {
       "type": "object",
-      "description": "기판 사진 배치 (실물 사진 위 부품 위치 + BOM·단가·공급사) {boards[{id, name, photo_file_id, photo_name, box[x0,y0,x1,y1] 사진 픽셀, size_mm[w,h]}], parts[{ref, board_id, x, y (mm, 기판 왼쪽 위 기준), pkg, rot, est, dnp, part}], lines[{refs[], part, qty, note, price, supplier, maker, dnp_refs[]}], prices{현재 품번: {price, supplier, maker, src}}, edits{현재 품번: {price, supplier, maker}}, files{bom{id,name}, price{id,name}}, updated_at, updated_by_name}"
+      "description": "기판 사진 배치 (실물 사진 위 부품 위치 + BOM·단가·공급사) {boards[{id, name, photo_file_id, photo_name, box[x0,y0,x1,y1] 사진 픽셀, size_mm[w,h]}], parts[{ref, board_id, x, y (mm, 기판 왼쪽 위 기준), pkg, rot, est, dnp, part}], lines[{refs[], part, qty, note, price, supplier, maker, dnp_refs[]}], prices{현재 품번: {price, supplier, maker, src}}, edits{현재 품번: {price, supplier, maker}}, files{bom{id,name}, price{id,name}}, reads{면 id: {at, by, found, applied, same, issues[{type, ref, text}]}} 사진 글자 읽기 결과, updated_at, updated_by_name}"
     },
     "dev": {
       "type": "object",

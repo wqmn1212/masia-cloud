@@ -105,3 +105,5 @@ export async function runDraft(params, onWaiting) {
     throw e;
   }
 }
+// 기판 사진 배치도: 사진 조각에서 부품 글자 읽기 (저장하지 않고 결과만)
+export const readPcbPhoto = async (body) => (await base44.functions.invoke('pcbPhotoRead', body)).data;

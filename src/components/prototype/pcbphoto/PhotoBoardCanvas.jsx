@@ -3,7 +3,7 @@ import { KIND_COLOR, PKG, mmToPhoto, photoToMm } from '@/lib/pcbPhoto';
 
 // 기판 한 면: 사진(또는 도면) 위에 부품을 그린다. 좌표계는 사진 픽셀, 부품 위치는 기판 mm.
 // mode: view(선택·끌기) | outline(모서리 두 점 클릭) | place(선택한 참조를 클릭한 곳에 놓기)
-export default function PhotoBoardCanvas({ board, geom, photoUrl, items, selected, highlight, mode, showPhoto, showLabels, horizontal, zoom, onSelect, onMove, onOutline, onPlace }) {
+export default function PhotoBoardCanvas({ board, geom, photoUrl, items, ghosts = [], selected, highlight, mode, showPhoto, showLabels, horizontal, zoom, onSelect, onMove, onOutline, onPlace }) {
   const gRef = useRef(null);
   const [drag, setDrag] = useState(null);
   const [corner, setCorner] = useState(null);
@@ -114,6 +114,20 @@ export default function PhotoBoardCanvas({ board, geom, photoUrl, items, selecte
                 <text y={-h / 2 - label * 0.3} textAnchor="middle" fontSize={label} fontWeight="700" fill={sel ? '#fda4af' : '#f8fafc'} stroke="#0b1220" strokeWidth={label * 0.22} paintOrder="stroke"
                   transform={horizontal ? `rotate(${-90 - (it.rot || 0)} 0 ${-h / 2 - label * 0.6})` : it.rot ? `rotate(${-(it.rot || 0)} 0 ${-h / 2 - label * 0.6})` : undefined}>{it.ref}</text>
               ) : null}
+            </g>
+          );
+        })}
+        {ghosts.map((gh) => {
+          const [gx, gy] = mmToPhoto(b, gh.x, gh.y);
+          const r = Math.max(1.2 * s, 5);
+          const from = gh.from ? mmToPhoto(b, gh.from[0], gh.from[1]) : null;
+          const sel = selected === gh.ref;
+          return (
+            <g key={gh.id} pointerEvents="none">
+              {from ? <line x1={from[0]} y1={from[1]} x2={gx} y2={gy} stroke="#22d3ee" strokeWidth={Math.max(1, 0.2 * s)} strokeDasharray={`${0.5 * s} ${0.4 * s}`} /> : null}
+              <circle cx={gx} cy={gy} r={sel ? r * 1.6 : r} fill="rgba(34,211,238,0.18)" stroke={gh.kind === 'extra' ? '#fbbf24' : '#22d3ee'} strokeWidth={Math.max(1, 0.25 * s)} strokeDasharray={`${0.5 * s} ${0.35 * s}`} />
+              <text x={gx} y={gy + r + label} textAnchor="middle" fontSize={label} fontWeight="700" fill={gh.kind === 'extra' ? '#fde68a' : '#a5f3fc'} stroke="#0b1220" strokeWidth={label * 0.22} paintOrder="stroke"
+                transform={horizontal ? `rotate(-90 ${gx} ${gy + r + label * 0.6})` : undefined}>{gh.ref}</text>
             </g>
           );
         })}

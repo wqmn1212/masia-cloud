@@ -89,7 +89,7 @@ export function imageSize(bytes: Uint8Array): { w: number; h: number } | null {
   return null;
 }
 
-function exifOrientation(b: Uint8Array, t: number) {
+export function exifOrientation(b: Uint8Array, t: number) {
   if (t + 8 > b.length) return 0;
   const le = b[t] === 0x49;
   const u16 = (i: number) => (le ? b[i] | (b[i + 1] << 8) : (b[i] << 8) | b[i + 1]);

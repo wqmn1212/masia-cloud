@@ -197,7 +197,7 @@ const round2 = (v) => Math.round(v * 100) / 100;
 export const mmPerPx = (dpx, mm) => (dpx > 0 && mm > 0 ? mm / dpx : null);
 
 /** 빈 배치 자료 */
-export const emptyLayout = () => ({ boards: [], parts: [], lines: [], prices: {}, edits: {}, files: {} });
+export const emptyLayout = () => ({ boards: [], parts: [], lines: [], prices: {}, edits: {}, files: {}, reads: {} });
 
 /**
  * 참조별 부품 정보 합치기
@@ -334,5 +334,10 @@ export function cleanLayout(l = {}) {
   const pick = (m, n) => Object.fromEntries(Object.entries(m || {}).slice(0, n).map(([k, v]) => [str(k, 160), {
     ...(v.price != null && v.price !== '' ? { price: num(v.price) } : {}), ...(v.supplier ? { supplier: str(v.supplier, 80) } : {}), ...(v.maker ? { maker: str(v.maker, 80) } : {}), ...(v.src ? { src: str(v.src, 40) } : {}),
   }]));
-  return { boards, parts, lines, prices: pick(l.prices, 2000), edits: pick(l.edits, 2000), files: l.files || {} };
+  // 사진 글자 읽기 마지막 결과 (면별 확인 사항)
+  const reads = Object.fromEntries(Object.entries(l.reads || {}).filter(([k]) => ids.has(k)).map(([k, r]) => [k, {
+    at: str(r?.at, 40), by: str(r?.by, 60), found: Number(r?.found) || 0, applied: Number(r?.applied) || 0, same: Number(r?.same) || 0,
+    issues: (r?.issues || []).slice(0, 60).map((i) => ({ type: str(i.type, 20), ref: str(i.ref, 20), text: str(i.text, 200) })),
+  }]));
+  return { boards, parts, lines, prices: pick(l.prices, 2000), edits: pick(l.edits, 2000), files: l.files || {}, reads };
 }

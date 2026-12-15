@@ -8,6 +8,7 @@ import { readSheets, writeXlsx } from '@/lib/xlsxLite';
 import { KIND_COLOR, boardItems, cleanLayout, emptyLayout, exportSheets, guessPkg, mergeParts, parseBom, pickBomSheet, priceMap, refSortKey, summarize } from '@/lib/pcbPhoto';
 import PhotoBoardCanvas from './PhotoBoardCanvas';
 import PartInfoPanel from './PartInfoPanel';
+import PhotoReadPanel from './PhotoReadPanel';
 
 const won = (v) => `₩${Number(v || 0).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}`;
 const fromSaved = (p) => ({ ...emptyLayout(), ...(p || {}) });
@@ -44,6 +45,7 @@ export default function PcbPhotoMap({ project, user, onChanged }) {
   const [urls, setUrls] = useState({});
   const [natural, setNatural] = useState({});
   const [newBoard, setNewBoard] = useState(null);
+  const [ghosts, setGhosts] = useState([]);
   const bomInput = useRef(null);
   const priceInput = useRef(null);
   const photoInput = useRef(null);
@@ -299,6 +301,9 @@ export default function PcbPhotoMap({ project, user, onChanged }) {
             </span>
           </div>
 
+          <PhotoReadPanel key={board.id} project={project} board={board} geom={geom} natural={natural[board.photo_file_id]} layout={layout} merged={merged} onBoard={onBoard} user={user}
+            onApply={(fn) => change(fn)} onGhosts={setGhosts} onPick={(ref) => setSelected(ref)} />
+
           {mode === 'outline' ? (
             <p className="rounded-md bg-warning/10 px-3 py-2 text-caption">사진에서 기판의 <b>왼쪽 위 모서리</b>와 <b>오른쪽 아래 모서리</b>를 차례로 누르세요. 이 사각형이 {board.size_mm[0]}×{board.size_mm[1]}mm 로 계산됩니다.
               {board.box ? <button type="button" className="ml-2 underline" onClick={() => patchBoard(board.id, { box: null })}>사진 전체를 기판으로</button> : null}</p>
@@ -324,7 +329,7 @@ export default function PcbPhotoMap({ project, user, onChanged }) {
             {/* 배치도 */}
             <div className="self-start rounded-lg border overflow-auto max-h-[75vh]" style={{ background: '#0b1220' }} data-testid="pcb-photo-canvas">
               {board.photo_file_id && !photoUrl ? <div className="flex h-64 items-center justify-center gap-2 text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin" />사진 불러오는 중</div> : (
-                <PhotoBoardCanvas board={board} geom={geom} photoUrl={photoUrl} items={onBoard} selected={selected} highlight={highlight} mode={mode} showPhoto={showPhoto} showLabels={showLabels} horizontal={horizontal} zoom={zoom}
+                <PhotoBoardCanvas board={board} geom={geom} photoUrl={photoUrl} items={onBoard} selected={selected} highlight={highlight} mode={mode} showPhoto={showPhoto} showLabels={showLabels} horizontal={horizontal} zoom={zoom} ghosts={ghosts}
                   onSelect={select}
                   onMove={(ref, x, y, live) => { if (live) setLayout((l) => ({ ...l, parts: l.parts.map((p) => (p.ref === ref && p.board_id === board.id ? { ...p, x, y } : p)) })); else setDirty(true); }}
                   onOutline={(box) => { patchBoard(board.id, { box }); setMode('view'); toast({ title: '기판 외곽을 정했습니다', description: `${board.size_mm[0]}×${board.size_mm[1]}mm 기준` }); }}
