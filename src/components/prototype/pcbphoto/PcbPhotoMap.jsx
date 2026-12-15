@@ -322,8 +322,8 @@ export default function PcbPhotoMap({ project, user, onChanged }) {
             </div>
 
             {/* 배치도 */}
-            <div className="self-start rounded-lg border bg-slate-950 overflow-auto max-h-[75vh]" data-testid="pcb-photo-canvas">
-              {board.photo_file_id && !photoUrl ? <div className="flex h-64 items-center justify-center text-slate-300"><Loader2 className="w-5 h-5 animate-spin" />사진 불러오는 중</div> : (
+            <div className="self-start rounded-lg border overflow-auto max-h-[75vh]" style={{ background: '#0b1220' }} data-testid="pcb-photo-canvas">
+              {board.photo_file_id && !photoUrl ? <div className="flex h-64 items-center justify-center gap-2 text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin" />사진 불러오는 중</div> : (
                 <PhotoBoardCanvas board={board} geom={geom} photoUrl={photoUrl} items={onBoard} selected={selected} highlight={highlight} mode={mode} showPhoto={showPhoto} showLabels={showLabels} horizontal={horizontal} zoom={zoom}
                   onSelect={select}
                   onMove={(ref, x, y, live) => { if (live) setLayout((l) => ({ ...l, parts: l.parts.map((p) => (p.ref === ref && p.board_id === board.id ? { ...p, x, y } : p)) })); else setDirty(true); }}
