@@ -315,6 +315,8 @@ export function cleanLayout(l = {}) {
     id: str(b.id, 40), name: str(b.name, 60), photo_file_id: str(b.photo_file_id, 80), photo_name: str(b.photo_name, 120),
     box: Array.isArray(b.box) && b.box.length === 4 ? b.box.map(num) : null,
     size_mm: Array.isArray(b.size_mm) ? [Math.max(1, num(b.size_mm[0])), Math.max(1, num(b.size_mm[1]))] : [50, 50],
+    // 3단계 KiCad 내보내기: 앞(F)·뒤(B) 면, 뒷면이면 짝 앞면과 뒤집은 방향(lr 좌우 · tb 위아래)
+    ...(b.side === 'B' ? { side: 'B', pair_of: str(b.pair_of, 40), flip: b.flip === 'tb' ? 'tb' : 'lr' } : {}),
   }));
   const ids = new Set(boards.map((b) => b.id));
   const seen = new Set();

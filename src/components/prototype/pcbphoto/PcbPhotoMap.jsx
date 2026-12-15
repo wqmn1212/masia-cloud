@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Crosshair, Download, FileSpreadsheet, ImagePlus, Loader2, MousePointer2, Plus, Save, Scan, Search, ZoomIn, ZoomOut } from 'lucide-react';
+import { CircuitBoard, Crosshair, Download, FileSpreadsheet, ImagePlus, Loader2, MousePointer2, Plus, Save, Scan, Search, ZoomIn, ZoomOut } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/use-toast';
@@ -9,6 +9,7 @@ import { KIND_COLOR, boardItems, cleanLayout, emptyLayout, exportSheets, guessPk
 import PhotoBoardCanvas from './PhotoBoardCanvas';
 import PartInfoPanel from './PartInfoPanel';
 import PhotoReadPanel from './PhotoReadPanel';
+import KicadExportPanel from './KicadExportPanel';
 
 const won = (v) => `₩${Number(v || 0).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}`;
 const fromSaved = (p) => ({ ...emptyLayout(), ...(p || {}) });
@@ -46,6 +47,7 @@ export default function PcbPhotoMap({ project, user, onChanged }) {
   const [natural, setNatural] = useState({});
   const [newBoard, setNewBoard] = useState(null);
   const [ghosts, setGhosts] = useState([]);
+  const [showKicad, setShowKicad] = useState(false);
   const bomInput = useRef(null);
   const priceInput = useRef(null);
   const photoInput = useRef(null);
@@ -232,6 +234,7 @@ export default function PcbPhotoMap({ project, user, onChanged }) {
           <Button size="sm" variant="outline" onClick={() => bomInput.current?.click()} disabled={!!busy}>{busy === 'bom' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileSpreadsheet className="w-4 h-4" />}BOM 엑셀</Button>
           <Button size="sm" variant="outline" onClick={() => priceInput.current?.click()} disabled={!!busy}>{busy === 'price' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileSpreadsheet className="w-4 h-4" />}단가표 엑셀</Button>
           <Button size="sm" variant="outline" onClick={exportXlsx} disabled={!merged.length}><Download className="w-4 h-4" />엑셀 내보내기</Button>
+          <Button size="sm" variant="outline" onClick={() => setShowKicad((v) => !v)} disabled={!boards.length}><CircuitBoard className="w-4 h-4" />KiCad 기판</Button>
           <Button size="sm" onClick={() => persist(false)} disabled={!!busy || !dirty}>{busy === 'save' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}{dirty ? '저장' : '저장됨'}</Button>
         </div>
       </div>
@@ -246,6 +249,8 @@ export default function PcbPhotoMap({ project, user, onChanged }) {
           <div key={l} className="rounded-lg border p-3"><p className="text-caption text-muted-foreground">{l}</p><p className="mt-0.5 text-xl font-bold tabular-nums">{n}</p><p className="text-micro text-muted-foreground truncate" title={sub}>{sub}</p></div>
         ))}
       </div>
+
+      {showKicad ? <KicadExportPanel project={project} layout={layout} user={user} onClose={() => setShowKicad(false)} /> : null}
 
       {/* 면(보드) 탭 */}
       <div className="flex flex-wrap items-center gap-2">
@@ -296,6 +301,17 @@ export default function PcbPhotoMap({ project, user, onChanged }) {
             <span className="ml-auto inline-flex flex-wrap items-center gap-2 text-micro text-muted-foreground">
               <label className="inline-flex items-center gap-1">크기 <input className={`${input} h-7`} style={{ width: 60 }} type="number" value={board.size_mm[0]} onChange={(e) => patchBoard(board.id, { size_mm: [Number(e.target.value) || 1, board.size_mm[1]] })} />×<input className={`${input} h-7`} style={{ width: 60 }} type="number" value={board.size_mm[1]} onChange={(e) => patchBoard(board.id, { size_mm: [board.size_mm[0], Number(e.target.value) || 1] })} />mm</label>
               <input className={`${input} h-7`} style={{ width: 150 }} value={board.name} onChange={(e) => patchBoard(board.id, { name: e.target.value })} aria-label="면 이름" />
+              <select className={`${input} h-7`} aria-label="앞·뒷면" value={board.side === 'B' ? board.pair_of || '' : ''}
+                onChange={(e) => patchBoard(board.id, e.target.value ? { side: 'B', pair_of: e.target.value, flip: board.flip || 'lr' } : { side: undefined, pair_of: undefined, flip: undefined })}>
+                <option value="">앞면(또는 단독 기판)</option>
+                {boards.filter((x) => x.id !== board.id && x.side !== 'B').map((x) => <option key={x.id} value={x.id}>{x.name} 의 뒷면</option>)}
+              </select>
+              {board.side === 'B' ? (
+                <select className={`${input} h-7`} aria-label="뒤집은 방향" value={board.flip || 'lr'} onChange={(e) => patchBoard(board.id, { flip: e.target.value })}>
+                  <option value="lr">좌우로 뒤집어 찍음</option>
+                  <option value="tb">위아래로 뒤집어 찍음</option>
+                </select>
+              ) : null}
               <button type="button" className="underline" onClick={() => { photoTarget.current = board.id; photoInput.current?.click(); }}>{board.photo_file_id ? '사진 바꾸기' : '사진 올리기'}</button>
               <button type="button" className="underline text-destructive" onClick={() => removeBoard(board.id)}>면 지우기</button>
             </span>

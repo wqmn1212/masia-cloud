@@ -437,4 +437,4 @@ export function toDxf(layout) {
 export function pcbStats(layout, place) {
   return { area: Math.round(layout.area), outline: Math.round(polyArea(layout.outline)), used: Math.round(place.usedArea), density: place.density, outside: place.outside };
 }
-export { kids, kid };
+export { kids, kid, footprintNode, LAYERS, uuidGen, HOLE_FP };

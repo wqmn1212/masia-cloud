@@ -18,6 +18,7 @@
     "check:pcb-art": "node scripts/check-pcb-art.mjs",
     "check:pcb-photo": "node scripts/check-pcb-photo.mjs",
     "check:pcb-photo-read": "node scripts/check-pcb-photo-read.mjs",
+    "check:pcb-photo-kicad": "node scripts/check-pcb-photo-kicad.mjs",
     "check:teardown": "node --import ./scripts/fnmock/register.mjs scripts/check-teardown.mjs",
     "check:concept-edit": "node --import ./scripts/fnmock/register.mjs scripts/check-concept-edit.mjs",
     "check:cad": "node scripts/check-cad.mjs",
