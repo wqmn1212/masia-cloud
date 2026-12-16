@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Box, Loader2, RotateCcw } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Box, Loader2, RotateCcw, Paintbrush } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import MeasureCanvas from '@/components/prototype/measure/MeasureCanvas';
 import { signProtoFile, errorText } from '@/lib/prototypeApi';
@@ -48,6 +49,7 @@ export default function StepFileView({ project }) {
           {files.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
         </select>
         <Button size="sm" variant="ghost" onClick={() => setView({ rotX: 0.5, rotY: 0.8, zoom: 1 })}><RotateCcw className="w-4 h-4" />시점 초기화</Button>
+        <Button size="sm" variant="outline" asChild><Link to={`/prototypes/${project.id}?tab=finish`}><Paintbrush className="w-4 h-4" />후처리 입히기</Link></Button>
       </div>
       <div className="relative h-[520px] overflow-hidden rounded-lg stage-bg">
         {parts && <MeasureCanvas parts={parts} bounds={bounds} visible={visible} selectedPart={-1} view={view} setView={setView} />}
