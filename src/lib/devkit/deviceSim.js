@@ -1,7 +1,7 @@
 // 가상 시제품: 전원(배터리·USB·어댑터) → 3.3 V 레귤레이터 → MCU(동작 규칙) → 구동부·센서를 시간에 따라 계산한다.
 // 버튼 누르기·뚜껑 열기·기울이기·주변 온도·앱 명령을 넣으면 전압·전류·배터리·온도·모터 속도와 MCU 리셋까지 따라 바뀐다.
 // 값은 데이터시트 수준의 근사 모델이며, 설계 초기에 "이 조합이면 무엇이 문제인가"를 찾는 용도다.
-import { FEATURE_KINDS, OUTPUT_LEVELS, DRIVE_KINDS, isOutput, heaterWatts, lightSpec } from './features.js';
+import { FEATURE_KINDS, OUTPUT_LEVELS, DRIVE_KINDS, isOutput, heaterWatts, lightSpec, hvVolts, ELECTRODE_KINDS } from './features.js';
 import { applyPress, effectiveLevels, validRules, ALL, hhmm, fmtClock } from './rules.js';
 import { DEFAULT_SIM_PARAMS, initThermal, updateThermal, thermalChecks } from './thermal.js';
 
@@ -28,7 +28,7 @@ const K = {
   heaterRth: 15, heaterC: 20, chamberMl: 60, waterC: 4.186, latent: 2260, lowWaterMl: 80, fuseC: 128,
   buzzerA: 0.02, servoMoveA: 0.25, servoIdleA: 0.008, servoSpeed: 300, ledA: 0.004,
   tiltSwitch: 45, fallen: 60,
-  displayA: 0.06, longPress: 0.8, gamma: 2.2, radiant: 0.32, drvRth: 60, lux45: Math.PI * 0.45 * 0.45,
+  displayA: 0.06, lcdA: 0.03, lcdBlA: 0.04, photomosA: 0.006, boostEff: 0.85, longPress: 0.8, gamma: 2.2, radiant: 0.32, drvRth: 60, lux45: Math.PI * 0.45 * 0.45,
 };
 
 /** 리튬 1S 무부하 전압 (잔량 %) */
@@ -166,6 +166,15 @@ function loadsAt(s, out, vdrive, dt) {
       i = pled > 0 ? pled / (s.params.driver_eff / 100) / Math.max(vdrive, 0.5) : 0;
     }
     if (f.kind === 'display') { i = v > 0 ? K.displayA : 0; rail = '3.3V'; }
+    // 뷰티 출력: 승압(효율 85 %)을 거친 전력을 구동 레일 전류로. RF = 정격 × 세기, 전극 = 최대 전류 × 세기 × 출력 전압 × 펄스 비율
+    if (f.kind === 'rf') i = v > 0 ? ((Number(f.power_w) || FEATURE_KINDS.rf.power_w) * (v / 100)) / K.boostEff / Math.max(vdrive, 0.5) : 0;
+    if (ELECTRODE_KINDS.includes(f.kind) && v > 0) {
+      const k = FEATURE_KINDS[f.kind];
+      const duty = f.kind === 'mc' ? 1 : f.kind === 'ems' ? (2 * k.wave.us * k.wave.hz) / 1e6 : 0.5 * (k.wave.us * k.wave.hz) / 1e6;
+      i = ((k.max_ma / 1000) * (v / 100) * hvVolts(f) * duty) / K.boostEff / Math.max(vdrive, 0.5) + 0.002;
+    }
+    if (f.kind === 'photomos') { i = v > 0 ? K.photomosA : 0; rail = '3.3V'; }
+    if (f.kind === 'lcd') { i = K.lcdA + K.lcdBlA * (v / 100); rail = '3.3V'; }
     if (SENSOR_KINDS.has(f.kind)) { i = K.sensor; rail = '3.3V'; }
     if (!i) return;
     if (rail === '3.3V') i33 += i; else iDrive += i;

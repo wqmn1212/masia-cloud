@@ -44,6 +44,12 @@ const OUT_OF = {
   buzzer: { action: 'buzz', out: 'sound' },
   servo: { action: 'swing', out: null },
   relay: { action: 'blink', out: null },
+  rf: { action: 'heat', out: 'heat' },
+  ems: { action: 'blink', out: null },
+  mc: { action: 'blink', out: null },
+  ep: { action: 'blink', out: null },
+  photomos: { action: 'blink', out: null },
+  lcd: { action: 'glow', out: 'light' },
 };
 const IN_OF = { button: 'press', switch: 'press', encoder: 'turn', analog: 'turn', lid: 'press' };
 // 기능이 부품에 연결돼 있지 않을 때 부품 이름으로 찾는다
@@ -53,6 +59,11 @@ const NAME_HINT = {
   display: /표시|디스플레이|시계|세그먼트|display/i,
   motor: /모터|팬|송풍|motor|fan/i,
   heater: /히터|발열|heater/i,
+  rf: /RF|고주파|전극\s*헤드/i,
+  ems: /EMS|저주파|전극/i,
+  mc: /미세\s*전류|MC|롤러/i,
+  ep: /EP|일렉트로|도포/i,
+  lcd: /LCD|화면|디스플레이/i,
   buzzer: /부저|스피커|buzzer|speaker/i,
   servo: /서보|servo/i,
   button: /버튼|button/i,
@@ -113,6 +124,12 @@ const CAPTION_OUT = {
   buzzer: (n) => `${iga(n)} 소리로 알림을 줍니다.`,
   servo: (n) => `${iga(n)} 정해진 각도로 움직입니다.`,
   relay: (n) => `${iga(n)} 큰 전류가 흐르는 회로를 켜고 끕니다.`,
+  rf: (n) => `${iga(n)} 1 MHz 고주파를 전극으로 보내 피부 속을 데웁니다. 세기는 켜는 비율로 조절하고, 전류가 크면 스스로 끕니다.`,
+  ems: (n) => `${iga(n)} 짧은 전기 펄스를 +·− 번갈아 보내 근육을 자극합니다. 전류는 정전류 회로가 최대 30 mA 로 묶습니다.`,
+  mc: (n) => `${iga(n)} 1 mA 이하의 아주 약한 전류를 흘리고, 1 초마다 방향을 바꿉니다.`,
+  ep: (n) => `${iga(n)} 빠른 펄스를 묶음으로 보내 바른 제품이 잘 스며들게 돕습니다.`,
+  photomos: (n) => `${iga(n)} 빛으로 신호를 건너 보내는 절연 스위치로 회로를 켜고 끕니다.`,
+  lcd: (n) => `${iga(n)} 지금 세기와 상태를 화면으로 보여 줍니다.`,
 };
 const CAPTION_IN = {
   button: (n, pcb) => `${eul(n)} 누르면 신호가 ${pcb || '제어 기판'}으로 전달됩니다.`,

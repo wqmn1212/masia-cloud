@@ -183,18 +183,24 @@ const HOLE_FP = (d) => (d <= 2.3 ? 'MountingHole:MountingHole_2.2mm_M2' : d <= 2
 /** 부품 자리 정하기: 고정 자리(앵커) 먼저, 나머지는 외곽 안에 위에서부터 채운다 (0.5 mm 격자, 앞면 → 작은 SMD 는 뒷면) */
 export function placeParts(hw, lib, layout) {
   // 먼저 안테나 금지 구역을 KiCad 권장 크기 전체로 비워 놓고 넣어 본다. 부품이 다 안 들어가면 줄인 띠(모듈 폭 + 3 mm)로 다시 놓는다.
-  const full = placeOnce(hw, lib, layout, true);
-  if (!full.outside.length && !full.clash.length) return { ...full, rfKeepout: 'full' };
-  return { ...placeOnce(hw, lib, layout, false), rfKeepout: 'reduced' };
+  // 부품 사이 간격: 기판에 여유가 있으면 넓혀 배선 길을 남기고(부품 자리 합 / 기판 면적), 다 안 들어가면 0.3 mm 로 다시 놓는다
+  const fill = hw.comps.filter((c) => c.part.fp).reduce((a, c) => { const [x0, y0, x1, y1] = lib.FOOTPRINTS[c.part.fp].bbox; return a + (x1 - x0) * (y1 - y0); }, 0) / Math.max(1, layout.area || 1);
+  const wide = fill < 0.3 ? 1.5 : fill < 0.45 ? 1.0 : fill < 0.6 ? 0.6 : 0.3;
+  const ok = (r) => !r.outside.length && !r.clash.length;
+  for (const gap of wide > 0.3 ? [wide, 0.3] : [0.3]) {
+    const full = placeOnce(hw, lib, layout, true, gap);
+    if (ok(full)) return { ...full, rfKeepout: 'full', gap };
+    const reduced = placeOnce(hw, lib, layout, false, gap);
+    if (ok(reduced) || gap === 0.3) return { ...reduced, rfKeepout: 'reduced', gap };
+  }
 }
 
-function placeOnce(hw, lib, layout, rfFull) {
+function placeOnce(hw, lib, layout, rfFull, GAP = 0.3) {
   const out = [];
   const pts = layout.outline;
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
   const bb = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
   const EDGE = 0.7; // 구리 ~ 기판 가장자리 0.5 mm + 여유
-  const GAP = 0.3; // 부품 사이
   const G = 0.5;
   const NX = Math.ceil((bb[2] - bb[0]) / G), NY = Math.ceil((bb[3] - bb[1]) / G);
   const holes = layout.holes.map((h) => ({ x: h.x, y: h.y, r: h.d / 2 + (h.keep || 1) }));

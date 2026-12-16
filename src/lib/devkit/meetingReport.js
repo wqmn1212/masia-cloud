@@ -25,7 +25,7 @@ export function meetingSteps(project, dev, { concept, circuits = [] } = {}) {
 
 export function meetingReport(project, dev, { concept, circuits = [], cost = null, hw = null, attendees = '', decisions = '', actions = '' } = {}) {
   const plan = pinPlan(dev.features || [], dev.mcu, dev.rules);
-  const problems = pinProblems(plan.features, dev.mcu, plan.i2c);
+  const problems = pinProblems(plan.features, dev.mcu, plan.i2c, plan.hv);
   const rules = validRules(dev.rules || [], dev.features || []);
   const md = dev.mold_design;
   const L = [`# ${project.title} — 개발 미팅 결과`, '', `- 날짜: ${new Date().toLocaleDateString('ko-KR')}`, ...(attendees ? [`- 참석: ${attendees}`] : []), `- 장치 이름: ${dev.device_name || '-'} · MCU ${MCUS[dev.mcu]?.module || dev.mcu} · 입력 ${dev.supply_v} V`, ''];
@@ -38,6 +38,7 @@ export function meetingReport(project, dev, { concept, circuits = [], cost = nul
   }
   L.push('## 기능과 핀', '', '| 기능 | 종류 | GPIO |', '|---|---|---|', ...plan.features.map((f) => `| ${f.name} | ${FEATURE_KINDS[f.kind]?.label || f.kind} | ${Number.isInteger(f.pin) ? f.pin : '-'}${f.pins ? ` (${Object.entries(f.pins).map(([k, v]) => `${k} ${v}`).join(', ')})` : ''} |`), '');
   if (plan.i2c) L.push(`- 시계(RTC) I2C: SDA ${plan.i2c.sda}, SCL ${plan.i2c.scl}`, '');
+  if (plan.hv) L.push(`- 출력 전원(승압 ${plan.hv.v} V) 켜기: GPIO ${Number.isInteger(plan.hv.en) ? plan.hv.en : '없음'}`, '');
   if (rules.length) L.push('## 동작 규칙', '', ...rules.map((r) => `- ${describeRule(r, dev.features || [])}`), '');
   if (hw) L.push('## 회로·기판', '', `- 부품 ${hw.hw.comps.length}개 · 넷 ${hw.hw.nets.size}개 · 기판 ${hw.boards.map((b) => `${b.name} ${b.layout.size.join('×')} mm`).join(', ')}`, ...hw.hw.notes.map((n) => `- 확인: ${n}`), '');
   if (cost && !cost.missing.length) L.push('## 원가 추정 (초기)', '', '| 수량 | 개당 합계 | 총액 |', '|---|---|---|', ...cost.byQty.map((r) => `| ${r.qty.toLocaleString()} | ${won(r.total_per_unit)} | ${won(r.total)} |`), `- 금형비 합 ${won(cost.tooling)} (${cost.quote ? `${cost.quote.factory || '공장'} 견적 ${cost.quote.quoted}/${cost.quote.of}개 부품 반영${cost.quote.date ? `, ${cost.quote.date}` : ''}` : '추정, 공장 견적으로 바꿀 것'})`, '');

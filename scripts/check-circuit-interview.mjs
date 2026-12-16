@@ -1,7 +1,7 @@
 // 회로 질의 설계 검산: 기능 종류 일치 · 질문/사양 정리 · 사양 → 워크벤치 적용 · 지정 크기 기판 · 서버 함수(가짜 SDK)
 // 실행: npm run check:circuit-interview
 import assert from 'node:assert/strict';
-import { FEATURE_KINDS, MCUS } from '../src/lib/devkit/features.js';
+import { FEATURE_KINDS, MCUS, pinsOf } from '../src/lib/devkit/features.js';
 import * as C from '../src/lib/devkit/circuitSpec.js';
 import { rectLayout } from '../src/lib/cad/pcbLayout.js';
 import { buildHwPackage } from '../src/lib/hw/exportHw.js';
@@ -16,6 +16,7 @@ const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
 await ok('서버 기능 종류·MCU 가 앱과 같다', () => {
   assert.deepEqual([...S.KINDS].sort(), Object.keys(FEATURE_KINDS).sort());
   assert.deepEqual([...S.MCU_KEYS].sort(), Object.keys(MCUS).sort());
+  for (const k of Object.keys(FEATURE_KINDS)) assert.equal(S.PIN_COUNT[k], pinsOf(k), `핀 수 ${k}`);
   assert.ok(S.questionPrompt('뷰티 디바이스').includes('heater'));
   assert.ok(S.specPrompt('x', [{ question: '전원?', answer: '배터리' }]).includes('→ 배터리'));
 });
@@ -62,6 +63,16 @@ await ok('사양 정리: 없는 종류 빼기·배터리 블록 보충·전압·
   assert.equal(dc.power.supply_v, 48);
   assert.equal(dc.board_mm, null);
   assert.equal(dc.device_name, 'DEVICE');
+});
+
+await ok('뷰티 출력: RF·EMS·LCD 를 고르면 핀이 모자라 ESP32-S3 로 바꾸고 이유를 가정에 적는다', () => {
+  const s = S.cleanSpec({ mcu: 'esp32c3', power: { source: 'battery' }, features: [{ kind: 'button' }, { kind: 'button' }, { kind: 'rf', power_w: 50 }, { kind: 'ems' }, { kind: 'lcd' }] });
+  assert.equal(s.mcu, 'esp32s3');
+  assert.ok(s.assumptions.some((a) => a.includes('ESP32-S3')));
+  assert.equal(s.features.find((f) => f.kind === 'rf').power_w, 20);
+  const small = S.cleanSpec({ mcu: 'esp32c3', features: [{ kind: 'mc' }, { kind: 'button' }] });
+  assert.equal(small.mcu, 'esp32c3');
+  assert.ok(!S.specPrompt('x', [{ question: 'q', answer: 'a' }]).includes('RF 고주파 출력, EMS'));
 });
 
 await ok('질문·답 → 서버로 보낼 문장 (여러 개·단위)', () => {

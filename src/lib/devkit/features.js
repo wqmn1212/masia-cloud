@@ -133,6 +133,49 @@ export const FEATURE_KINDS = {
     bom: [],
     housing: { kind: 'none' },
   },
+  // ── 뷰티 디바이스 출력: 고전압 출력은 공용 승압(MT3608, +VHV)에서 받고, MCU 의 출력 전원 핀(HV_EN)이 승압을 켜고 끈다 ──
+  rf: {
+    label: 'RF 고주파 (피부 온열)', group: 'out', pin: 'pwm', freq: 1000000, hv_v: 12, power_w: 5, max_ma: 600,
+    block: '1 MHz 단일 스위치 공진 구동: MCU 1 MHz PWM → 게이트 드라이버(UCC27511) → 100 V N-MOSFET → RF 트랜스 1차(승압 전원). 세기는 버스트(IN−, 200 Hz) 비율로 바꾸고, 소스 전류 감지 저항으로 과전류면 끕니다. 트랜스·직류 차단 콘덴서·전극(바이폴라 2극)은 전극 헤드 쪽에 둡니다.',
+    ble: { access: ['read', 'write'], type: 'u8', unit: '%', min: 0, max: 100, desc: '출력 세기 0~100 %' },
+    bom: [['게이트 드라이버 UCC27511', 1], ['N-MOSFET 100 V DPAK (IRFR3410)', 1], ['전류 감지 저항 0.1 Ω 1206', 1], ['공진 콘덴서 2.2 nF 100 V', 1], ['RF 트랜스 1 MHz (전극 헤드)', 1], ['직류 차단 콘덴서 + 전극 2개', 1]],
+    housing: { kind: 'mount', note: '전극 헤드 (금속 전극 2개, 피부 접촉면)' },
+  },
+  ems: {
+    label: 'EMS 저주파 (근육 자극)', group: 'out', pin: 'pwm', freq: 20000, hv_v: 24, max_ma: 30, re: '27', wave: { hz: 50, us: 250 },
+    block: '양방향(바이폴라) 펄스: 승압 전원 → H-브리지(P-MOSFET 위 · N-MOSFET 아래) → 전극 2개. 아래쪽 정전류 싱크(160 V NPN + 27 Ω)가 전류를 최대 30 mA 로 묶고, MCU 는 PWM 으로 전류(세기)를, +·− 방향 핀으로 50 Hz · 250 µs 펄스를 만듭니다. 두 방향 핀이 같이 켜져도 정전류 싱크가 전류를 막습니다.',
+    ble: { access: ['read', 'write'], type: 'u8', unit: '%', min: 0, max: 100, desc: '자극 세기 0~100 % (최대 30 mA)' },
+    bom: [['P-MOSFET AO3401A', 2], ['N-MOSFET AO3400A', 2], ['NPN MMBT5551', 3], ['전류 설정 저항 27 Ω', 1], ['전극 보호 저항 100 Ω 1206', 2], ['전극 커넥터', 1]],
+    housing: { kind: 'mount', note: '전극 2개 (피부 접촉면, 젤 패드)' },
+  },
+  mc: {
+    label: '미세전류 MC', group: 'out', pin: 'pwm', freq: 20000, hv_v: 15, max_ma: 0.6, re: '1.6k', wave: { hz: 0.5, us: 0 },
+    block: '1 mA 이하 미세전류: EMS 와 같은 H-브리지 + 정전류 싱크(1.6 kΩ, 최대 0.6 mA). 1 초마다 +·− 방향을 바꿔 한쪽으로만 흐르지 않게 합니다. MCU 는 PWM 으로 전류를 정하고, 감지 핀으로 실제 전류(피부 접촉)를 읽습니다.',
+    ble: { access: ['read', 'write'], type: 'u8', unit: '%', min: 0, max: 100, desc: '전류 0~100 % (최대 600 µA)' },
+    bom: [['P-MOSFET AO3401A', 2], ['N-MOSFET AO3400A', 2], ['NPN MMBT5551', 3], ['전류 설정 저항 1.6 kΩ', 1], ['전극 보호 저항 100 Ω 1206', 2], ['전극 커넥터', 1]],
+    housing: { kind: 'mount', note: '전극 2개 (금속 롤러·헤드)' },
+  },
+  ep: {
+    label: '일렉트로포레이션 EP', group: 'out', pin: 'pwm', freq: 20000, hv_v: 24, max_ma: 10, re: '91', wave: { hz: 1000, us: 100 },
+    block: '고주파 버스트 펄스: EMS 와 같은 H-브리지 + 정전류 싱크(91 Ω, 최대 10 mA). 1 kHz · 100 µs 양방향 펄스를 0.2 초 켜고 0.2 초 쉬는 버스트로 내보냅니다.',
+    ble: { access: ['read', 'write'], type: 'u8', unit: '%', min: 0, max: 100, desc: '출력 세기 0~100 % (최대 10 mA)' },
+    bom: [['P-MOSFET AO3401A', 2], ['N-MOSFET AO3400A', 2], ['NPN MMBT5551', 3], ['전류 설정 저항 91 Ω', 1], ['전극 보호 저항 100 Ω 1206', 2], ['전극 커넥터', 1]],
+    housing: { kind: 'mount', note: '전극 헤드 (도포면)' },
+  },
+  photomos: {
+    label: '포토모스 릴레이 (절연 스위치)', group: 'out', pin: 'gpio',
+    block: 'GPIO → 330 Ω → 포토모스 LED (약 6 mA). 출력은 MCU 와 절연된 60 V · 0.5 A 스위치로, 전극 채널 바꾸기·외부 회로 켜기에 씁니다. 기계 접점이 없어 소리·마모가 없습니다.',
+    ble: { access: ['read', 'write'], type: 'u8', unit: '', min: 0, max: 1, desc: '1 = 켬(닫힘), 0 = 끔' },
+    bom: [['포토모스 릴레이 AQY212GS', 1], ['저항 330 Ω', 1]],
+    housing: { kind: 'none' },
+  },
+  lcd: {
+    label: 'LCD 화면 (SPI 컬러)', group: 'out', pin: 'pwm', freq: 5000,
+    block: 'ST7789 컬러 LCD 모듈(1.3~1.69") 을 8핀 케이블로 연결합니다. 클럭·데이터·D/C·CS 4핀으로 그리고, 기본 핀은 백라이트 밝기(PWM)입니다. 리셋은 RC 로 전원이 들어올 때 한 번. 출력 세기를 막대로 보여 줍니다.',
+    ble: { access: ['read', 'write'], type: 'u8', unit: '%', min: 0, max: 100, desc: '화면 밝기 0~100 %' },
+    bom: [['LCD 모듈 ST7789 240×240 SPI', 1], ['8핀 케이블', 1]],
+    housing: { kind: 'window', note: 'LCD 창' },
+  },
 };
 
 export const FEATURE_GROUPS = { in: '입력·센서', out: '출력·구동', cmd: '명령' };
@@ -140,7 +183,7 @@ export const FEATURE_GROUPS = { in: '입력·센서', out: '출력·구동', cmd
 // MCU 모듈별로 쓸 수 있는 핀 (부팅 설정 핀·플래시 핀은 뒤로 미루거나 뺐다)
 export const MCUS = {
   esp32c3: { label: 'ESP32-C3 (RISC-V, BLE 5)', module: 'ESP32-C3-WROOM-02', board: 'ESP32C3 Dev Module', fqbn: 'esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs', adc: [0, 1, 3, 4], io: [5, 6, 7, 10, 20, 21, 3, 4, 2], i2c: [8, 2], boot: 9, usb: [18, 19] },
-  esp32s3: { label: 'ESP32-S3 (BLE 5, 여유 핀 많음)', module: 'ESP32-S3-WROOM-1', board: 'ESP32S3 Dev Module', fqbn: 'esp32:esp32:esp32s3:CDCOnBoot=cdc,PartitionScheme=min_spiffs', adc: [1, 2, 4, 5, 6, 7, 8, 9, 10], io: [11, 12, 13, 14, 15, 16, 17, 18, 38, 39, 40, 41, 42], i2c: [47, 48], boot: 0, usb: [19, 20] },
+  esp32s3: { label: 'ESP32-S3 (BLE 5, 여유 핀 많음)', module: 'ESP32-S3-WROOM-1', board: 'ESP32S3 Dev Module', fqbn: 'esp32:esp32:esp32s3:CDCOnBoot=cdc,PartitionScheme=min_spiffs', adc: [1, 2, 4, 5, 6, 7, 8, 9, 10], io: [11, 12, 13, 14, 15, 16, 17, 18, 38, 39, 40, 41, 42, 21], i2c: [47, 48], boot: 0, usb: [19, 20] },
   esp32: { label: 'ESP32 (클래식)', module: 'ESP32-WROOM-32E', board: 'ESP32 Dev Module', fqbn: 'esp32:esp32:esp32:PartitionScheme=min_spiffs', adc: [32, 33, 34, 35, 36, 39], io: [16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 13, 14], i2c: [21, 22], boot: 0, usb: null },
 };
 // ADC 전용(입력만) 핀: 출력·풀업이 필요한 기능에 쓰면 안 된다
@@ -156,7 +199,14 @@ export const BASE_BOM = (mcu, supplyV = 5) => [
 ];
 
 const ID = () => Math.random().toString(36).slice(2, 10);
-export const makeFeature = (kind, name) => ({ id: ID(), kind, name: name || FEATURE_KINDS[kind]?.label || kind, pin: null, note: '', ...(kind === 'heater' ? { power_w: FEATURE_KINDS.heater.power_w } : {}), ...(kind === 'light' ? { power_w: FEATURE_KINDS.light.power_w, cct: FEATURE_KINDS.light.cct, face: 'front' } : {}) });
+export const makeFeature = (kind, name) => ({ id: ID(), kind, name: name || FEATURE_KINDS[kind]?.label || kind, pin: null, note: '', ...(kind === 'heater' ? { power_w: FEATURE_KINDS.heater.power_w } : {}), ...(kind === 'light' ? { power_w: FEATURE_KINDS.light.power_w, cct: FEATURE_KINDS.light.cct, face: 'front' } : {}), ...(HV_KINDS.includes(kind) ? { hv_v: FEATURE_KINDS[kind].hv_v } : {}), ...(kind === 'rf' ? { power_w: FEATURE_KINDS.rf.power_w } : {}) });
+// 승압 전원(+VHV)을 쓰는 뷰티 출력. 전극 출력(H-브리지 + 정전류)은 EMS·MC·EP
+export const HV_KINDS = ['rf', 'ems', 'mc', 'ep'];
+export const ELECTRODE_KINDS = ['ems', 'mc', 'ep'];
+export const HV_MAX = 28; // MT3608 최대 출력
+/** 출력 전압 (기능에 적은 값, 없으면 기본값). 공용 승압은 기능 중 가장 높은 값으로 맞춘다 */
+export const hvVolts = (f) => Math.min(HV_MAX, Number(f?.hv_v) > 0 ? Number(f.hv_v) : FEATURE_KINDS[f?.kind]?.hv_v || 12);
+export const hvRail = (features) => { const hv = (features || []).filter((f) => HV_KINDS.includes(f.kind)); return hv.length ? Math.max(...hv.map(hvVolts)) : 0; };
 /** 조명 LED 모듈 값 (기능에 적힌 값이 없으면 기본값) */
 export const lightSpec = (f) => {
   const d = FEATURE_KINDS.light;
@@ -167,14 +217,23 @@ export const lightSpec = (f) => {
 export const heaterWatts = (f) => (Number(f?.power_w) > 0 ? Number(f.power_w) : FEATURE_KINDS.heater.power_w);
 
 // 핀이 더 필요한 기능: 다이얼(A·B상), 시간 표시(데이터·클럭·래치, 기본 핀은 밝기·끄기 OE)
-export const EXTRA_PINS = { encoder: { a: '엔코더 A상', b: '엔코더 B상' }, display: { sdi: '표시 데이터', clk: '표시 클럭', le: '표시 래치' } };
+// 뷰티 출력: RF(버스트 게이트·전류 감지), 전극 출력(+·− 방향·전류 감지), LCD(클럭·데이터·D/C·CS). 'sense' 는 ADC 핀
+export const EXTRA_PINS = {
+  encoder: { a: '엔코더 A상', b: '엔코더 B상' }, display: { sdi: '표시 데이터', clk: '표시 클럭', le: '표시 래치' },
+  rf: { gate: 'RF 버스트(켜기)', sense: 'RF 전류 감지' },
+  ems: { pa: '+방향', pb: '−방향', sense: '전류 감지' }, mc: { pa: '+방향', pb: '−방향', sense: '전류 감지' }, ep: { pa: '+방향', pb: '−방향', sense: '전류 감지' },
+  lcd: { clk: 'LCD 클럭', mosi: 'LCD 데이터', dc: 'LCD D/C', cs: 'LCD CS' },
+};
+export const ADC_EXTRA = ['sense'];
+/** 기능 하나가 쓰는 MCU 핀 수 */
+export const pinsOf = (kind) => (FEATURE_KINDS[kind]?.pin === 'none' ? 0 : 1) + Object.keys(EXTRA_PINS[kind] || {}).length;
 /** 시계(RTC)가 필요한가: 시간 표시나 수면 일정이 있으면 (규칙을 모르면 조명 + 토글이면 기본 수면 일정이 생긴다) */
 export const needsClock = (features, rules) => features.some((f) => f.kind === 'display')
   || (Array.isArray(rules) ? rules.some((r) => r.type === 'schedule') : features.some((f) => f.kind === 'light') && features.some((f) => f.kind === 'switch'));
 
 /**
  * 핀 계획: 사용자가 고른 핀(숫자)은 그대로 두고 빈 것만 채운다. 시계가 필요하면 I2C(SDA·SCL)를 먼저 잡는다.
- * 돌려줌 { features: [{..., pin, pins:{a,b}}], i2c: {sda, scl} | null }
+ * 돌려줌 { features: [{..., pin, pins:{a,b}}], i2c: {sda, scl} | null, hv: {en, v} | null }
  */
 export function pinPlan(features, mcu = 'esp32c3', rules) {
   const m = MCUS[mcu] || MCUS.esp32c3;
@@ -192,6 +251,8 @@ export function pinPlan(features, mcu = 'esp32c3', rules) {
     const scl = used.has(m.i2c[1]) ? digital() : take([m.i2c[1]]);
     i2c = { sda, scl };
   }
+  // 뷰티 출력이 있으면 공용 승압을 켜고 끄는 출력 전원 핀을 먼저 잡는다 (안전 핀: 부팅 중에는 풀다운으로 꺼짐)
+  const hvEn = features.some((f) => HV_KINDS.includes(f.kind)) ? digital() : null;
   const out = features.map((f) => {
     const k = FEATURE_KINDS[f.kind];
     if (!k || k.pin === 'none') return { ...f, pin: null };
@@ -199,17 +260,18 @@ export function pinPlan(features, mcu = 'esp32c3', rules) {
     const extra = EXTRA_PINS[f.kind];
     if (!extra) return { ...f, pin };
     const pins = { ...(f.pins || {}) };
-    Object.keys(extra).forEach((key) => { if (!Number.isInteger(pins[key])) pins[key] = digital(); });
+    Object.keys(extra).forEach((key) => { if (!Number.isInteger(pins[key])) pins[key] = ADC_EXTRA.includes(key) ? take(m.adc) : digital(); });
     return { ...f, pin, pins };
   });
-  return { features: out, i2c };
+  const hv = out.some((f) => HV_KINDS.includes(f.kind)) ? { en: hvEn, v: hvRail(out) } : null;
+  return { features: out, i2c, hv };
 }
 
 /** 핀을 정한다 (pinPlan 의 기능 목록) */
 export const assignPins = (features, mcu = 'esp32c3', rules) => pinPlan(features, mcu, rules).features;
 
 /** 핀 충돌·부족 점검 */
-export function pinProblems(features, mcu = 'esp32c3', i2c = null) {
+export function pinProblems(features, mcu = 'esp32c3', i2c = null, hv = null) {
   const m = MCUS[mcu] || MCUS.esp32c3;
   const out = [];
   const seen = new Map();
@@ -226,6 +288,10 @@ export function pinProblems(features, mcu = 'esp32c3', i2c = null) {
     if (!Number.isInteger(i2c.sda) || !Number.isInteger(i2c.scl)) out.push('시계(RTC)용 I2C 핀이 남지 않았습니다. 더 큰 MCU(ESP32-S3)를 고르세요.');
     else { claim(i2c.sda, '시계 I2C SDA'); claim(i2c.scl, '시계 I2C SCL'); }
   }
+  if (hv) {
+    if (!Number.isInteger(hv.en)) out.push('출력 전원(승압) 켜기 핀이 남지 않았습니다. 더 큰 MCU(ESP32-S3)를 고르세요.');
+    else claim(hv.en, '출력 전원 켜기');
+  }
   features.forEach((f) => {
     const k = FEATURE_KINDS[f.kind];
     if (!k || k.pin === 'none') return;
@@ -237,7 +303,10 @@ export function pinProblems(features, mcu = 'esp32c3', i2c = null) {
     Object.entries(EXTRA_PINS[f.kind] || {}).forEach(([key, label]) => {
       const p = f.pins?.[key];
       if (!Number.isInteger(p)) out.push(`${f.name}: ${label} 핀이 남지 않았습니다. 더 큰 MCU(ESP32-S3)를 고르세요.`);
-      else claim(p, `${f.name} ${label}`);
+      else {
+        claim(p, `${f.name} ${label}`);
+        if (ADC_EXTRA.includes(key) && !m.adc.includes(p)) out.push(`${f.name}: ${label} GPIO${p} 은 ADC 핀이 아닙니다 (ADC: ${m.adc.join(', ')}).`);
+      }
     });
   });
   return out;
@@ -267,6 +336,12 @@ const HINTS = [
   [/버튼|스위치|button|switch|key/i, 'button'],
   [/LED|표시등|라이트|조명|light|indicator/i, 'led'],
   [/모터|팬|펌프|motor|fan|pump/i, 'motor'],
+  [/RF|고주파|radio\s*freq/i, 'rf'],
+  [/EMS|저주파|근육\s*자극/i, 'ems'],
+  [/미세\s*전류|마이크로\s*커런트|micro\s*current|\bMC\b/i, 'mc'],
+  [/일렉트로\s*포레이션|electroporation|\bEP\b/i, 'ep'],
+  [/포토\s*모스|photo\s*mos|SSR/i, 'photomos'],
+  [/LCD|TFT|OLED|화면|디스플레이/i, 'lcd'],
   [/히터|열선|heater|heating/i, 'heater'],
   [/부저|스피커|buzzer|speaker/i, 'buzzer'],
   [/서보|servo/i, 'servo'],
@@ -309,10 +384,16 @@ export const OUTPUT_LEVELS = {
   relay: { on: 1, steps: [0, 1] },
   light: { on: 100, steps: [0, 30, 100] },
   display: { on: 1, steps: [0, 1] },
+  rf: { on: 50, steps: [0, 30, 60, 100] },
+  ems: { on: 30, steps: [0, 20, 40, 60] },
+  mc: { on: 50, steps: [0, 30, 60, 100] },
+  ep: { on: 50, steps: [0, 30, 60, 100] },
+  photomos: { on: 1, steps: [0, 1] },
+  lcd: { on: 80, steps: [0, 40, 80] },
 };
 export const isOutput = (kind) => !!OUTPUT_LEVELS[kind];
 // 넘어짐·뚜껑 열림 같은 안전 조건에서 "모든 구동부"로 함께 끄는 대상 (표시등·부저는 알림으로 남긴다)
-export const DRIVE_KINDS = ['motor', 'heater', 'relay'];
+export const DRIVE_KINDS = ['motor', 'heater', 'relay', 'rf', 'ems', 'mc', 'ep'];
 // 규칙의 '모든 구동부'가 가리키는 대상 (조명도 포함: 과열·수면 일정이 함께 끈다)
 export const ALL_TARGET_KINDS = [...DRIVE_KINDS, 'light'];
 

@@ -32,7 +32,7 @@ export function specPatch(spec, dev, mode = 'replace') {
   const made = (spec?.features || []).filter((f) => FEATURE_KINDS[f.kind]).map((f) => {
     const x = makeFeature(f.kind, f.name);
     if (f.reason) x.note = f.reason.slice(0, 120);
-    if ((f.kind === 'heater' || f.kind === 'light') && Number(f.power_w) > 0) x.power_w = Number(f.power_w);
+    if (['heater', 'light', 'rf'].includes(f.kind) && Number(f.power_w) > 0) x.power_w = Number(f.power_w);
     return x;
   });
   const cur = dev?.features || [];

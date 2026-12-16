@@ -39,12 +39,33 @@ const toyFeatures = [F('battery', '배터리'), F('motor', '구동 모터'), F('
   check('ESP32-S3 면 시계 I2C·다이얼 A/B·표시 4핀까지 충돌 없이 배정', pinProblems(s3.features, 'esp32s3', s3.i2c).length === 0 && s3.i2c && s3.features.find((f) => f.kind === 'encoder').pins.a != null, JSON.stringify(s3.i2c));
 }
 
+// 뷰티 디바이스: RF + EMS + LCD (S3, 손잡이형 40×110 mm) / 미세전류 + EP + 포토모스 (S3, 기본 사각)
+const beautyFeatures = [F('button', '전원 버튼'), F('button', '모드 버튼'), F('led', '모드 표시'), F('rf', 'RF 고주파'), F('ems', 'EMS'), F('lcd', '화면'), F('battery', '배터리'), F('temp', '피부 온도')];
+const beauty2Features = [F('button', '전원 버튼'), F('mc', '미세전류', { hv_v: 15 }), F('ep', '일렉트로포레이션'), F('photomos', '전극 전환'), F('led', '동작 표시'), F('battery', '배터리')];
+{
+  const s3 = pinPlan(beautyFeatures, 'esp32s3');
+  check('뷰티(RF·EMS·LCD): S3 에서 출력 전원 핀을 먼저 잡고 감지 핀은 ADC 로, 충돌 없음', s3.hv && Number.isInteger(s3.hv.en) && s3.hv.v === 24 && pinProblems(s3.features, 'esp32s3', s3.i2c, s3.hv).length === 0 && s3.features.filter((f) => f.pins?.sense != null).every((f) => [1, 2, 4, 5, 6, 7, 8, 9, 10].includes(f.pins.sense)), JSON.stringify(s3.hv));
+  const c3 = pinPlan(beautyFeatures, 'esp32c3');
+  check('뷰티(RF·EMS·LCD): C3 로는 핀이 모자라다고 알린다', pinProblems(c3.features, 'esp32c3', c3.i2c, c3.hv).some((t) => /핀이 (없|남지)/.test(t)));
+  const hw = buildHardware({ mcu: 'esp32s3', supply_v: 5, features: beautyFeatures }, { symbols: lib.SYMBOLS });
+  const fb = hw.comps.find((c) => c.block === 'hv' && c.conns[1] === '+VHV' && c.conns[2] === 'HV_FB');
+  const vout = 0.6 * (1 + parseFloat(fb.value) * (/k$/.test(fb.value) ? 1000 : 1) / 10000);
+  check(`뷰티: 승압 MT3608 출력 설정 ${fb.value} → ${vout.toFixed(1)} V (목표 24 V ±5 %), EN 풀다운·블리더, +VHV 전원 플래그`, Math.abs(vout - 24) / 24 < 0.05 && hw.comps.some((c) => c.conns[1] === 'HV_EN' && c.conns[2] === 'GND') && hw.powerFlags.includes('+VHV') && hw.pinMap.some((p) => p.net === 'HV_EN'));
+  const ems = hw.comps.filter((c) => c.block.startsWith('f_') && Object.values(c.conns).some((n) => /^EMS1_/.test(n)));
+  const pm = ems.filter((c) => c.part.value === 'AO3401A'), nm = ems.filter((c) => c.part.value === 'AO3400A');
+  check('뷰티 EMS: H-브리지 P-MOSFET 2(소스 +VHV)·N-MOSFET 2(소스 정전류 싱크) · +방향은 위 A + 아래 B 를 켠다', pm.length === 2 && pm.every((c) => c.conns[2] === '+VHV') && nm.length === 2 && nm.every((c) => c.conns[2] === 'EMS1_CC') && nm.find((c) => c.conns[3] === 'EMS1_OB') && hw.comps.some((c) => c.conns[1] === 'EMS1_PA' && c.conns[2] === 'EMS1_NB'));
+  const rf = hw.comps.filter((c) => Object.values(c.conns).some((n) => /^RF1_/.test(n)));
+  check('뷰티 RF: 게이트 드라이버 IN−(버스트)는 3.3 V 풀업으로 기본 꺼짐, 100 V MOSFET · 0.1 Ω 감지', rf.some((c) => c.part.value === 'UCC27511ADBVR' && c.conns[5] === 'RF1_OFF') && rf.some((c) => c.conns[1] === '+3V3' && c.conns[2] === 'RF1_OFF') && rf.some((c) => c.part.value === 'IRFR3410') && rf.some((c) => c.value === '0.1'));
+}
+
 const lampMd = { template: 'round_lamp', params: {} };
 const cases = [
   { name: '무니스 조명 (S3 · 12 V · 원형 받침대, 한 기판)', key: 'lamp', dev: { mcu: 'esp32s3', supply_v: 12, features: lampFeatures, rules: lampRules, mold_design: lampMd }, tight: true },
   { name: '무니스 조명 (S3 · 12 V · LED 구동 기판 분리)', key: 'lamp2', dev: { mcu: 'esp32s3', supply_v: 12, features: lampFeatures, rules: lampRules, mold_design: lampMd, hw: { split: ['light'] } } },
   { name: '가열식 가습기 (C3 · 12 V · 사각 하우징)', key: 'humid', dev: { mcu: 'esp32c3', supply_v: 12, features: humidFeatures, mold_design: { template: 'box', params: { width: 140, depth: 110, pcb_w: 110, pcb_d: 80, usb: 'hole' } } } },
   { name: '배터리 장난감 (ESP32 클래식 · 5 V · 원통)', key: 'toy', dev: { mcu: 'esp32', supply_v: 5, features: toyFeatures, mold_design: { template: 'cylinder', params: { dia: 140, pcb_d: 110, outlet_d: 0 } } } },
+  { name: '뷰티 RF·EMS·LCD (S3 · 배터리 · 40×110 mm)', key: 'beauty', dev: { mcu: 'esp32s3', supply_v: 5, features: beautyFeatures, hw: { board_mm: [40, 110] } } },
+  { name: '뷰티 미세전류·EP·포토모스 (S3 · 배터리 · 기본 사각)', key: 'beauty2', dev: { mcu: 'esp32s3', supply_v: 5, features: beauty2Features } },
   { name: '외장 없음 (기본 사각 기판)', key: 'plain', dev: { mcu: 'esp32c3', supply_v: 5, features: [F('button', '버튼'), F('led', 'LED')] } },
 ];
 

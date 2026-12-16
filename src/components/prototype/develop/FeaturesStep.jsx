@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/use-toast';
 import { Card, Field } from '@/components/prototype/develop/DevBits';
 import CircuitInterviewPanel from '@/components/prototype/develop/CircuitInterviewPanel';
-import { FEATURE_KINDS, FEATURE_GROUPS, MCUS, makeFeature, suggestFeatures, heaterWatts, lightSpec } from '@/lib/devkit/features';
+import { FEATURE_KINDS, FEATURE_GROUPS, MCUS, makeFeature, suggestFeatures, heaterWatts, lightSpec, HV_KINDS, HV_MAX, hvVolts, hvRail } from '@/lib/devkit/features';
 
 const ACCESS = { read: '읽기', write: '쓰기', notify: '알림' };
 const PIN_KIND = { gpio: '디지털', pwm: 'PWM', adc: 'ADC', none: '-' };
@@ -83,6 +83,15 @@ export default function FeaturesStep({ project, concept, dev, change }) {
                     <span className="text-muted-foreground tabular-nums">약 {Math.round(ls.power_w * ls.lm_per_w * ls.trans / 100)} lm (효율 {ls.lm_per_w} lm/W × 확산 {ls.trans} %){ls.face === 'front' ? ` · 45 cm 정면 약 ${Math.round((ls.power_w * ls.lm_per_w * ls.trans / 100) / (Math.PI * 0.2025))} lux` : ''}</span>
                   </div>
                 ); })()}
+                {HV_KINDS.includes(f.kind) && (
+                  <label className="flex flex-wrap items-center gap-2 text-caption">
+                    <span className="font-medium">출력 전압</span>
+                    <Input type="number" min={5} max={HV_MAX} step="1" value={hvVolts(f)} onChange={(e) => update(f.id, { hv_v: Math.max(5, Math.min(HV_MAX, Number(e.target.value) || 12)) })} className="h-8 w-20 tabular-nums" aria-label="출력 전압 V" />
+                    <span>V</span>
+                    {f.kind === 'rf' && <><span className="font-medium">정격</span><Input type="number" min={0.5} max={20} step="0.5" value={Number(f.power_w) || k.power_w} onChange={(e) => update(f.id, { power_w: Math.max(0.5, Math.min(20, Number(e.target.value) || k.power_w)) })} className="h-8 w-20 tabular-nums" aria-label="RF 정격 W" /><span>W</span></>}
+                    <span className="text-muted-foreground tabular-nums">공용 승압 {hvRail(list)} V (기능 중 가장 높은 값) · 최대 {k.max_ma >= 1 ? `${k.max_ma} mA` : `${k.max_ma * 1000} µA`}</span>
+                  </label>
+                )}
                 <p className="text-caption text-muted-foreground">{k.block}</p>
                 <p className="flex flex-wrap gap-x-3 text-micro text-muted-foreground">
                   <span>핀 {PIN_KIND[k.pin]}{Number.isInteger(f.pin) ? ` · GPIO${f.pin}` : ''}</span>

@@ -23,7 +23,19 @@ export const KIND_GUIDE: Record<string, string> = {
   switch: '토글 스위치 (켜짐/꺼짐 유지)',
   encoder: '로터리 엔코더 (돌려서 조절 + 누름)',
   custom: '앱↔기기 자유 명령 (블루투스, 회로 없음)',
+  rf: 'RF 고주파 1 MHz 출력 (피부 온열, 바이폴라 전극 헤드, 승압 전원)',
+  ems: 'EMS 저주파 근육 자극 (양방향 펄스, 최대 30 mA, 전극 2개)',
+  mc: '미세전류 MC (1 mA 이하, 극성 교대, 전극 2개)',
+  ep: '일렉트로포레이션 EP (1 kHz 버스트 펄스, 최대 10 mA)',
+  photomos: '포토모스 릴레이 (절연 스위치, 전극 채널 전환·외부 회로 켜기)',
+  lcd: 'LCD 컬러 화면 (ST7789 SPI 모듈, 세기·상태 표시)',
 };
+// 기능 하나가 쓰는 MCU 핀 수 (src/lib/devkit/features.js pinsOf 와 같아야 한다 — 검산이 확인)
+export const PIN_COUNT: Record<string, number> = { button: 1, led: 1, motor: 1, heater: 1, buzzer: 1, servo: 1, relay: 1, tilt: 1, lid: 1, water: 1, temp: 1, analog: 1, battery: 1, light: 1, display: 4, switch: 1, encoder: 3, custom: 0, rf: 3, ems: 4, mc: 4, ep: 4, photomos: 1, lcd: 5 };
+const HV = ['rf', 'ems', 'mc', 'ep'];
+/** 핀이 모자라면 MCU 를 키운다 (C3 는 쓸 수 있는 핀 약 11개, 시계·출력 전원 핀 포함) */
+export const pinNeed = (features: { kind: string }[]) => features.reduce((a, f) => a + (PIN_COUNT[f.kind] || 0), 0) + (features.some((f) => HV.includes(f.kind)) ? 1 : 0);
+const C3_PINS = 10;
 export const KINDS = Object.keys(KIND_GUIDE);
 export const MCU_KEYS = ['esp32c3', 'esp32s3', 'esp32'];
 const Q_KINDS = ['choice', 'multi', 'text', 'number'];
@@ -70,11 +82,12 @@ ${purpose}
 ${context ? `\n[이미 알고 있는 정보]\n${context}\n` : ''}
 [앱이 회로로 만들 수 있는 기능 블록]
 ${guide()}
-(MCU 는 ESP32 계열, 전원은 USB-C 5 V · 리튬 배터리 1셀 · DC 잭 중에서 고릅니다.)
+(MCU 는 ESP32 계열, 전원은 USB-C 5 V · 리튬 배터리 1셀 · DC 잭 중에서 고릅니다. RF·EMS·MC·EP 출력은 공용 승압(최대 28 V)에서 전원을 받습니다.)
 
 규칙:
 - 질문은 6~10개. 한국어로, 전자공학을 모르는 기획자도 답할 수 있게 쉬운 말로 씁니다.
 - 전원(배터리/USB/어댑터), 사용자 입력(버튼 개수·종류), 출력(무엇을 움직이고 켜는지), 표시·알림, 안전(과열·넘어짐 등), 기판이 들어갈 공간 크기(가로×세로 mm), 무선 연결 여부를 빠짐없이 다룹니다. 용도 문장에 이미 분명히 나온 것은 묻지 않습니다.
+- 뷰티 디바이스면 피부 출력 종류(RF·EMS·미세전류·EP·LED 광원·온열·진동)와 세기 단계, 화면(LCD) 여부를 묻습니다.
 - 각 질문: id(q1, q2…), question, why(왜 묻는지 한 줄), kind(choice 하나 고르기 · multi 여러 개 고르기 · number 숫자 · text 짧은 글), options(choice·multi 일 때 3~6개, 마지막은 '모름 · 추천해 주세요'), unit(number 일 때 단위).
 - understanding: 용도를 어떻게 이해했는지 두 문장.`;
 }
@@ -92,11 +105,11 @@ ${qa.map((x, i) => `${i + 1}. ${x.question}\n   → ${x.answer || '(답 없음)'
 ${guide()}
 
 규칙:
-- features: 위 블록으로 표현할 수 있는 요구만 넣습니다. 같은 종류가 여러 개면 따로 넣습니다(버튼 2개 → button 2개). name 은 한국어로 짧게(예: '전원 버튼'), reason 은 어떤 답에서 나왔는지. heater·light 는 power_w(W) 를 추정해 넣습니다.
+- features: 위 블록으로 표현할 수 있는 요구만 넣습니다. 같은 종류가 여러 개면 따로 넣습니다(버튼 2개 → button 2개). name 은 한국어로 짧게(예: '전원 버튼'), reason 은 어떤 답에서 나왔는지. heater·light·rf 는 power_w(W) 를 추정해 넣습니다.
 - 배터리로 동작하면 battery 블록을 꼭 넣습니다.
-- unsupported: 위 블록으로 만들 수 없는 요구(예: RF 고주파 출력, EMS·미세전류 출력, 초음파, 디스플레이 LCD/OLED, 카메라, 고전압 승압, 모터 드라이버 H-브리지, 특정 MCU 지정 등)를 빠짐없이 적고, reason(왜 지금 자동으로 못 만드는지)과 suggestion(설계자가 따로 붙일 방법)을 씁니다. 억지로 비슷한 블록에 끼워 넣지 않습니다.
+- unsupported: 위 블록으로 만들 수 없는 요구(예: 초음파·HIFU, 카메라, 28 V 넘는 고전압, 양방향 모터 드라이버, 특정 MCU 지정, 의료용 정밀 측정 등)를 빠짐없이 적고, reason(왜 지금 자동으로 못 만드는지)과 suggestion(설계자가 따로 붙일 방법)을 씁니다. 억지로 비슷한 블록에 끼워 넣지 않습니다.
 - power: source(usb · battery · dc), supply_v(부하 구동 전압, USB·배터리면 5, 어댑터면 그 전압), note.
-- mcu: 기능이 많거나 핀이 모자라면 esp32s3, 보통은 esp32c3.
+- mcu: 기능이 많거나 핀이 모자라면 esp32s3, 보통은 esp32c3. RF(핀 3)·EMS·MC·EP(핀 4)·LCD(핀 5) 는 핀을 많이 씁니다.
 - board_mm: 답에 기판이 들어갈 공간 크기가 있으면 [가로, 세로] mm, 모르면 [].
 - assumptions: 답이 없거나 '모름'이라 가정한 것. checks: 설계자가 꼭 확인할 것(인증·안전·발열 등).
 - device_name: 영문 대문자·숫자·하이픈만 20자 이내. summary: 한국어 두세 문장.
@@ -127,7 +140,7 @@ export function cleanSpec(raw: any) {
   const features = (Array.isArray(raw?.features) ? raw.features : []).filter((f: any) => KINDS.includes(f?.kind)).slice(0, 24).map((f: any) => {
     const out: any = { kind: f.kind, name: str(f.name, 40) || KIND_GUIDE[f.kind].split(' (')[0], reason: str(f.reason, 160) };
     const w = num(f.power_w);
-    if ((f.kind === 'heater' || f.kind === 'light') && Number.isFinite(w) && w > 0) out.power_w = clamp(Math.round(w * 10) / 10, 0.5, 200);
+    if ((f.kind === 'heater' || f.kind === 'light' || f.kind === 'rf') && Number.isFinite(w) && w > 0) out.power_w = clamp(Math.round(w * 10) / 10, 0.5, f.kind === 'rf' ? 20 : 200);
     return out;
   });
   if (source === 'battery' && !features.some((f: any) => f.kind === 'battery')) features.push({ kind: 'battery', name: '배터리 잔량', reason: '배터리 전원이라 충전·잔량 블록을 넣었습니다' });
@@ -135,15 +148,19 @@ export function cleanSpec(raw: any) {
   const board = bm.length >= 2 && bm.slice(0, 2).every((v: number) => Number.isFinite(v) && v >= 10 && v <= 300) ? [Math.round(bm[0] * 10) / 10, Math.round(bm[1] * 10) / 10] : null;
   const list = (v: unknown, n: number, len = 200) => (Array.isArray(v) ? v.map((x) => str(x, len)).filter(Boolean).slice(0, n) : []);
   const name = str(raw?.device_name, 40).toUpperCase().replace(/[^A-Z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 20);
+  let mcu = MCU_KEYS.includes(raw?.mcu) ? raw.mcu : 'esp32c3';
+  const need = pinNeed(features);
+  const assumptions = list(raw?.assumptions, 12);
+  if (mcu === 'esp32c3' && need > C3_PINS) { mcu = 'esp32s3'; assumptions.push(`핀이 ${need}개 필요해 ESP32-C3 대신 ESP32-S3 로 바꿨습니다.`); }
   return {
     device_name: name || 'DEVICE',
     summary: str(raw?.summary, 500),
     power: { source, supply_v: supply, note: str(raw?.power?.note, 200) },
-    mcu: MCU_KEYS.includes(raw?.mcu) ? raw.mcu : 'esp32c3',
+    mcu,
     board_mm: board,
     features,
     unsupported: (Array.isArray(raw?.unsupported) ? raw.unsupported : []).slice(0, 20).map((u: any) => ({ need: str(u?.need, 120), reason: str(u?.reason, 200), suggestion: str(u?.suggestion, 200) })).filter((u: any) => u.need),
-    assumptions: list(raw?.assumptions, 12),
+    assumptions,
     checks: list(raw?.checks, 12),
   };
 }

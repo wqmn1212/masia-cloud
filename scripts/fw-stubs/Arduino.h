@@ -17,6 +17,7 @@ using std::max; using std::min;
 #define INPUT_PULLUP 5
 #define CHANGE 3
 #define IRAM_ATTR
+#define ADC_0db 0
 #define ADC_11db 3
 #define constrain(amt, low, high) ((amt) < (low) ? (low) : ((amt) > (high) ? (high) : (amt)))
 typedef uint8_t byte;
