@@ -6,7 +6,7 @@ import { format } from 'date-fns';
 
 export default function ConversationList({ conversations, activeId, onSelect, onNew }) {
   return (
-    <div className="w-full md:w-64 flex-shrink-0 border-b md:border-b-0 md:border-r border-border bg-card flex md:flex-col items-center md:items-stretch gap-2 md:gap-0 p-2 md:p-0">
+    <div className="w-full md:w-48 lg:w-52 flex-shrink-0 border-b md:border-b-0 md:border-r border-border bg-card flex md:flex-col items-center md:items-stretch gap-2 md:gap-0 p-2 md:p-0">
       <div className="md:p-3 shrink-0">
         <Button onClick={onNew} size="sm" className="gap-1.5 md:hidden">
           <Plus className="w-4 h-4" /> 새 대화
