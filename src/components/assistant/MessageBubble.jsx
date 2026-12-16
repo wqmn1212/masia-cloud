@@ -132,9 +132,9 @@ export default function MessageBubble({ message }) {
   const content = isUser && message.file_urls?.length ? message.content?.replace(/\n*첨부 파일: [^\n]*$/, '') : message.content;
   const tools = message.tool_calls || [];
   return (
-    <div className={cn('flex', isUser ? 'justify-end' : 'justify-start')}>
+    <div className={cn('flex min-w-0', isUser ? 'justify-end' : 'justify-start')}>
       <div className={cn(
-        'max-w-[85%] rounded-2xl px-4 py-2.5',
+        'min-w-0 max-w-[85%] rounded-2xl px-4 py-2.5 break-words',
         isUser ? 'bg-primary text-primary-foreground' : 'bg-card border border-border'
       )}>
         {message.file_urls?.length > 0 && (

@@ -3,6 +3,7 @@ import { base44 } from '@/api/base44Client';
 import ConversationList from '@/components/assistant/ConversationList';
 import MessageBubble from '@/components/assistant/MessageBubble';
 import ChatComposer from '@/components/assistant/ChatComposer';
+import AssistantCapabilities from '@/components/assistant/AssistantCapabilities';
 import { Bot, Box, Loader2, AlertTriangle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ConceptStartDialog from '@/components/prototype/concept/ConceptStartDialog';
@@ -96,7 +97,7 @@ export default function Assistant() {
 
   return (
     // 높이: 화면 - 상단바(4rem) - 레이아웃 여백(위아래 p-3 / md:p-6). 넘치면 입력칸이 화면 밖으로 밀린다
-    <div className="flex flex-col h-[calc(100dvh-5.5rem)] md:h-[calc(100dvh-7rem)]">
+    <div className="flex flex-col w-full min-w-0 h-[calc(100dvh-5.5rem)] md:h-[calc(100dvh-7rem)]">
       <div className="flex items-center gap-3 px-4 md:px-6 py-4 border-b border-border">
         <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
           <Bot className="w-5 h-5 text-primary" />
@@ -107,6 +108,7 @@ export default function Assistant() {
         </div>
         <Button variant="outline" className="ml-auto shrink-0" onClick={() => setConceptOpen(true)}><Box className="w-4 h-4" /><span className="hidden sm:inline">시제품 컨셉 만들기</span></Button>
       </div>
+      <AssistantCapabilities />
       <ConceptStartDialog open={conceptOpen} onOpenChange={setConceptOpen} onCreated={(res) => navigate(`/prototypes/${res.project_id}/concept`)} />
 
       <div className="flex-1 flex flex-col md:flex-row min-h-0">
@@ -116,8 +118,8 @@ export default function Assistant() {
           onSelect={openConversation}
           onNew={startConversation}
         />
-        <div className="flex-1 flex flex-col min-h-0">
-          <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4">
+        <div className="flex-1 flex flex-col min-h-0 min-w-0">
+          <div ref={scrollRef} className="flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-6 space-y-4">
             {error && (
               <div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
                 <span className="flex items-center gap-2 text-body text-destructive">

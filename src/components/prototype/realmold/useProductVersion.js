@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { splitCall } from '@/lib/realMold/splitClient';
 import { errorText } from '@/lib/prototypeApi';
-import { parseStepFileFromFile } from '@/lib/stepParser';
+import { parseStepFileFromFile, fetchModelBlob } from '@/lib/stepParser';
 import { MOLD_REVIEW_DEFLECTION_MM } from '@/lib/moldReview/options';
 
 const boxOf = (pos) => {
@@ -14,7 +14,7 @@ const boxOf = (pos) => {
 // 저장해 둔 수정본 STEP(비공개 저장소)을 내려받아 형상만 읽는다 — 원본 솔리드에 레시피를 다시 적용하지 않는다
 async function loadCached(cached, name) {
   const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: cached.step_uri });
-  const blob = await (await fetch(signed_url)).blob();
+  const blob = await fetchModelBlob(signed_url);
   const { parts } = await parseStepFileFromFile(new File([blob], `${name}.step`), { deflection: MOLD_REVIEW_DEFLECTION_MM });
   const p = [...parts].sort((a, b) => b.mesh.indices.length - a.mesh.indices.length)[0];
   if (!p) throw new Error('저장된 수정본에서 형상을 찾지 못했습니다');
