@@ -4,13 +4,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/use-toast';
 import { Card, Field } from '@/components/prototype/develop/DevBits';
+import CircuitInterviewPanel from '@/components/prototype/develop/CircuitInterviewPanel';
 import { FEATURE_KINDS, FEATURE_GROUPS, MCUS, makeFeature, suggestFeatures, heaterWatts, lightSpec } from '@/lib/devkit/features';
 
 const ACCESS = { read: '읽기', write: '쓰기', notify: '알림' };
 const PIN_KIND = { gpio: '디지털', pwm: 'PWM', adc: 'ADC', none: '-' };
 
 // 3단계: 원하는 기능을 정한다. 기능 하나 = 핀 하나 + 회로 블록 하나 + 블루투스 값 하나
-export default function FeaturesStep({ concept, dev, change }) {
+export default function FeaturesStep({ project, concept, dev, change }) {
   const [kind, setKind] = useState('button');
   const list = dev.features || [];
   const setList = (fn) => change((d) => ({ features: fn(d.features || []) }));
@@ -28,7 +29,16 @@ export default function FeaturesStep({ concept, dev, change }) {
     return [...new Set(k.pin === 'adc' ? m.adc : [...m.io, ...m.adc])].sort((a, b) => a - b);
   };
 
+  const bm = dev.hw?.board_mm || [];
+  const setBoard = (i, v) => change((d) => {
+    const cur = [...(d.hw?.board_mm || ['', ''])];
+    cur[i] = v === '' ? '' : Math.max(0, Number(v) || 0);
+    return { hw: { ...(d.hw || {}), board_mm: cur.every((x) => x === '') ? null : cur } };
+  });
+
   return (
+    <div className="space-y-4">
+    {project && <CircuitInterviewPanel project={project} concept={concept} dev={dev} change={change} />}
     <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
       <Card title="원하는 기능" icon={ListChecks} tag={`${list.length}개`}
         actions={concept && <Button size="sm" variant="outline" onClick={suggest}><Wand2 className="w-4 h-4" />컨셉 부품에서 가져오기</Button>}>
@@ -106,8 +116,16 @@ export default function FeaturesStep({ concept, dev, change }) {
         <Field label="구동 전원 (모터·히터) V">
           <Input type="number" min={3} max={48} step="0.5" value={dev.supply_v} onChange={(e) => change({ supply_v: Number(e.target.value) || 5 })} className="h-9 tabular-nums" />
         </Field>
+        <Field label="기판 크기 (가로 × 세로 mm)" hint={dev.mold_design?.template ? '금형용 설계가 있어 외곽은 3D 도면을 따릅니다' : '비워 두면 부품 면적에 맞춘 사각으로 잡습니다 (10 mm 이상)'}>
+          <div className="flex items-center gap-2">
+            <Input type="number" min={10} max={300} step="0.5" value={bm[0] ?? ''} onChange={(e) => setBoard(0, e.target.value)} className="h-9 tabular-nums" aria-label="기판 가로 mm" />
+            <span className="text-caption text-muted-foreground">×</span>
+            <Input type="number" min={10} max={300} step="0.5" value={bm[1] ?? ''} onChange={(e) => setBoard(1, e.target.value)} className="h-9 tabular-nums" aria-label="기판 세로 mm" />
+          </div>
+        </Field>
         <p className="text-micro text-muted-foreground">핀을 비워 두면 기능 순서대로 자동으로 정합니다. 저장하면 블루투스 UUID 도 함께 고정됩니다.</p>
       </Card>
+    </div>
     </div>
   );
 }

@@ -165,3 +165,14 @@ export function defaultLayout(partArea) {
     area: polyArea(outline) - 4 * Math.PI * 1.6 * 1.6,
   };
 }
+
+/** 사용자가 정한 크기의 사각 기판 (질의 설계·장치 기본에서 가로×세로 mm 를 적은 경우) */
+export function rectLayout(w, h, partArea = 0) {
+  const wv = Math.round(w * 10) / 10, hv = Math.round(h * 10) / 10;
+  const outline = rrectPts(wv, hv, 1);
+  const holes = wv >= 20 && hv >= 20 ? [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([sx, sy]) => ({ x: sx * (wv / 2 - 3.5), y: sy * (hv / 2 - 3.5), d: 3.2, kind: 'mount', keep: 3.5, label: 'M3 고정 구멍' })) : [];
+  const area = polyArea(outline) - holes.length * Math.PI * 1.6 * 1.6;
+  const notes = [`기판 크기는 장치 기본에 적은 ${wv} × ${hv} mm 입니다.${holes.length ? '' : ' 20 mm 보다 좁아 고정 구멍은 넣지 않았습니다.'}`];
+  if (partArea && partArea * 1.6 > area) notes.push(`부품 자리 합(${Math.round(partArea)} mm²)에 비해 기판(${Math.round(area)} mm²)이 좁습니다. 양면 실장이나 기판을 키우는 것을 검토하세요.`);
+  return { template: null, kind: 'rect', outline, size: [wv, hv], z: 0, source: '지정 크기', holes, anchors: [], notes, area };
+}

@@ -107,3 +107,5 @@ export async function runDraft(params, onWaiting) {
 }
 // 기판 사진 배치도: 사진 조각에서 부품 글자 읽기 (저장하지 않고 결과만)
 export const readPcbPhoto = async (body) => (await base44.functions.invoke('pcbPhotoRead', body)).data;
+// 회로 질의 설계: 용도 → 질문(action questions) / 질문·답 → 사양(action spec). 저장하지 않는다
+export const circuitInterview = async (body) => (await base44.functions.invoke('circuitInterview', body)).data;
