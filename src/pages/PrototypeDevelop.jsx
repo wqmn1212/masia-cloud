@@ -165,7 +165,7 @@ export default function PrototypeDevelop() {
           {cadTab === 'file' ? <StepFileView project={project} /> : cadTab === 'realmold' ? <RealMoldStep {...props} /> : cadTab === 'mold' ? <MoldDesignStep {...props} /> : <CadStep {...props} />}
         </div>
       )}
-      {step === 'features' && <FeaturesStep {...props} />}
+      {step === 'features' && <FeaturesStep {...props} onGo={go} />}
       {step === 'circuit' && <CircuitStep {...props} />}
       {step === 'ble' && <BleStep {...props} />}
       {step === 'sim' && <SimWorkspace {...props} onConceptChanged={() => qc.invalidateQueries({ queryKey: conceptKey(projectId) })} />}

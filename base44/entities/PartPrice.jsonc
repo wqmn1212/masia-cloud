@@ -1,0 +1,185 @@
+{
+  "name": "PartPrice",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "소속 팀 ID (데이터 격리 키)"
+    },
+    "key": {
+      "type": "string",
+      "description": "부품 열쇠 (부품 번호 또는 이름을 정규화: 대문자·공백 제거)"
+    },
+    "name": {
+      "type": "string",
+      "description": "부품 이름"
+    },
+    "part_no": {
+      "type": "string",
+      "description": "부품 번호 (예: MT3608)"
+    },
+    "unit_krw": {
+      "type": "number",
+      "description": "개당 단가 (원)"
+    },
+    "qty_basis": {
+      "type": "number",
+      "description": "단가 기준 수량 (예: 1000개 주문 시)"
+    },
+    "currency": {
+      "type": "string",
+      "description": "원래 통화 KRW|USD|CNY"
+    },
+    "unit_orig": {
+      "type": "number",
+      "description": "원래 통화 단가"
+    },
+    "fx": {
+      "type": "number",
+      "description": "환산에 쓴 환율 (원래 통화 1 단위 = 원)"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "typed",
+        "web",
+        "quote"
+      ],
+      "description": "직접 입력 · 웹 검색 · 공급처 견적"
+    },
+    "supplier": {
+      "type": "string",
+      "description": "공급처 (LCSC, Mouser, 알리 등)"
+    },
+    "url": {
+      "type": "string",
+      "description": "근거 링크"
+    },
+    "note": {
+      "type": "string",
+      "description": "조건·메모"
+    },
+    "checked_at": {
+      "type": "string",
+      "description": "확인한 날 (ISO)"
+    },
+    "by_name": {
+      "type": "string",
+      "description": "저장한 사람"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "key",
+    "unit_krw"
+  ],
+  "rls": {
+    "create": {
+      "$and": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "data.account_tier": "master"
+              }
+            },
+            {
+              "user_condition": {
+                "data.account_tier": "service"
+              }
+            },
+            {
+              "user_condition": {
+                "data.account_tier": "sub"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.account_tier": "master"
+          }
+        },
+        {
+          "$and": [
+            {
+              "data.tenant_id": "{{user.data.tenant_id}}"
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "data.account_tier": "service"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.account_tier": "sub"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.account_tier": "master"
+          }
+        },
+        {
+          "$and": [
+            {
+              "data.tenant_id": "{{user.data.tenant_id}}"
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "data.account_tier": "service"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.account_tier": "sub"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.account_tier": "master"
+          }
+        },
+        {
+          "$and": [
+            {
+              "data.tenant_id": "{{user.data.tenant_id}}"
+            },
+            {
+              "user_condition": {
+                "data.account_tier": "service"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

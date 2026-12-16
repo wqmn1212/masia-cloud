@@ -11,7 +11,7 @@ const ACCESS = { read: '읽기', write: '쓰기', notify: '알림' };
 const PIN_KIND = { gpio: '디지털', pwm: 'PWM', adc: 'ADC', none: '-' };
 
 // 3단계: 원하는 기능을 정한다. 기능 하나 = 핀 하나 + 회로 블록 하나 + 블루투스 값 하나
-export default function FeaturesStep({ project, concept, dev, change }) {
+export default function FeaturesStep({ project, concept, dev, change, user, onGo }) {
   const [kind, setKind] = useState('button');
   const list = dev.features || [];
   const setList = (fn) => change((d) => ({ features: fn(d.features || []) }));
@@ -38,7 +38,7 @@ export default function FeaturesStep({ project, concept, dev, change }) {
 
   return (
     <div className="space-y-4">
-    {project && <CircuitInterviewPanel project={project} concept={concept} dev={dev} change={change} />}
+    {project && <CircuitInterviewPanel project={project} concept={concept} dev={dev} change={change} user={user} onGo={onGo} />}
     <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
       <Card title="원하는 기능" icon={ListChecks} tag={`${list.length}개`}
         actions={concept && <Button size="sm" variant="outline" onClick={suggest}><Wand2 className="w-4 h-4" />컨셉 부품에서 가져오기</Button>}>

@@ -19,6 +19,7 @@
     "check:pcb-photo": "node scripts/check-pcb-photo.mjs",
     "check:pcb-photo-read": "node scripts/check-pcb-photo-read.mjs",
     "check:circuit-interview": "node scripts/check-circuit-interview.mjs",
+    "check:part-pricing": "node scripts/check-part-pricing.mjs",
     "check:pcb-photo-kicad": "node scripts/check-pcb-photo-kicad.mjs",
     "check:teardown": "node --import ./scripts/fnmock/register.mjs scripts/check-teardown.mjs",
     "check:concept-edit": "node --import ./scripts/fnmock/register.mjs scripts/check-concept-edit.mjs",

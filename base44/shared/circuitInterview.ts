@@ -169,3 +169,96 @@ export function cleanSpec(raw: any) {
 export function cleanQa(v: unknown) {
   return (Array.isArray(v) ? v : []).slice(0, 14).map((x: any) => ({ question: str(x?.question, 200), answer: str(x?.answer, 400) })).filter((x) => x.question);
 }
+
+// ── 부품 추가 제안 (AI) · 웹에서 단가 찾기 ──
+const CATS = ['offboard', 'mech', 'purchase', 'pack'];
+export const PARTS_SCHEMA = {
+  type: 'object',
+  properties: {
+    parts: { type: 'array', items: { type: 'object', properties: {
+      name: { type: 'string' }, part_no: { type: 'string' }, qty: { type: 'number' }, category: { type: 'string', enum: CATS },
+      unit_krw_low: { type: 'number' }, unit_krw_high: { type: 'number' }, reason: { type: 'string' },
+    } } },
+  },
+};
+export function partsPrompt(purpose: string, features: string, have: string[], boardMm: number[] | null) {
+  return `당신은 소형 전자제품 양산 원가 담당자입니다. 아래 제품을 실제로 만들 때, 회로 기판 부품표 말고 더 사야 하는 부품을 빠짐없이 적습니다.
+
+[제품 용도]
+${purpose}
+
+[회로 기능]
+${features || '(없음)'}
+${boardMm ? `\n[기판 크기] ${boardMm[0]} × ${boardMm[1]} mm\n` : ''}
+[이미 목록에 있는 부품 — 다시 적지 않음]
+${have.length ? have.map((h) => `- ${h}`).join('\n') : '(없음)'}
+
+규칙:
+- category: offboard(기판 밖 전기 부품: 배터리·모터·전극·디스플레이·케이블 등) · mech(기구·체결: 나사·자석·패킹·렌즈·스프링·방열 패드 등) · purchase(완제품으로 사는 것: 충전 어댑터·충전 거치대 등) · pack(포장·부속: 단상자·설명서·보호 비닐·USB 케이블 등).
+- 사출 외장(케이스 상·하판, 버튼 캡 등 금형으로 만드는 것)은 금형 원가에 따로 들어가므로 적지 않습니다.
+- qty 는 제품 1대에 드는 수, unit_krw_low·unit_krw_high 는 1천 대 주문 기준 개당 원화 단가 범위(대략). reason 은 왜 필요한지 한 줄.
+- part_no 는 흔한 규격·모델명이 있으면(예: 'M2×6 태핑', '18650', 'ST7789 1.3"'), 없으면 빈 칸.
+- 8~20개, 한국어.`;
+}
+export function cleanParts(raw: any, have: string[]) {
+  const seen = new Set(have.map((h) => h.toUpperCase().replace(/\s+/g, '')));
+  return (Array.isArray(raw?.parts) ? raw.parts : []).slice(0, 30).map((p: any) => {
+    const lo = num(p?.unit_krw_low), hi = num(p?.unit_krw_high);
+    const low = Number.isFinite(lo) && lo > 0 ? Math.round(lo) : null, high = Number.isFinite(hi) && hi > 0 ? Math.round(hi) : null;
+    const q = num(p?.qty);
+    return {
+      name: str(p?.name, 60), part_no: str(p?.part_no, 40), qty: Number.isFinite(q) && q > 0 ? clamp(Math.round(q), 1, 200) : 1,
+      category: CATS.includes(p?.category) ? p.category : 'purchase', reason: str(p?.reason, 160),
+      unit_krw_low: low, unit_krw_high: high && low && high < low ? low : high,
+      unit_krw: low && high ? Math.round((low + Math.max(low, high)) / 2) : low || high || null,
+    };
+  }).filter((p: any) => { const k = p.name.toUpperCase().replace(/\s+/g, ''); if (!p.name || seen.has(k)) return false; seen.add(k); return true; });
+}
+
+export const PRICE_SCHEMA = {
+  type: 'object',
+  properties: {
+    prices: { type: 'array', items: { type: 'object', properties: {
+      key: { type: 'string' }, unit_price: { type: 'number' }, currency: { type: 'string', enum: ['KRW', 'USD', 'CNY'] }, qty_basis: { type: 'number' },
+      supplier: { type: 'string' }, url: { type: 'string' }, matched_part: { type: 'string' }, note: { type: 'string' }, confidence: { type: 'string', enum: ['HIGH', 'MEDIUM', 'LOW'] },
+    } } },
+  },
+};
+export function pricePrompt(items: { key: string; name: string; part_no: string; search: string; qty: number }[]) {
+  return `웹에서 아래 전자부품·구매 부품의 현재 판매 단가를 찾아 주세요. 양산 원가 추정에 씁니다.
+
+찾는 곳: 전자부품은 LCSC(lcsc.com) · JLCPCB 부품 · Mouser · DigiKey 를 먼저, 모듈·배터리·전극·기구 부품은 AliExpress · 1688 · 국내 쇼핑몰(디바이스마트·엘레파츠 등)을 봅니다.
+수량: 가능하면 1,000개 주문 가격(가격표의 1k 구간). 없으면 가장 큰 수량 구간 가격과 그 수량을 qty_basis 에 적습니다.
+
+[부품] (key 는 그대로 돌려주세요)
+${items.map((it) => `- key=${it.key} · ${it.name}${it.part_no ? ` · 부품번호 ${it.part_no}` : ''}${it.search ? ` · 검색어 ${it.search}` : ''} · 1대에 ${it.qty}개`).join('\n')}
+
+규칙:
+- unit_price 는 찾은 페이지에 적힌 개당 가격 그대로, currency 는 그 통화(KRW·USD·CNY 중, 다른 통화면 USD 로 환산). 세금·배송비는 빼고 note 에 조건을 적습니다.
+- url 은 가격을 실제로 본 상품 페이지 주소, supplier 는 판매처, matched_part 는 찾은 상품의 모델명.
+- 같은 부품을 못 찾았으면 그 key 는 빼고, 비슷한 대체품이면 confidence LOW 와 note 에 차이를 적습니다. 가격을 지어내지 마세요.`;
+}
+const FX_FALLBACK: Record<string, number> = { KRW: 1, USD: 1380, CNY: 195 };
+export function cleanPrices(raw: any, keys: string[], fx: Record<string, number> = FX_FALLBACK) {
+  const want = new Set(keys);
+  const out: any[] = [];
+  for (const p of Array.isArray(raw?.prices) ? raw.prices : []) {
+    const key = str(p?.key, 80);
+    const price = num(p?.unit_price);
+    if (!want.has(key) || !Number.isFinite(price) || price <= 0) continue;
+    const currency = ['KRW', 'USD', 'CNY'].includes(p?.currency) ? p.currency : 'USD';
+    const rate = Number(fx[currency]) > 0 ? Number(fx[currency]) : FX_FALLBACK[currency];
+    const url = str(p?.url, 400);
+    const qb = num(p?.qty_basis);
+    out.push({
+      key, unit_orig: Math.round(price * 10000) / 10000, currency, fx: rate, unit_krw: Math.max(1, Math.round(price * rate)),
+      qty_basis: Number.isFinite(qb) && qb > 0 ? Math.round(qb) : null, supplier: str(p?.supplier, 60), url: /^https?:\/\//.test(url) ? url : '',
+      matched_part: str(p?.matched_part, 80), note: str(p?.note, 200), confidence: ['HIGH', 'MEDIUM', 'LOW'].includes(p?.confidence) ? p.confidence : 'LOW',
+    });
+    want.delete(key);
+  }
+  return out;
+}
+export function cleanPriceItems(v: unknown) {
+  return (Array.isArray(v) ? v : []).slice(0, 20).map((x: any) => ({ key: str(x?.key, 80), name: str(x?.name, 80), part_no: str(x?.part_no, 60), search: str(x?.search, 80), qty: Math.max(1, Math.round(num(x?.qty) || 1)) })).filter((x) => x.key && x.name);
+}

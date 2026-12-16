@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { MessagesSquare, Loader2, Sparkles, Check, RotateCcw, AlertTriangle, ChevronDown, ChevronUp } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { MessagesSquare, Loader2, Sparkles, Check, RotateCcw, AlertTriangle, ChevronDown, ChevronUp, Rocket, CircuitBoard } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -8,12 +8,14 @@ import { Card } from '@/components/prototype/develop/DevBits';
 import { FEATURE_KINDS, MCUS } from '@/lib/devkit/features';
 import { interviewContext, toQa, specPatch, specCounts, powerLabel } from '@/lib/devkit/circuitSpec';
 import { circuitInterview, errorText } from '@/lib/prototypeApi';
+import { offboardParts, mergeOffboard } from '@/lib/devkit/partPricing';
+import { CostCard } from '@/components/prototype/develop/ProductionPanels';
 
 const EXAMPLE = '얼굴 피부 관리용 핸디형 뷰티 디바이스. 버튼으로 전원·모드를 바꾸고, LED 로 모드를 표시하고, 진동 모터와 온열 기능이 있으며 충전식 배터리로 동작합니다.';
 
 // 회로 질의 설계: 용도 → AI 질문 → 답 → 사양(기능·전원·MCU·기판 크기) → 기능 목록에 적용
 // 질의 내용은 dev.interview 에 남겨 다시 열어도 이어서 볼 수 있다 (설정 저장 시 함께 저장)
-export default function CircuitInterviewPanel({ project, concept, dev, change }) {
+export default function CircuitInterviewPanel({ project, concept, dev, change, user, onGo }) {
   const saved = dev.interview || {};
   const [open, setOpen] = useState(!(dev.features || []).length || !!saved.purpose);
   const [busy, setBusy] = useState('');
@@ -47,6 +49,23 @@ export default function CircuitInterviewPanel({ project, concept, dev, change })
     if (mode === 'replace' && (dev.features || []).length && !window.confirm(`지금 기능 ${dev.features.length}개를 질의 결과 ${spec.features.length}개로 바꿀까요?`)) return;
     change((d) => ({ ...specPatch(spec, d, mode), interview: { ...(d.interview || {}), applied_at: new Date().toISOString() } }));
     toast({ title: `기능 ${spec.features.length}개를 ${mode === 'replace' ? '목록에 넣었습니다' : '목록에 더했습니다'}`, description: '설정 저장을 누르면 회로도·부품표·아트웍에 반영됩니다.' });
+  };
+  // 전부 만들기: 기능 적용 → 회로·부품표·기판 만들기 → 기판 밖 부품을 추가 부품에 넣기 → 원가 (AI 부품 제안은 확인 후 넣는다)
+  const [building, setBuilding] = useState(false);
+  const buildAll = async () => {
+    if ((dev.features || []).length && !window.confirm(`지금 기능 ${dev.features.length}개를 질의 결과 ${spec.features.length}개로 바꾸고 회로·부품표·원가를 새로 만들까요?`)) return;
+    setBuilding(true);
+    try {
+      const [lib, ex] = await Promise.all([import('@/lib/hw/kicadLib.data.js'), import('@/lib/hw/exportHw.js')]);
+      change((d) => {
+        const patch = specPatch(spec, d, 'replace');
+        const next = { ...d, ...patch };
+        const pkg = ex.buildHwPackage(next, lib, { title: project.title, seed: project.id });
+        return { ...patch, extra_parts: mergeOffboard(d.extra_parts || [], offboardParts(pkg.hw, patch.features)), interview: { ...(d.interview || {}), applied_at: new Date().toISOString(), built_at: new Date().toISOString() } };
+      });
+      toast({ title: '회로·부품표·원가를 만들었습니다', description: '설정 저장을 누르면 남습니다. 아래에서 추가 부품과 단가를 확인하세요.' });
+    } catch (e) { toast({ title: `만들지 못했습니다: ${e.message || e}`, variant: 'destructive' }); }
+    setBuilding(false);
   };
   const reset = () => { if (window.confirm('질의 내용을 지우고 처음부터 할까요? (기능 목록은 그대로입니다)')) { change({ interview: null }); setPurpose(''); } };
   const answeredN = questions.filter((q) => { const a = answers[q.id]; return Array.isArray(a) ? a.length : a != null && String(a).trim(); }).length;
@@ -120,15 +139,46 @@ export default function CircuitInterviewPanel({ project, concept, dev, change })
               {spec.assumptions.length > 0 && <Notes title="가정한 것" items={spec.assumptions} />}
               {spec.checks.length > 0 && <Notes title="꼭 확인할 것" items={spec.checks} />}
               <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-                <Button size="sm" onClick={() => apply('replace')}><Check className="w-4 h-4" />기능 목록에 적용</Button>
+                <Button size="sm" onClick={buildAll} disabled={building}>{building ? <Loader2 className="w-4 h-4 animate-spin" /> : <Rocket className="w-4 h-4" />}전부 만들기 (회로·부품표·원가)</Button>
+                <Button size="sm" variant="outline" onClick={() => apply('replace')}><Check className="w-4 h-4" />기능 목록에만 적용</Button>
                 {(dev.features || []).length > 0 && <Button size="sm" variant="outline" onClick={() => apply('append')}>지금 목록에 더하기</Button>}
                 {saved.applied_at && <span className="text-micro text-muted-foreground">적용함 · 설정 저장 후 회로도·아트웍 단계에서 확인하세요</span>}
               </div>
             </div>
           )}
+          {saved.built_at && <BuildResult project={project} dev={dev} change={change} user={user} onGo={onGo} />}
         </div>
       )}
     </Card>
+  );
+}
+
+// 전부 만들기 결과: 회로 요약 + 원가(부품 단가·추가 부품 포함)
+function BuildResult({ project, dev, change, user, onGo }) {
+  const [pkg, setPkg] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    Promise.all([import('@/lib/hw/kicadLib.data.js'), import('@/lib/hw/exportHw.js')]).then(([lib, ex]) => { if (alive) setPkg(ex.buildHwPackage(dev, lib, { title: project.title, seed: project.id })); }).catch(() => {});
+    return () => { alive = false; };
+  }, [JSON.stringify([dev.features, dev.mcu, dev.supply_v, dev.hw, dev.mold_design?.template])]);
+  if (!pkg) return <p className="text-caption text-muted-foreground"><Loader2 className="inline w-4 h-4 animate-spin" /> 회로를 만드는 중…</p>;
+  const b = pkg.boards[0];
+  return (
+    <div className="space-y-3" data-testid="build-result">
+      <div className="rounded-lg border p-4 space-y-2">
+        <p className="flex items-center gap-1.5 text-label font-medium"><CircuitBoard className="w-4 h-4 text-primary" />④ 만든 회로</p>
+        <dl className="grid gap-2 text-caption sm:grid-cols-4">
+          <Row k="회로 블록" v={`${pkg.hw.blocks.length}개`} />
+          <Row k="부품" v={`${pkg.hw.comps.length}개 · 부품표 ${pkg.bom.length}줄`} />
+          <Row k="기판" v={`${pkg.boards.map((x) => x.layout.size.join(' × ')).join(', ')} mm`} />
+          <Row k="배치" v={`${Math.round(b.pcb.place.density * 100)} %${b.pcb.place.outside.length ? ` · 못 넣음 ${b.pcb.place.outside.length}` : ''}`} />
+        </dl>
+        <p className="text-micro text-muted-foreground">{pkg.hw.blocks.map((x) => x.name).join(' · ')}</p>
+        {pkg.hw.notes.length > 0 && <ul className="list-disc pl-5 text-micro text-warning-text">{pkg.hw.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
+        {onGo && <Button size="sm" variant="outline" onClick={() => onGo('circuit')}>회로도·아트웍 보기 (회로 단계)</Button>}
+      </div>
+      <CostCard project={project} dev={dev} change={change} user={user} />
+    </div>
   );
 }
 
