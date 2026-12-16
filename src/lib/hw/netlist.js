@@ -1,16 +1,20 @@
 // 기능 목록 → 실제 회로 (부품 + 핀별 연결 넷). KiCad 회로도·PCB·JLCPCB 부품표가 모두 이 결과를 쓴다.
 // 블록: 전원(USB-C·DC 잭·벅·LDO·충전) → MCU(리셋·부트·디커플링) → 시계(RTC) → 기능별 회로.
 // 값은 일반적인 데이터시트 권장 회로이며, 기판 설계 전에 설계자가 검토한다.
-import { FEATURE_KINDS, MCUS, pinPlan, lightSpec } from '../devkit/features.js';
-import { PARTS, RES, CAP, conn } from './parts.js';
+import { FEATURE_KINDS, MCUS, pinPlan, lightSpec, HV_KINDS, ELECTRODE_KINDS, HV_MAX, mcuFamily, pinLabel } from '../devkit/features.js';
+import { PARTS, RES, CAP, conn, res } from './parts.js';
 import { CUSTOM, gpioPinMap } from './customSymbols.js';
 
 const PREFIX = { R: 'R', C: 'C', L: 'L', D: 'D', Q: 'Q', U: 'U', J: 'J', SW: 'SW', TH: 'TH', BZ: 'BZ', Y: 'Y', BT: 'BT', H: 'H' };
-const KIND_EN = { button: 'BUTTON', led: 'LED', motor: 'DC MOTOR', heater: 'HEATER', buzzer: 'BUZZER', servo: 'SERVO', relay: 'RELAY', tilt: 'TILT SWITCH', lid: 'LID SENSOR', water: 'WATER LEVEL', temp: 'TEMPERATURE (NTC)', analog: 'ANALOG INPUT', battery: 'BATTERY SENSE', light: 'LED LIGHT DRIVER', display: 'CLOCK DISPLAY LINK', switch: 'TOGGLE SWITCH', encoder: 'ROTARY ENCODER', custom: 'COMMAND' };
+const KIND_EN = { button: 'BUTTON', led: 'LED', motor: 'DC MOTOR', heater: 'HEATER', buzzer: 'BUZZER', servo: 'SERVO', relay: 'RELAY', tilt: 'TILT SWITCH', lid: 'LID SENSOR', water: 'WATER LEVEL', temp: 'TEMPERATURE (NTC)', analog: 'ANALOG INPUT', battery: 'BATTERY SENSE', light: 'LED LIGHT DRIVER', display: 'CLOCK DISPLAY LINK', switch: 'TOGGLE SWITCH', encoder: 'ROTARY ENCODER', rf: 'RF 1MHZ OUTPUT', ems: 'EMS ELECTRODE OUTPUT', mc: 'MICROCURRENT OUTPUT', ep: 'ELECTROPORATION OUTPUT', photomos: 'PHOTOMOS RELAY', lcd: 'LCD (ST7789 SPI)', custom: 'COMMAND' };
 const fmtOhm = (v) => (v >= 1 ? `${Number(v.toFixed(2))}Ω` : `${Number(v.toFixed(3))}Ω`);
 
 /** 기능 이름 → 넷 이름에 쓸 짧은 영문 (KiCad 넷 이름은 영문이 안전하다) */
-const NET_KIND = { button: 'BTN', led: 'LED', motor: 'MOT', heater: 'HEAT', buzzer: 'BUZ', servo: 'SERVO', relay: 'RLY', tilt: 'TILT', lid: 'LID', water: 'WATER', temp: 'TEMP', analog: 'ADC', battery: 'VBAT_SNS', light: 'LIGHT', display: 'DISP', switch: 'SW', encoder: 'ENC', custom: 'CMD' };
+const NET_KIND = { button: 'BTN', led: 'LED', motor: 'MOT', heater: 'HEAT', buzzer: 'BUZ', servo: 'SERVO', relay: 'RLY', tilt: 'TILT', lid: 'LID', water: 'WATER', temp: 'TEMP', analog: 'ADC', battery: 'VBAT_SNS', light: 'LIGHT', display: 'DISP', switch: 'SW', encoder: 'ENC', rf: 'RF', ems: 'EMS', mc: 'MC', ep: 'EP', photomos: 'SSR', lcd: 'LCD', custom: 'CMD' };
+// E24 저항값 (승압 출력 설정)
+const E24 = [1, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2, 2.2, 2.4, 2.7, 3, 3.3, 3.6, 3.9, 4.3, 4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1];
+const e24 = (ohm) => { const d = 10 ** Math.floor(Math.log10(ohm)); const m = E24.reduce((a, b) => (Math.abs(b * d - ohm) < Math.abs(a * d - ohm) ? b : a)); return m * d; };
+const ohmText = (v) => (v >= 1e6 ? `${Number((v / 1e6).toPrecision(3))}M` : v >= 1e3 ? `${Number((v / 1e3).toPrecision(3))}k` : `${Number(v.toPrecision(3))}`);
 
 /** 부품 한 종류를 가리키는 열쇠 (LCSC 번호를 직접 넣을 때 쓴다) */
 export const lcscKey = (part) => `${(part.fp || '').split(':')[1] || ''}|${part.search || part.value || ''}`;
@@ -90,10 +94,61 @@ export function buildHardware(dev, opts = {}) {
   add(CAP['10u'], { 1: '+3V3', 2: 'GND' });
   add(CAP['100n'], { 1: '+3V3', 2: 'GND' });
 
+  // ── 출력용 승압 (뷰티 출력: RF·EMS·MC·EP) ──
+  const hvFeats = features.filter((f) => HV_KINDS.includes(f.kind));
+  let hvV = 0;
+  if (hvFeats.length && plan.hv) {
+    hvV = Math.min(HV_MAX, plan.hv.v || 12);
+    const rTop = e24(10000 * (hvV / 0.6 - 1));
+    const real = 0.6 * (1 + rTop / 10000);
+    startBlock('hv', `출력 전원 승압 ${hvV} V`, 'power', `HV BOOST ${hvV} V (MT3608)`);
+    add(CAP['10u'], { 1: '+5V', 2: 'GND' });
+    add(PARTS.boostL, { 1: '+5V', 2: 'HV_SW' });
+    add(PARTS.boost, { 5: '+5V', 2: 'GND', 1: 'HV_SW', 3: 'HV_FB', 4: 'HV_EN' });
+    add(PARTS.schottky, { 1: '+VHV', 2: 'HV_SW' }, { note: 'SS34 (40 V)' });
+    add(res(ohmText(rTop)), { 1: '+VHV', 2: 'HV_FB' }, { note: `출력 ${real.toFixed(1)} V = 0.6 V × (1 + R/10k)` });
+    add(RES['10k'], { 1: 'HV_FB', 2: 'GND' });
+    add(CAP['10u50'], { 1: '+VHV', 2: 'GND' });
+    add(CAP['10u50'], { 1: '+VHV', 2: 'GND' });
+    add(RES['100k'], { 1: 'HV_EN', 2: 'GND' }, { note: '부팅 중 승압 꺼짐 (MCU 가 켠다)' });
+    add(res('4.7k', '1206'), { 1: '+VHV', 2: 'GND' }, { note: '끄면 출력 전원을 빨리 비운다 (블리더)' });
+    if (plan.hv.v > HV_MAX) notes.push(`출력 전압 ${plan.hv.v} V 는 MT3608 최대(${HV_MAX} V)를 넘어 ${HV_MAX} V 로 잡았습니다. 더 높은 전압이 필요하면 승압 IC 와 H-브리지 소자(30 V 급)를 바꾸세요.`);
+    if (supplyV > 6) notes.push('출력 전원 승압은 내부 5 V 에서 받습니다. 어댑터 전원이면 승압 입력을 +VIN 으로 옮겨 효율을 높일 수 있습니다.');
+  }
+
   // ── MCU ──
   startBlock('mcu', `MCU ${M.module}`, 'mcu', `MCU ${M.module}`);
   const mcuPart = PARTS[mcuKey];
   const mcu = add(mcuPart, {});
+  const family = mcuFamily(mcuKey);
+  if (family === 'nrf52') {
+    // nRF52840 모듈: VDD·VDDH 3.3 V(일반 전압 모드), USB 는 모듈에 바로, 처음 부트로더는 SWD 로 굽고 그 뒤로는 USB(UF2·DFU)
+    add(CAP['10u'], { 1: '+3V3', 2: 'GND' }, { note: 'MCU 전원' });
+    add(CAP['100n'], { 1: '+3V3', 2: 'GND' });
+    add(CAP['1u'], { 1: 'VBUS', 2: 'GND' }, { note: '모듈 VBUS (USB 감지)' });
+    add(RES['10k'], { 1: '+3V3', 2: 'NRST' }, { note: '리셋 풀업 (내부 풀업 보강)' });
+    add(PARTS.tact, { 1: 'NRST', 2: 'GND' }, { value: 'RESET (두 번 누르면 부트로더)' });
+    add(PARTS.swd(true), { 1: '+3V3', 2: 'SWDIO', 3: 'SWCLK', 4: 'NRST', 5: 'GND' }, { note: '처음 부트로더 굽기·디버그 (J-Link·DAPLink)' });
+    mcuPin(18, 'NRST', '리셋');
+    // 32.768 kHz 크리스털 (BLE 저전력 시계, Adafruit 코어 기본값)
+    add(PARTS.xtal, { 1: 'XL1', 2: 'XL2' }, { note: '32.768 kHz (P0.00·P0.01)' });
+    add(CAP['12p'], { 1: 'XL1', 2: 'GND' });
+    add(CAP['12p'], { 1: 'XL2', 2: 'GND' });
+    mcuPin(0, 'XL1', '32k 크리스털'); mcuPin(1, 'XL2', '32k 크리스털');
+  } else if (family === 'stm32') {
+    // STM32G031: 3.3 V 바로, NRST(PF2) RC + 버튼, SWD(ST-Link) 로 굽기, USB-C 는 CH340 USB-시리얼(PA2·PA3)과 전원
+    add(CAP['10u'], { 1: '+3V3', 2: 'GND' }, { note: 'MCU 전원' });
+    add(CAP['100n'], { 1: '+3V3', 2: 'GND' }, { note: 'VDD' });
+    add(CAP['100n'], { 1: '+3V3', 2: 'GND' }, { note: 'VREF+' });
+    add(CAP['100n'], { 1: 'NRST', 2: 'GND' }, { note: '리셋 필터' });
+    add(PARTS.tact, { 1: 'NRST', 2: 'GND' }, { value: 'RESET' });
+    add(PARTS.swd(true), { 1: '+3V3', 2: 'SWDIO', 3: 'SWCLK', 4: 'NRST', 5: 'GND' }, { note: '굽기·디버그 (ST-Link)' });
+    mcuPin(82, 'NRST', '리셋'); mcuPin(13, 'SWDIO', 'SWDIO'); mcuPin(14, 'SWCLK', 'SWCLK');
+    startBlock('usbuart', 'USB-시리얼 (시리얼 명령)', 'mcu', 'USB-UART (CH340C)');
+    add(PARTS.usbuart, { 16: '+3V3', 4: '+3V3', 1: 'GND', 5: 'USB_DP', 6: 'USB_DM', 2: 'U0RXD', 3: 'U0TXD' });
+    add(CAP['100n'], { 1: '+3V3', 2: 'GND' });
+    mcuPin(M.uart[0], 'U0TXD', 'UART TX'); mcuPin(M.uart[1], 'U0RXD', 'UART RX');
+  } else {
   add(CAP['10u'], { 1: '+3V3', 2: 'GND' }, { note: 'MCU 전원' });
   add(CAP['100n'], { 1: '+3V3', 2: 'GND' });
   add(RES['10k'], { 1: '+3V3', 2: 'EN' }, { note: '리셋 지연' });
@@ -114,6 +169,8 @@ export function buildHardware(dev, opts = {}) {
     add(RES['10k'], { 1: 'RTS', 2: 'RTS_B' });
     mcuPin(3, 'U0RXD', 'UART RX'); mcuPin(1, 'U0TXD', 'UART TX');
   }
+  }
+  if (hvFeats.length && plan.hv) mcuPin(plan.hv.en, 'HV_EN', '출력 전원 켜기');
   if (mcuKey === 'esp32c3' && plan.i2c?.sda !== 8) { startBlock('strap', '부팅 설정 핀', 'mcu', 'BOOT STRAP'); add(RES['10k'], { 1: '+3V3', 2: 'IO8_STRAP' }, { note: 'GPIO8 은 부팅 때 HIGH 여야 한다' }); mcuPin(8, 'IO8_STRAP', '부팅 설정'); }
 
   // ── 시계 ──
@@ -246,6 +303,71 @@ export function buildHardware(dev, opts = {}) {
       mcuPin(f.pins?.clk, `${N}_CLK`, `${f.name} 클럭`);
       mcuPin(f.pins?.le, `${N}_LE`, `${f.name} 래치`);
       offboard.push({ name: `${f.name} 표시 기판`, parts: [['정전류 16채널 LED 드라이버 STP16CP05 (직렬 연결)', 2], ['7세그먼트 1자리 (공통 애노드)', 4], ['전류 설정 저항 2 kΩ (약 9 mA)', 2], ['콘덴서 100 nF', 2]], note: '32 세그먼트를 정적으로 켭니다(깜빡임 없음). 6핀 케이블로 제어 기판과 잇습니다.' });
+    } else if (k === 'rf') {
+      // 1 MHz 단일 스위치 공진: 드라이버 IN+ = 1 MHz 반송파, IN− = 버스트(높으면 꺼짐, 풀업으로 기본 꺼짐)
+      add(PARTS.gateDrv, { 1: '+5V', 2: `${N}_GD`, 3: `${N}_GD`, 4: 'GND', 5: `${N}_OFF`, 6: `${N}_IN` });
+      add(CAP['1u'], { 1: '+5V', 2: 'GND' }, { note: '드라이버 전원' });
+      add(RES['100'], { 1: N, 2: `${N}_IN` }, { note: '1 MHz 반송파' });
+      add(RES['10k'], { 1: `${N}_IN`, 2: 'GND' }, { note: '부팅 중 꺼짐' });
+      add(RES['10k'], { 1: '+3V3', 2: `${N}_OFF` }, { note: 'IN− 풀업: MCU 가 낮출 때만 출력' });
+      mcuPin(f.pins?.gate, `${N}_OFF`, `${f.name} 버스트`);
+      add(res('4.7'), { 1: `${N}_GD`, 2: `${N}_G` }, { note: '게이트 (링잉 억제)' });
+      add(RES['10k'], { 1: `${N}_G`, 2: 'GND' });
+      add(PARTS.nmosPwr, { 1: `${N}_G`, 2: `${N}_D`, 3: `${N}_S` });
+      add(res('0.1', '1206'), { 1: `${N}_S`, 2: 'GND' }, { note: '전류 감지 (1 A → 0.1 V)' });
+      add(CAP['2n2_100'], { 1: `${N}_D`, 2: 'GND' }, { note: '공진 콘덴서 — 트랜스에 맞춰 조정' });
+      add(CAP['10u50'], { 1: '+VHV', 2: 'GND' }, { note: 'RF 전원 바이패스 (트랜스 가까이)' });
+      add(conn(2, `${f.name.slice(0, 14)} RF 트랜스 1차`, true), { 1: '+VHV', 2: `${N}_D` }, { note: '1차: +VHV · 드레인 / 2차 → 직류 차단 콘덴서 → 전극 (전극 헤드)' });
+      add(RES['1k'], { 1: `${N}_S`, 2: `${N}_SNS` });
+      add(CAP['100n'], { 1: `${N}_SNS`, 2: 'GND' }, { note: '평균 전류' });
+      mcuPin(f.pin, N, `${f.name} 1 MHz`);
+      mcuPin(f.pins?.sense, `${N}_SNS`, `${f.name} 전류 감지`);
+      offboard.push({ name: `${f.name} 전극 헤드`, parts: [['RF 트랜스 1 MHz (페라이트, 1차:2차 ≈ 1:3)', 1], ['직류 차단 콘덴서 10 nF 630 V', 2], ['금속 전극 (바이폴라 2극)', 2]], note: `드레인 전압은 공진으로 전원(${hvV || 12} V)의 약 3.5배까지 오릅니다 (100 V MOSFET). 트랜스·공진 콘덴서는 실측으로 1 MHz 에 맞추세요.` });
+      if (hvV * 3.6 > 100) notes.push(`${f.name}: 승압 ${hvV} V 에서 드레인 피크가 100 V MOSFET 한계에 가깝습니다. RF 전원을 24 V 이하로 두세요.`);
+    } else if (ELECTRODE_KINDS.includes(k)) {
+      // 전극 출력: H-브리지(위 P-MOSFET, 아래 N-MOSFET) + 아래쪽 정전류 싱크. PA = +방향(위 A + 아래 B), PB = −방향(위 B + 아래 A)
+      const spec = FEATURE_KINDS[k];
+      add(RES['1k'], { 1: N, 2: `${N}_DAC` }, { note: 'PWM 20 kHz → 전류 설정 전압 (낮은 임피던스: 베이스 전류)' });
+      add(RES['1k'], { 1: `${N}_DAC`, 2: 'GND' }, { note: '최대 1.65 V' });
+      add(CAP['1u'], { 1: `${N}_DAC`, 2: 'GND' });
+      add(PARTS.npnHv, { 1: `${N}_DAC`, 2: `${N}_E`, 3: `${N}_CC` }, { note: '정전류 싱크' });
+      add(res(spec.re, k === 'ems' ? '1206' : '0603'), { 1: `${N}_E`, 2: 'GND' }, { note: `최대 약 ${spec.max_ma} mA (이미터 약 0.8 V / ${spec.re} Ω, 펌웨어가 감지 전압으로 맞춘다)` });
+      add(RES['1k'], { 1: `${N}_E`, 2: `${N}_SNS` });
+      add(CAP['100n'], { 1: `${N}_SNS`, 2: 'GND' }, { note: '전류 감지 (평균)' });
+      for (const [leg, on, lowOn] of [['A', 'PA', 'PB'], ['B', 'PB', 'PA']]) {
+        add(PARTS.pmos, { 1: `${N}_G${leg}`, 2: '+VHV', 3: `${N}_O${leg}` }, { note: `${leg} 위` });
+        add(RES['4.7k'], { 1: '+VHV', 2: `${N}_G${leg}` });
+        add(RES['10k'], { 1: `${N}_G${leg}`, 2: `${N}_L${leg}` }, { note: 'Vgs ≈ −VHV×0.32 (±12 V 안)' });
+        add(PARTS.npnHv, { 1: `${N}_B${leg}`, 2: 'GND', 3: `${N}_L${leg}` });
+        add(RES['1k'], { 1: `${N}_${on}`, 2: `${N}_B${leg}` });
+        add(PARTS.nmos, { 1: `${N}_N${leg}`, 2: `${N}_CC`, 3: `${N}_O${leg}` }, { note: `${leg} 아래` });
+        add(RES['100'], { 1: `${N}_${lowOn}`, 2: `${N}_N${leg}` });
+        add(res('100', '1206'), { 1: `${N}_O${leg}`, 2: `${N}_E${leg}` }, { note: '전극 보호' });
+      }
+      add(RES['100k'], { 1: `${N}_PA`, 2: 'GND' }, { note: '부팅 중 꺼짐' });
+      add(RES['100k'], { 1: `${N}_PB`, 2: 'GND' }, { note: '부팅 중 꺼짐' });
+      add(conn(2, `${f.name.slice(0, 16)} 전극`), { 1: `${N}_EA`, 2: `${N}_EB` }, { note: '전극 A · 전극 B (피부 접촉)' });
+      mcuPin(f.pin, N, `${f.name} 세기`);
+      mcuPin(f.pins?.pa, `${N}_PA`, `${f.name} +방향`);
+      mcuPin(f.pins?.pb, `${N}_PB`, `${f.name} −방향`);
+      mcuPin(f.pins?.sense, `${N}_SNS`, `${f.name} 전류 감지`);
+      if (hvV > 30) notes.push(`${f.name}: 30 V 급 MOSFET 이라 출력 전압을 28 V 이하로 두세요.`);
+    } else if (k === 'photomos') {
+      add(RES['330'], { 1: N, 2: `${N}_A` });
+      add(PARTS.photomos, { 1: `${N}_A`, 2: 'GND', 3: `${N}_O1`, 4: `${N}_O2` });
+      add(conn(2, `${f.name.slice(0, 16)} 출력`), { 1: `${N}_O1`, 2: `${N}_O2` }, { note: '절연 접점 (60 V · 0.5 A)' });
+      mcuPin(f.pin, N, f.name);
+    } else if (k === 'lcd') {
+      add(conn(8, `${f.name.slice(0, 16)} 모듈`), { 1: 'GND', 2: '+3V3', 3: `${N}_CLK`, 4: `${N}_MOSI`, 5: `${N}_RST`, 6: `${N}_DC`, 7: `${N}_CS`, 8: `${N}_BL` }, { note: 'GND · 3V3 · SCL · SDA · RES · DC · CS · BLK' });
+      add(CAP['10u'], { 1: '+3V3', 2: 'GND' }, { note: 'LCD 전원' });
+      add(RES['10k'], { 1: '+3V3', 2: `${N}_RST` }, { note: '전원 켜질 때 리셋 (RC)' });
+      add(CAP['1u'], { 1: `${N}_RST`, 2: 'GND' });
+      add(RES['100'], { 1: N, 2: `${N}_BL` }, { note: '백라이트 PWM' });
+      mcuPin(f.pin, N, `${f.name} 백라이트`);
+      mcuPin(f.pins?.clk, `${N}_CLK`, `${f.name} 클럭`);
+      mcuPin(f.pins?.mosi, `${N}_MOSI`, `${f.name} 데이터`);
+      mcuPin(f.pins?.dc, `${N}_DC`, `${f.name} D/C`);
+      mcuPin(f.pins?.cs, `${N}_CS`, `${f.name} CS`);
     } else if (k === 'custom') {
       block.refs = [];
     }
@@ -274,11 +396,19 @@ export function buildHardware(dev, opts = {}) {
     if (/^(3V3|VDD)$/.test(p.name)) mc[p.num] = '+3V3';
     else if (p.name === 'GND' || p.name === 'EP') mc[p.num] = 'GND';
     else if (p.name === 'EN') mc[p.num] = 'EN';
+    // nRF52 모듈·STM32 의 전원·USB·SWD 핀
+    else if (family !== 'esp32' && /^(VDDH|VBAT|VREF\+)$/.test(p.name)) mc[p.num] = '+3V3';
+    else if (family !== 'esp32' && p.name === 'VSS') mc[p.num] = 'GND';
+    else if (family === 'nrf52' && p.name === 'VBUS') mc[p.num] = 'VBUS';
+    else if (family === 'nrf52' && p.name === 'D-') mc[p.num] = 'USB_DM';
+    else if (family === 'nrf52' && p.name === 'D+') mc[p.num] = 'USB_DP';
+    else if (family === 'nrf52' && p.name === 'SWDIO') mc[p.num] = 'SWDIO';
+    else if (family === 'nrf52' && p.name === 'SWDCLK') mc[p.num] = 'SWCLK';
   });
   const pinMap = [];
   for (const [gpio, { net, role }] of gpioNet) {
     const num = gmap[gpio];
-    if (!num) { notes.push(`GPIO${gpio} (${role}) 이 ${M.module} 에 없습니다.`); continue; }
+    if (!num) { notes.push(`${pinLabel(mcuKey, gpio)} (${role}) 이 ${M.module} 에 없습니다.`); continue; }
     mc[num] = net;
     pinMap.push({ gpio, net, role, pad: num });
   }
@@ -316,14 +446,14 @@ export function buildHardware(dev, opts = {}) {
   comps.forEach((c) => Object.entries(c.conns).forEach(([pin, net]) => { if (!nets.has(net)) nets.set(net, []); nets.get(net).push({ ref: c.ref, pin }); }));
   const lone = [...nets].filter(([, list]) => list.length < 2).map(([n]) => n);
   if (lone.length) notes.push(`한 곳에만 연결된 넷: ${lone.join(', ')}`);
-  const powerFlags = ['GND', 'VBUS', '+5V', ...(highV ? ['+VIN'] : []), ...(lights.length ? ['+VIN_LED'] : []), ...(hasBattery ? ['+VBAT'] : []), ...(plan.i2c ? ['RTC_VDD'] : [])];
+  const powerFlags = ['GND', 'VBUS', '+5V', ...(highV ? ['+VIN'] : []), ...(lights.length ? ['+VIN_LED'] : []), ...(hvV ? ['+VHV'] : []), ...(hasBattery ? ['+VBAT'] : []), ...(plan.i2c ? ['RTC_VDD'] : [])];
   // 팀이 직접 확인해 넣은 LCSC 번호 (기본 표에 없는 부품): 같은 실장 모양·같은 부품이면 모두 적용
   const userLcsc = opts.lcsc || {};
   for (const c of comps) {
     const ov = !c.part.lcsc && userLcsc[lcscKey(c.part)];
     if (ov && /^C\d{3,9}$/.test(ov)) c.part = { ...c.part, lcsc: ov, lcsc_user: true };
   }
-  return { mcu: mcuKey, module: M.module, supplyV, comps, nets, blocks: blocks.filter((b) => b.refs.length), notes, pinMap, offboard, powerFlags, i2c: plan.i2c, features, boards };
+  return { mcu: mcuKey, module: M.module, supplyV, hvV, comps, nets, blocks: blocks.filter((b) => b.refs.length), notes, pinMap, offboard, powerFlags, i2c: plan.i2c, features, boards };
 }
 
 export const BOARD_NAME = { main: '제어 기판', aux: 'LED 구동 기판' };

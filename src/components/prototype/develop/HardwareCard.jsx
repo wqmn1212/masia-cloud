@@ -8,6 +8,7 @@ import { Card } from '@/components/prototype/develop/DevBits';
 import { errorText, uploadProtoFile, addProtoFiles } from '@/lib/prototypeApi';
 import { lcscSearchUrl } from '@/lib/pcb';
 import { lcscKey } from '@/lib/hw/netlist';
+import { pinLabel } from '@/lib/devkit/features';
 
 const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
 const pct = (v) => `${Math.round(v * 100)} %`;
@@ -162,7 +163,7 @@ export default function HardwareCard({ project, dev, user, onSaved, change }) {
           <div className="max-h-[330px] overflow-y-auto rounded-lg border">
             <table className="w-full text-caption">
               <tbody>
-                {(board.key === 'main' ? hw.pinMap : []).map((p) => <tr key={p.gpio} className="border-b last:border-0"><td className="px-2 py-1 tabular-nums text-muted-foreground">GPIO{p.gpio}</td><td className="px-2 py-1 font-mono text-micro">{p.net}</td><td className="px-2 py-1 text-muted-foreground truncate max-w-[110px]">{p.role}</td></tr>)}
+                {(board.key === 'main' ? hw.pinMap : []).map((p) => <tr key={p.gpio} className="border-b last:border-0"><td className="px-2 py-1 tabular-nums text-muted-foreground">{pinLabel(dev.mcu, p.gpio)}</td><td className="px-2 py-1 font-mono text-micro">{p.net}</td><td className="px-2 py-1 text-muted-foreground truncate max-w-[110px]">{p.role}</td></tr>)}
               </tbody>
             </table>
           </div>

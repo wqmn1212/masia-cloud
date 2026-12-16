@@ -52,7 +52,7 @@ export default function TestStep({ project, concept, circuits, dev, change, user
     </div>
       <div className="grid gap-4 xl:grid-cols-2">
         <FreezeCard dev={dev} change={change} user={user} project={project} onSaved={onSaved} dirty={dirty} />
-        <CostCard project={project} dev={dev} change={change} />
+        <CostCard project={project} dev={dev} change={change} user={user} />
       </div>
       <ClientSharePanel project={project} dev={dev} concept={concept} />
       <BringupCard dev={dev} change={change} user={user} />

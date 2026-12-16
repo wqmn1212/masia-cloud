@@ -15,10 +15,11 @@ import PcbTab from '@/components/prototype/PcbTab';
 import BuildTab from '@/components/prototype/BuildTab';
 import ViewerTab from '@/components/prototype/ViewerTab';
 import TestsTab from '@/components/prototype/TestsTab';
+import FinishTab from '@/components/prototype/finish/FinishTab';
 import { protoKeys, useProtoProject, useProtoTests, useProtoVersions } from '@/lib/prototypeApi';
 import { fmtDate } from '@/lib/prototype';
 
-const TABS = [['req', '요구사항'], ['design', '설계 초안'], ['bom', '부품표'], ['pcb', 'PCB 부품'], ['build', '제작'], ['viewer', '3D 검토'], ['tests', '시험·개선']];
+const TABS = [['req', '요구사항'], ['design', '설계 초안'], ['bom', '부품표'], ['pcb', 'PCB 부품'], ['build', '제작'], ['viewer', '3D 검토'], ['finish', '후처리·렌더'], ['tests', '시험·개선']];
 
 export default function PrototypeDetail() {
   const { projectId } = useParams();
@@ -65,6 +66,7 @@ export default function PrototypeDetail() {
         <TabsContent value="pcb" className="mt-4"><PcbTab {...props} /></TabsContent>
         <TabsContent value="build" className="mt-4"><BuildTab {...props} /></TabsContent>
         <TabsContent value="viewer" className="mt-4"><ViewerTab {...props} /></TabsContent>
+        <TabsContent value="finish" className="mt-4"><FinishTab {...props} /></TabsContent>
         <TabsContent value="tests" className="mt-4"><TestsTab {...props} /></TabsContent>
       </Tabs>
     </div>

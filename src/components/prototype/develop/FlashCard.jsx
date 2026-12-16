@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Usb, Hammer, Loader2, Upload, Cpu, Clock, Info, ExternalLink, Save, Square, Zap, Settings2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/use-toast';
-import { Card, CommandLine } from '@/components/prototype/develop/DevBits';
+import { Card, CommandLine, DownloadButton } from '@/components/prototype/develop/DevBits';
 import { MCUS } from '@/lib/devkit/features';
 import { serialSupported, buildStatus, buildAndWait, flashBinary, SerialMonitor, localEpoch, CHIP_NAME, fetchUniversal, sendUniversalConfig } from '@/lib/devkit/flasher';
 import { universalConfig, universalSerialLines, UNIVERSAL_VERSION } from '@/lib/devkit/universal';
@@ -10,8 +10,47 @@ import { errorText, uploadProtoFile, addProtoFiles } from '@/lib/prototypeApi';
 
 const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
 
+// ESP32 는 브라우저에서 빌드·굽기, nRF52840·STM32 는 arduino-cli 로 컴파일·업로드 안내
+export default function FlashCard(props) {
+  return MCUS[props.dev.mcu]?.family ? <PortableFlashCard {...props} /> : <EspFlashCard {...props} />;
+}
+
+const PORTABLE = {
+  nrf52: {
+    title: 'nRF52840 굽기 (Adafruit nRF52 코어)',
+    steps: [
+      ['새 모듈에 부트로더 굽기 (처음 한 번, SWD 커넥터 + DAPLink·J-Link)', 'pyocd flash -t nrf52840 pca10056_bootloader-0.9.2_s140_6.1.1.hex'],
+      ['코어 설치 (한 번)', 'arduino-cli core install adafruit:nrf52@1.6.1 --additional-urls https://adafruit.github.io/arduino-board-index/package_adafruit_index.json && pip install adafruit-nrfutil'],
+    ],
+    upload: (fqbn, dir) => `arduino-cli upload -p /dev/ttyACM0 --fqbn ${fqbn} ${dir}`,
+    notes: ['부트로더는 Adafruit_nRF52_Bootloader 릴리스의 pca10056 용 hex 를 씁니다. 그 뒤로는 USB 로 굽고, 리셋 버튼을 두 번 빨리 누르면 부트로더(USB 드라이브)로 들어갑니다.', '블루투스 UUID·값 형식은 ESP32 펌웨어와 같아 앱·통신 문서를 그대로 씁니다.'],
+  },
+  stm32: {
+    title: 'STM32G031 굽기 (STM32duino · ST-Link)',
+    steps: [['코어 설치 (한 번) + STM32CubeProgrammer 설치', 'arduino-cli core install STMicroelectronics:stm32@2.9.0 --additional-urls https://github.com/stm32duino/BoardManagerFiles/raw/main/package_stmicroelectronics_index.json']],
+    upload: (fqbn, dir) => `arduino-cli upload --fqbn ${fqbn},upload_method=swdMethod ${dir}`,
+    notes: ['SWD 커넥터(3V3·SWDIO·SWCLK·RST·GND)에 ST-Link 를 잇고 굽습니다.', '무선이 없어 USB-C(CH340 USB-시리얼, 115200)로 info · read · out <번호> <값> · selftest 명령을 보내 시험합니다.'],
+  },
+};
+function PortableFlashCard({ dev, sketch }) {
+  const M = MCUS[dev.mcu];
+  const P = PORTABLE[M.family];
+  const dir = (dev.device_name || 'firmware').replace(/[^A-Za-z0-9_-]/g, '_');
+  return (
+    <Card title={P.title} icon={Usb} tag={M.module} actions={<DownloadButton text={sketch} name={`${dir}.ino`} label="스케치 받기" variant="default" />}>
+      <p className="text-caption text-muted-foreground">브라우저 바로 굽기·빌드 서버는 ESP32 만 됩니다. 스케치를 받아 <b>{dir}/{dir}.ino</b> 로 두고 아래 순서로 컴파일·업로드하세요.</p>
+      <div className="space-y-1.5">
+        {P.steps.map(([label, cmd]) => <CommandLine key={label} label={label} cmd={cmd} />)}
+        <CommandLine label="컴파일" cmd={`arduino-cli compile --fqbn ${M.fqbn} ${dir}`} />
+        <CommandLine label="업로드" cmd={P.upload(M.fqbn, dir)} />
+      </div>
+      <ul className="list-disc space-y-0.5 pl-5 text-micro text-muted-foreground">{P.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+    </Card>
+  );
+}
+
 // 펌웨어 빌드 → USB 로 굽기 → 시리얼로 동작 확인. 빌드 서버(GitHub Actions)가 없으면 직접 만든 .bin 을 고른다.
-export default function FlashCard({ project, dev, sketch, user, onSaved }) {
+function EspFlashCard({ project, dev, sketch, user, onSaved }) {
   const mcu = MCUS[dev.mcu] ? dev.mcu : 'esp32c3';
   const M = MCUS[mcu];
   const [server, setServer] = useState(null); // { ready, repo }

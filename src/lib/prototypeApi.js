@@ -105,3 +105,23 @@ export async function runDraft(params, onWaiting) {
     throw e;
   }
 }
+// 기판 사진 배치도: 사진 조각에서 부품 글자 읽기 (저장하지 않고 결과만)
+export const readPcbPhoto = async (body) => (await base44.functions.invoke('pcbPhotoRead', body)).data;
+// 회로 질의 설계: 용도 → 질문(action questions) / 질문·답 → 사양(action spec). 저장하지 않는다
+export const circuitInterview = async (body) => (await base44.functions.invoke('circuitInterview', body)).data;
+// 팀 단가표 (PartPrice): 다른 제품에서 확정한 단가·웹에서 찾은 단가. 같은 열쇠(key)는 고쳐 쓴다
+export const usePriceBook = () => useQuery({ queryKey: ['partPrices'], queryFn: () => base44.entities.PartPrice.list('-updated_date', 2000), staleTime: 60_000 });
+export async function savePriceBook(rows, user, existing = []) {
+  const byKey = new Map((existing || []).map((r) => [r.key, r]));
+  const at = new Date().toISOString();
+  let saved = 0;
+  for (const r of rows) {
+    if (!r.key || !(Number(r.unit_krw) > 0)) continue;
+    const data = { key: r.key, name: r.name || '', part_no: r.part_no || '', unit_krw: Math.round(Number(r.unit_krw)), qty_basis: r.qty_basis || null, currency: r.currency || 'KRW', unit_orig: r.unit_orig ?? null, fx: r.fx ?? null, source: r.source || 'typed', supplier: r.supplier || '', url: r.url || '', note: r.note || '', checked_at: at, by_name: actorName(user) };
+    const cur = byKey.get(r.key);
+    if (cur) await base44.entities.PartPrice.update(cur.id, data);
+    else await base44.entities.PartPrice.create({ ...data, tenant_id: user?.tenant_id });
+    saved++;
+  }
+  return saved;
+}

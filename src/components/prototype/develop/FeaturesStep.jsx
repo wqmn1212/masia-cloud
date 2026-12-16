@@ -4,13 +4,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/use-toast';
 import { Card, Field } from '@/components/prototype/develop/DevBits';
-import { FEATURE_KINDS, FEATURE_GROUPS, MCUS, makeFeature, suggestFeatures, heaterWatts, lightSpec } from '@/lib/devkit/features';
+import CircuitInterviewPanel from '@/components/prototype/develop/CircuitInterviewPanel';
+import { FEATURE_KINDS, FEATURE_GROUPS, MCUS, makeFeature, suggestFeatures, heaterWatts, lightSpec, HV_KINDS, HV_MAX, hvVolts, hvRail, pinLabel } from '@/lib/devkit/features';
 
 const ACCESS = { read: '읽기', write: '쓰기', notify: '알림' };
 const PIN_KIND = { gpio: '디지털', pwm: 'PWM', adc: 'ADC', none: '-' };
 
 // 3단계: 원하는 기능을 정한다. 기능 하나 = 핀 하나 + 회로 블록 하나 + 블루투스 값 하나
-export default function FeaturesStep({ concept, dev, change }) {
+export default function FeaturesStep({ project, concept, dev, change, user, onGo }) {
   const [kind, setKind] = useState('button');
   const list = dev.features || [];
   const setList = (fn) => change((d) => ({ features: fn(d.features || []) }));
@@ -28,7 +29,16 @@ export default function FeaturesStep({ concept, dev, change }) {
     return [...new Set(k.pin === 'adc' ? m.adc : [...m.io, ...m.adc])].sort((a, b) => a - b);
   };
 
+  const bm = dev.hw?.board_mm || [];
+  const setBoard = (i, v) => change((d) => {
+    const cur = [...(d.hw?.board_mm || ['', ''])];
+    cur[i] = v === '' ? '' : Math.max(0, Number(v) || 0);
+    return { hw: { ...(d.hw || {}), board_mm: cur.every((x) => x === '') ? null : cur } };
+  });
+
   return (
+    <div className="space-y-4">
+    {project && <CircuitInterviewPanel project={project} concept={concept} dev={dev} change={change} user={user} onGo={onGo} />}
     <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
       <Card title="원하는 기능" icon={ListChecks} tag={`${list.length}개`}
         actions={concept && <Button size="sm" variant="outline" onClick={suggest}><Wand2 className="w-4 h-4" />컨셉 부품에서 가져오기</Button>}>
@@ -53,7 +63,7 @@ export default function FeaturesStep({ concept, dev, change }) {
                   {k.pin !== 'none' ? (
                     <select value={Number.isInteger(f.pin) ? f.pin : ''} onChange={(e) => update(f.id, { pin: e.target.value === '' ? null : Number(e.target.value) })} className="h-9 rounded-md border bg-background px-2 text-label tabular-nums" aria-label="핀">
                       <option value="">자동 핀</option>
-                      {pinsFor(f).map((p) => <option key={p} value={p}>GPIO{p}</option>)}
+                      {pinsFor(f).map((p) => <option key={p} value={p}>{pinLabel(dev.mcu, p)}</option>)}
                     </select>
                   ) : <span className="flex h-9 items-center text-caption text-muted-foreground">핀 없음</span>}
                 </div>
@@ -73,9 +83,18 @@ export default function FeaturesStep({ concept, dev, change }) {
                     <span className="text-muted-foreground tabular-nums">약 {Math.round(ls.power_w * ls.lm_per_w * ls.trans / 100)} lm (효율 {ls.lm_per_w} lm/W × 확산 {ls.trans} %){ls.face === 'front' ? ` · 45 cm 정면 약 ${Math.round((ls.power_w * ls.lm_per_w * ls.trans / 100) / (Math.PI * 0.2025))} lux` : ''}</span>
                   </div>
                 ); })()}
+                {HV_KINDS.includes(f.kind) && (
+                  <label className="flex flex-wrap items-center gap-2 text-caption">
+                    <span className="font-medium">출력 전압</span>
+                    <Input type="number" min={5} max={HV_MAX} step="1" value={hvVolts(f)} onChange={(e) => update(f.id, { hv_v: Math.max(5, Math.min(HV_MAX, Number(e.target.value) || 12)) })} className="h-8 w-20 tabular-nums" aria-label="출력 전압 V" />
+                    <span>V</span>
+                    {f.kind === 'rf' && <><span className="font-medium">정격</span><Input type="number" min={0.5} max={20} step="0.5" value={Number(f.power_w) || k.power_w} onChange={(e) => update(f.id, { power_w: Math.max(0.5, Math.min(20, Number(e.target.value) || k.power_w)) })} className="h-8 w-20 tabular-nums" aria-label="RF 정격 W" /><span>W</span></>}
+                    <span className="text-muted-foreground tabular-nums">공용 승압 {hvRail(list)} V (기능 중 가장 높은 값) · 최대 {k.max_ma >= 1 ? `${k.max_ma} mA` : `${k.max_ma * 1000} µA`}</span>
+                  </label>
+                )}
                 <p className="text-caption text-muted-foreground">{k.block}</p>
                 <p className="flex flex-wrap gap-x-3 text-micro text-muted-foreground">
-                  <span>핀 {PIN_KIND[k.pin]}{Number.isInteger(f.pin) ? ` · GPIO${f.pin}` : ''}</span>
+                  <span>핀 {PIN_KIND[k.pin]}{Number.isInteger(f.pin) ? ` · ${pinLabel(dev.mcu, f.pin)}` : ''}</span>
                   <span>앱: {k.ble.access.map((a) => ACCESS[a]).join('·')} · {k.ble.desc}</span>
                 </p>
               </div>
@@ -95,7 +114,7 @@ export default function FeaturesStep({ concept, dev, change }) {
       </Card>
 
       <Card title="장치 기본" icon={Cpu}>
-        <Field label="MCU 모듈" hint={`ADC 핀: ${(MCUS[dev.mcu] || MCUS.esp32c3).adc.map((p) => `GPIO${p}`).join(', ')}`}>
+        <Field label="MCU 모듈" hint={`ADC 핀: ${(MCUS[dev.mcu] || MCUS.esp32c3).adc.map((p) => pinLabel(dev.mcu, p)).join(', ')}${MCUS[dev.mcu]?.ble === false ? ' · 블루투스 없음 (시리얼로 제어)' : ''}`}>
           <select value={dev.mcu} onChange={(e) => change({ mcu: e.target.value })} className="h-9 w-full rounded-md border bg-background px-2 text-label">
             {Object.entries(MCUS).map(([k, m]) => <option key={k} value={k}>{m.label}</option>)}
           </select>
@@ -106,8 +125,16 @@ export default function FeaturesStep({ concept, dev, change }) {
         <Field label="구동 전원 (모터·히터) V">
           <Input type="number" min={3} max={48} step="0.5" value={dev.supply_v} onChange={(e) => change({ supply_v: Number(e.target.value) || 5 })} className="h-9 tabular-nums" />
         </Field>
+        <Field label="기판 크기 (가로 × 세로 mm)" hint={dev.mold_design?.template ? '금형용 설계가 있어 외곽은 3D 도면을 따릅니다' : '비워 두면 부품 면적에 맞춘 사각으로 잡습니다 (10 mm 이상)'}>
+          <div className="flex items-center gap-2">
+            <Input type="number" min={10} max={300} step="0.5" value={bm[0] ?? ''} onChange={(e) => setBoard(0, e.target.value)} className="h-9 tabular-nums" aria-label="기판 가로 mm" />
+            <span className="text-caption text-muted-foreground">×</span>
+            <Input type="number" min={10} max={300} step="0.5" value={bm[1] ?? ''} onChange={(e) => setBoard(1, e.target.value)} className="h-9 tabular-nums" aria-label="기판 세로 mm" />
+          </div>
+        </Field>
         <p className="text-micro text-muted-foreground">핀을 비워 두면 기능 순서대로 자동으로 정합니다. 저장하면 블루투스 UUID 도 함께 고정됩니다.</p>
       </Card>
+    </div>
     </div>
   );
 }

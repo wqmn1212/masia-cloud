@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { SAMPLES, writeSamples } from './firmware-samples.mjs';
 import { MCUS } from '../src/lib/devkit/features.js';
 import { buildGatt } from '../src/lib/devkit/ble.js';
+import { uuidBytes } from '../src/lib/devkit/firmwarePortable.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 let pass = 0;
@@ -22,12 +23,16 @@ try { execFileSync('which', ['g++'], { stdio: 'ignore' }); } catch { gpp = false
 for (const s of SAMPLES) {
   const src = fs.readFileSync(path.join(dir, s.name, `${s.name}.ino`), 'utf8');
   const g = buildGatt(s.dev);
-  check(`${s.name}: 할 일(TODO) 없이 만들어지고, 모든 BLE 항목(${g.chars.length} + 시스템 ${g.sys.length})의 UUID 가 들어 있다`, !/TODO/.test(src) && [...g.chars, ...g.sys].every((c) => src.includes(c.uuid)));
+  const fam = MCUS[s.dev.mcu].family || 'esp32';
+  if (fam === 'esp32') check(`${s.name}: 할 일(TODO) 없이 만들어지고, 모든 BLE 항목(${g.chars.length} + 시스템 ${g.sys.length})의 UUID 가 들어 있다`, !/TODO/.test(src) && [...g.chars, ...g.sys].every((c) => src.includes(c.uuid)));
+  else if (fam === 'nrf52') check(`${s.name}: nRF52840 — Bluefruit 서비스·기능 ${g.chars.length}개 UUID(16바이트), 쓰기 콜백, 출력 알림`, !/TODO/.test(src) && src.includes(uuidBytes(g.service)) && g.chars.every((c) => src.includes(uuidBytes(c.uuid))) && /Bluefruit\.Advertising\.start\(0\)/.test(src) && /setWriteCallback\(onWrite\d+\)/.test(src));
+  else check(`${s.name}: STM32 — 블루투스 없이 시리얼 명령(read·out·selftest), 핀 이름(PA·PB), 타이머 PWM`, !/TODO|BLE|Bluefruit/.test(src) && /line == "read"/.test(src) && /line\.startsWith\("out "\)/.test(src) && /#define PIN_F\d+_\w+\s+P[AB]\d+/.test(src) && /HardwareTimer\(inst\)/.test(src));
   if (gpp) {
     const cpp = path.join(dir, s.name, 'main.cpp');
     fs.writeFileSync(cpp, `${src}\nHardwareSerial Serial;\n`);
     let err = '';
-    try { execFileSync('g++', ['-std=gnu++17', '-fsyntax-only', '-Wall', '-Werror=return-type', '-Wno-unused-variable', '-Wno-unused-function', '-Wno-unused-but-set-variable', `-I${path.join(here, 'fw-stubs')}`, cpp], { stdio: 'pipe' }); }
+    const stubs = [...(fam === 'nrf52' ? ['fw-stubs-nrf'] : fam === 'stm32' ? ['fw-stubs-stm32'] : []), 'fw-stubs'].map((d) => `-I${path.join(here, d)}`);
+    try { execFileSync('g++', ['-std=gnu++17', '-fsyntax-only', '-Wall', '-Werror=return-type', '-Wno-unused-variable', '-Wno-unused-function', '-Wno-unused-but-set-variable', ...stubs, cpp], { stdio: 'pipe' }); }
     catch (e) { err = String(e.stderr || e.message).split('\n').slice(0, 8).join('\n'); }
     check(`${s.name}: C++ 문법·타입 검사 통과 (g++, Arduino 대역 헤더)`, !err, err);
   }
@@ -42,7 +47,7 @@ check('센서 보정: 원시값 요청·저장·지우기 명령과 비휘발 �
 check('출하 검사: selftest 가 이름·버전·MAC·입력값·원시값을 한 줄 JSON 으로, out 명령이 출력을 직접 켠다', /line == "selftest"/.test(lamp) && /\\"mac\\"/.test(lamp) && /\\"in\d+\\":%d/.test(lamp) && /\\"raw\d+\\":%d/.test(lamp) && /line.startsWith\("out "\)/.test(lamp));
 check('무선 업데이트: 시작·조각·끝·취소와 오류 알림, 끝나면 다시 시작, 업데이트 중 출력 끔', /Update\.begin\(otaSize\)/.test(lamp) && /Update\.write/.test(lamp) && /Update\.end\(true\)/.test(lamp) && /0xE2/.test(lamp) && /otaRestartAt/.test(lamp) && /c == sys_ota/.test(lamp));
 check('인증 시험 송신: rftest <채널> 로 DTM 송신, rftest off 로 복귀 (C3·S3)', /esp_ble_dtm_tx_start/.test(lamp) && /rftest off/.test(lamp) && /CONFIG_IDF_TARGET_ESP32C3/.test(lamp));
-check('무선 업데이트를 쓰려면 앱 영역이 둘인 파티션(min_spiffs)이어야 한다', SAMPLES.every((x) => /PartitionScheme=min_spiffs/.test(MCUS[x.dev.mcu].fqbn)));
+check('무선 업데이트를 쓰려면 앱 영역이 둘인 파티션(min_spiffs)이어야 한다 (ESP32)', SAMPLES.filter((x) => !MCUS[x.dev.mcu].family).every((x) => /PartitionScheme=min_spiffs/.test(MCUS[x.dev.mcu].fqbn)));
 const humid = fs.readFileSync(path.join(dir, 'humidifier_c3', 'humidifier_c3.ino'), 'utf8');
 check('가습기: 온도 센서가 끊기면(INT16_MIN) 히터를 막는다 (fail-safe)', /in\d+ == INT16_MIN \|\| in\d+ >= 1200/.test(humid));
 // 공용 펌웨어

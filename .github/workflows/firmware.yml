@@ -40,6 +40,10 @@ concurrency:
 env:
   ESP32_CORE: '3.0.7'
   ESP32_INDEX: 'https://espressif.github.io/arduino-esp32/package_esp32_index.json'
+  NRF52_CORE: '1.6.1'
+  NRF52_INDEX: 'https://adafruit.github.io/arduino-board-index/package_adafruit_index.json'
+  STM32_CORE: '2.9.0'
+  STM32_INDEX: 'https://github.com/stm32duino/BoardManagerFiles/raw/main/package_stmicroelectronics_index.json'
 
 jobs:
   build:
@@ -56,13 +60,23 @@ jobs:
         with:
           path: |
             ~/.arduino15
-          key: arduino-esp32-${{ env.ESP32_CORE }}
+          key: arduino-esp32-${{ env.ESP32_CORE }}-nrf52-${{ env.NRF52_CORE }}-stm32-${{ env.STM32_CORE }}
       - name: Install ESP32 core
         run: |
           arduino-cli config init --overwrite
           arduino-cli config add board_manager.additional_urls "$ESP32_INDEX"
           arduino-cli core update-index
           arduino-cli core install "esp32:esp32@$ESP32_CORE"
+      # nRF52840(Adafruit 코어)·STM32G031(STM32duino): 푸시 검사(예시 제품 컴파일)에서만. 빌드 서버(수동 실행)는 ESP32 만
+      - name: Install nRF52 · STM32 cores
+        if: ${{ !inputs.sketch_gz_b64 }}
+        run: |
+          pip install --quiet adafruit-nrfutil
+          arduino-cli config add board_manager.additional_urls "$NRF52_INDEX"
+          arduino-cli config add board_manager.additional_urls "$STM32_INDEX"
+          arduino-cli core update-index
+          arduino-cli core install "adafruit:nrf52@$NRF52_CORE"
+          arduino-cli core install "STMicroelectronics:stm32@$STM32_CORE"
       - name: Prepare sketches
         env:
           REQ: ${{ inputs.request_id }}
@@ -103,6 +117,7 @@ jobs:
           path: |
             build/out/**/*.merged.bin
             build/out/**/*.ino.bin
+            build/out/**/*.ino.hex
             build/out/*.log
           retention-days: 7
           if-no-files-found: warn

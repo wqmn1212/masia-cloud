@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
+import { serverError } from '../../shared/serverError.ts';
 
 // AI 비서용 연결 서비스 도구: 대표(마스터) 계정에 연결된 Gmail(읽기) · Google Drive · Google Tasks.
 // 연결 계정은 회사 대표 계정 하나이므로 다른 팀·직원에게는 열지 않는다 (마스터만).
@@ -100,6 +101,6 @@ export default async function(req) {
       throw e;
     }
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError(error, req);
   }
 }

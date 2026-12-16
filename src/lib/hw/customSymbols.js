@@ -21,6 +21,11 @@ export function gpioPinMap(symbolPins) {
   const map = {};
   for (const p of symbolPins) {
     const n = p.name;
+    // nRF52: P0.05 → 5, P1.02 → 34 / STM32: PA5 → 5, PB3 → 19, PF2 → 82 ('PA11/PA9' 처럼 겹친 이름은 앞의 것)
+    const nr = n.match(/^P([01])\.(\d\d)$/);
+    if (nr) { map[Number(nr[1]) * 32 + Number(nr[2])] ??= p.num; continue; }
+    const st = n.match(/^P([A-F])(\d{1,2})(?:\/|$)/);
+    if (st) { map[(st[1].charCodeAt(0) - 65) * 16 + Number(st[2])] ??= p.num; continue; }
     let m = n.match(/^(?:IO|GPIO)(\d+)$/) || n.match(/\/IO(\d+)$/) || n.match(/^RXD0\/IO(\d+)$/) || n.match(/^TXD0\/IO(\d+)$/);
     if (m) { map[Number(m[1])] ??= p.num; continue; }
     if (n === 'SENSOR_VP') map[36] ??= p.num;

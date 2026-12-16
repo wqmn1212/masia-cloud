@@ -8,7 +8,7 @@ import { toast } from '@/components/ui/use-toast';
 import ProjectCircuits from '@/components/circuit/ProjectCircuits';
 import HardwareCard from '@/components/prototype/develop/HardwareCard';
 import { Card, CopyButton } from '@/components/prototype/develop/DevBits';
-import { FEATURE_KINDS, MCUS, featureBom } from '@/lib/devkit/features';
+import { FEATURE_KINDS, MCUS, featureBom, pinLabel } from '@/lib/devkit/features';
 import { starterCircuit, hasBlock } from '@/lib/devkit/circuitStarter';
 import { actorName, errorText } from '@/lib/prototypeApi';
 
@@ -49,7 +49,7 @@ export default function CircuitStep({ project, dev, user, onSaved, change }) {
               const k = FEATURE_KINDS[f.kind];
               return (
                 <div key={f.id} className="rounded-lg border p-3">
-                  <p className="flex items-center gap-2 text-label font-semibold">{f.name}<span className="ml-auto text-micro font-normal text-muted-foreground tabular-nums">{Number.isInteger(f.pin) ? `GPIO${f.pin}` : '핀 없음'}</span></p>
+                  <p className="flex items-center gap-2 text-label font-semibold">{f.name}<span className="ml-auto text-micro font-normal text-muted-foreground tabular-nums">{Number.isInteger(f.pin) ? pinLabel(dev.mcu, f.pin) : '핀 없음'}</span></p>
                   <p className="mt-1 text-caption text-muted-foreground">{k.block}</p>
                   {!hasBlock(f.kind) && <p className="mt-1 text-micro text-muted-foreground">회로 블록 없음 (펌웨어 명령만)</p>}
                 </div>

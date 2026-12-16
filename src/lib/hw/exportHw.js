@@ -1,7 +1,7 @@
 // 회로도·기판 내보내기 한 번에: 기능 설정(dev) → 넷리스트 → 기판 외곽(금형용 설계) → KiCad·DXF·부품표 파일
 import { buildHardware, hwBom, boardView, BOARD_NAME } from './netlist.js';
 import { toKicadSch, toKicadPcb, toKicadPro, toDxf } from './kicad.js';
-import { pcbLayout, defaultLayout } from '../cad/pcbLayout.js';
+import { pcbLayout, defaultLayout, rectLayout } from '../cad/pcbLayout.js';
 
 const csvCell = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 export const projectSlug = (title) => (String(title || 'aegis').normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 32) || 'aegis');
@@ -29,7 +29,9 @@ export function buildHwPackage(dev, lib, { title = '', seed = 'x', date = '' } =
   const areaOf = (comps) => comps.reduce((s, c) => { const b = c.part.fp && lib.FOOTPRINTS[c.part.fp]?.bbox; return s + (b ? (b[2] - b[0]) * (b[3] - b[1]) : 0); }, 0);
   const boards = hw.boards.map((key) => {
     const view = boardView(hw, key);
-    const layout = key === 'main' && tplLayout ? tplLayout : defaultLayout(areaOf(view.comps));
+    const bm = dev?.hw?.board_mm;
+    const sized = key === 'main' && !tplLayout && Array.isArray(bm) && bm[0] >= 10 && bm[1] >= 10;
+    const layout = key === 'main' && tplLayout ? tplLayout : sized ? rectLayout(bm[0], bm[1], areaOf(view.comps)) : defaultLayout(areaOf(view.comps));
     if (key === 'aux') layout.notes = ['LED 구동 기판은 본체 안(LED 판 가까이)에 둡니다. 외곽은 부품 면적에 맞춘 사각이니 본체 안 자리에 맞춰 바꾸세요.'];
     const bslug = key === 'main' ? slug : `${slug}-led-driver`;
     const t = `${kTitle} ${key === 'main' ? 'control board' : 'LED driver board'}`;

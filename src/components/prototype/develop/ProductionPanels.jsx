@@ -9,7 +9,9 @@ import { estimateCost } from '@/lib/devkit/cost';
 import { snapshotOf, diffDesign, impactOf, canApproveEco, ecoTasks, ecoNotice } from '@/lib/devkit/freeze';
 import { base44 } from '@/api/base44Client';
 import { noteProtoToCard } from '@/lib/protoCardApi';
-import { uploadProtoFile, addProtoFiles, useProtoVersions } from '@/lib/prototypeApi';
+import { uploadProtoFile, addProtoFiles, useProtoVersions, usePriceBook } from '@/lib/prototypeApi';
+import { pricePlan } from '@/lib/devkit/partPricing';
+import PartsCostPanel from '@/components/prototype/develop/PartsCostPanel';
 import { actorName } from '@/lib/prototypeApi';
 import { useQueryClient } from '@tanstack/react-query';
 import { useProtoClient } from '@/components/prototype/develop/ClientSharePanel';
@@ -27,7 +29,7 @@ export function useCostVersion(project) {
   return pickCostVersion(project, versions);
 }
 
-export function CostCard({ project, dev, change }) {
+export function CostCard({ project, dev, change, user }) {
   const version = useCostVersion(project);
   const [bomOpen, setBomOpen] = useState(false);
   const [hwPkg, setHwPkg] = useState(null);
@@ -39,7 +41,10 @@ export function CostCard({ project, dev, change }) {
     return () => { alive = false; };
   }, [JSON.stringify([dev.features, dev.mcu, dev.supply_v, dev.mold_design?.template, dev.mold_design?.params, dev.hw])]); // eslint-disable-line react-hooks/exhaustive-deps
   const quotes = dev.cost_quotes || null;
-  const est = useMemo(() => estimateCost({ moldSummary: dev.mold_design?.summary, hwPkg, settings: { assembly_krw: assembly }, quotes, designBom: version?.bom, bomPrices: dev.cost_parts }), [dev.mold_design?.summary, hwPkg, assembly, quotes, version?.bom, dev.cost_parts]);
+  const { data: book = [] } = usePriceBook();
+  // 부품 단가: 직접 → 팀 단가표 → 기본표 → 추정 (회로 부품표 + 추가 부품)
+  const pricing = useMemo(() => pricePlan({ boms: (hwPkg?.boards || []).map((b) => ({ board: b.name, rows: b.bom })), dev, book }), [hwPkg, dev.cost_parts, dev.extra_parts, dev.cost_est, book]);
+  const est = useMemo(() => estimateCost({ moldSummary: dev.mold_design?.summary, hwPkg, settings: { assembly_krw: assembly }, quotes, designBom: version?.bom, bomPrices: dev.cost_parts, pricing }), [dev.mold_design?.summary, hwPkg, assembly, quotes, version?.bom, dev.cost_parts, pricing]);
   const setPrice = (key, v) => change?.((d) => ({ cost_parts: { ...(d.cost_parts || {}), [key]: v === '' ? '' : Number(v) } }));
   const [qOpen, setQOpen] = useState(false);
   const [reading, setReading] = useState(false);
@@ -64,7 +69,7 @@ export function CostCard({ project, dev, change }) {
     <Card title="수량별 원가 추정" icon={Calculator} tag="초기 감 잡기">
       {est.partsBasis === 'design'
         ? <p className="rounded-lg bg-secondary px-3 py-2 text-caption">부품비는 <b>설계 v{version.version_no}{version.status === 'APPROVED' ? ' (승인본)' : ''} 부품표 {est.design.rows.length}종</b> 기준입니다 — 단가 있는 부품 {est.design.priced}종, 합 {won(est.design.total)}.{est.design.unpriced.length > 0 && <span className="text-warning-text"> 단가 없는 {est.design.unpriced.length}종은 0원으로 빠져 있어 실제보다 낮습니다.</span>}</p>
-        : <p className="rounded-lg bg-warning/10 px-3 py-2 text-caption text-warning-text">설계 부품표가 없어 워크벤치 기능에서 만든 <b>범용 회로</b> 부품으로 계산했습니다. 실제 제품의 메인 칩·센서·디스플레이 가격은 빠져 있습니다 — 견적에 쓰지 마세요.</p>}
+        : <p className="rounded-lg bg-warning/10 px-3 py-2 text-caption text-warning-text">설계 부품표가 없어 워크벤치 기능으로 만든 회로 부품표(<b>{est.pricing?.circuit.length || 0}줄 {won(est.partsCost)}</b>)와 추가 부품(<b>{est.pricing?.extras.length || 0}종 {won(est.extrasCost)}</b>)으로 계산했습니다. 단가 근거(직접·팀 단가표·웹·기본표·AI 추정)를 아래에서 확인하세요.</p>}
       {est.missing.length > 0 && <p className="text-caption text-warning-text">아직 빠진 것: {est.missing.join(', ')}</p>}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[520px] text-caption">
@@ -79,11 +84,14 @@ export function CostCard({ project, dev, change }) {
         </div>
         <div className="space-y-1">
           <p className="text-caption font-semibold">기판 (준비비 합 {won(est.setup)})</p>
-          {est.boards.map((b) => <p key={b.name} className="text-micro text-muted-foreground tabular-nums">{b.name} · {b.area_cm2} cm² · 부품 {b.parts_count}개 → 기판 {won(b.pcb)} + 실장 {won(b.smt)}{est.partsBasis === 'generic' ? ` + 부품 ${won(b.parts)}` : ''}</p>)}
+          {est.boards.map((b) => <p key={b.name} className="text-micro text-muted-foreground tabular-nums">{b.name} · {b.area_cm2} cm² · 부품 {b.parts_count}개 → 기판 {won(b.pcb)} + 실장 {won(b.smt)}</p>)}
           {est.partsBasis === 'design' && <p className="text-micro text-muted-foreground tabular-nums">부품 (설계 부품표) {won(est.partsCost)}</p>}
+          {est.partsBasis === 'generic' && <p className="text-micro text-muted-foreground tabular-nums">회로 부품 {won(est.partsCost)}</p>}
+          {est.extrasCost > 0 && <p className="text-micro text-muted-foreground tabular-nums">추가 부품 (기판 밖·기구·포장) {won(est.extrasCost)}</p>}
           <label className="flex items-center gap-2 text-micro">조립 인건비 (개당) <Input aria-label="조립 인건비" type="number" value={assembly} onChange={(e) => setAssembly(Number(e.target.value) || 0)} className="h-7 w-24 text-micro" /> 원 · 포장 {won(est.settings.packaging_krw)}</label>
         </div>
       </div>
+      {change && hwPkg && <PartsCostPanel project={project} dev={dev} change={change} user={user} pricing={pricing} hw={hwPkg.hw} book={book} />}
       {change && est.design && (
         <div className="rounded-lg border p-3 space-y-2">
           <div className="flex flex-wrap items-center gap-2">

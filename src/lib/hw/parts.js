@@ -3,7 +3,9 @@
 // sym 이 'custom:' 이면 kicadLib 의 CUSTOM_SYMBOLS 에서 만든 사각 기호를 쓴다 (KiCad 7 기본 라이브러리에 없는 부품).
 
 const R = (value, lcsc) => ({ sym: 'Device:R', fp: 'Resistor_SMD:R_0603_1608Metric', value, lcsc, type: lcsc ? 'BASIC' : '', search: `0603 ${value} 1%`, cat: 'R' });
-const C = (value, lcsc, size = '0603') => ({ sym: 'Device:C', fp: size === '0805' ? 'Capacitor_SMD:C_0805_2012Metric' : 'Capacitor_SMD:C_0603_1608Metric', value, lcsc, type: lcsc ? 'BASIC' : '', search: `${size} ${value}`, cat: 'C' });
+const C = (value, lcsc, size = '0603') => ({ sym: 'Device:C', fp: size === '1206' ? 'Capacitor_SMD:C_1206_3216Metric' : size === '0805' ? 'Capacitor_SMD:C_0805_2012Metric' : 'Capacitor_SMD:C_0603_1608Metric', value, lcsc, type: lcsc ? 'BASIC' : '', search: `${size} ${value}`, cat: 'C' });
+/** 표에 없는 값의 0603 저항·1206 저항 (뷰티 출력 블록의 전류 설정·분압) */
+export const res = (value, size = '0603') => (size === '1206' ? { ...R(value, ''), fp: 'Resistor_SMD:R_1206_3216Metric', search: `1206 ${value} 1%` } : R(value, ''));
 
 export const RES = {
   '10k': R('10k', 'C25804'), '330': R('330', 'C23138'), '1k': R('1k', 'C21190'), '100': R('100', 'C22775'),
@@ -13,6 +15,7 @@ export const RES = {
 export const CAP = {
   '100n': C('100nF', 'C14663'), '10n': C('10nF', 'C57112'), '1u': C('1uF', 'C15849'),
   '10u': C('10uF 25V', 'C15850', '0805'), '22u': C('22uF 25V', 'C45783', '0805'),
+  '12p': C('12pF', ''), '10u50': C('10uF 50V', '', '1206'), '2n2_100': C('2.2nF 100V', '', '0805'), '100n_100': C('100nF 100V', '', '0805'),
 };
 
 export const PARTS = {
@@ -20,6 +23,9 @@ export const PARTS = {
   esp32c3: { sym: 'custom:ESP32-C3-WROOM-02', fp: 'RF_Module:ESP32-C3-WROOM-02', value: 'ESP32-C3-WROOM-02-N4', lcsc: '', search: 'ESP32-C3-WROOM-02-N4', cat: 'U', desc: 'MCU 모듈 (BLE 5, USB 내장)' },
   esp32s3: { sym: 'RF_Module:ESP32-S3-WROOM-1', fp: 'RF_Module:ESP32-S3-WROOM-1', value: 'ESP32-S3-WROOM-1-N8', lcsc: '', search: 'ESP32-S3-WROOM-1-N8', cat: 'U', desc: 'MCU 모듈 (BLE 5, USB 내장)' },
   esp32: { sym: 'RF_Module:ESP32-WROOM-32E', fp: 'RF_Module:ESP32-WROOM-32', value: 'ESP32-WROOM-32E-N4', lcsc: '', search: 'ESP32-WROOM-32E-N4', cat: 'U', desc: 'MCU 모듈 (BLE 4.2)' },
+  nrf52840: { sym: 'RF_Module:MDBT50Q-1MV2', fp: 'RF_Module:Raytac_MDBT50Q', value: 'MDBT50Q-1MV2', lcsc: '', search: 'MDBT50Q-1MV2 nRF52840', cat: 'U', desc: 'nRF52840 모듈 (BLE 5, USB 내장, 저전력, 인증 모듈)' },
+  stm32g031: { sym: 'MCU_ST_STM32G0:STM32G031C8Tx', fp: 'Package_QFP:LQFP-48_7x7mm_P0.5mm', value: 'STM32G031C8T6', lcsc: 'C432211', type: 'EXTENDED', search: 'STM32G031C8T6', cat: 'U', desc: 'STM32G0 Cortex-M0+ 64 MHz (무선 없음, 저가)' },
+  swd: (low) => ({ sym: 'Connector_Generic:Conn_01x05', fp: 'Connector_JST:JST_SH_SM05B-SRSS-TB_1x05-1MP_P1.00mm_Horizontal', value: 'SWD (3V3·SWDIO·SWCLK·RST·GND)', lcsc: '', search: 'SM05B-SRSS-TB', cat: 'J', low }),
   // ── 전원·USB ──
   usbc: { sym: 'Connector:USB_C_Receptacle_USB2.0_16P', fp: 'Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12', value: 'TYPE-C-31-M-12', lcsc: 'C165948', type: 'EXTENDED', search: 'TYPE-C-31-M-12', cat: 'J', desc: 'USB-C (전원·프로그래밍)' },
   esd: { sym: 'Power_Protection:USBLC6-2SC6', fp: 'Package_TO_SOT_SMD:SOT-23-6', value: 'USBLC6-2SC6', lcsc: 'C7519', type: 'EXTENDED', search: 'USBLC6-2SC6', cat: 'U', desc: 'USB 정전기 보호' },
@@ -51,6 +57,13 @@ export const PARTS = {
   xtal: { sym: 'Device:Crystal', fp: 'Crystal:Crystal_SMD_3215-2Pin_3.2x1.5mm', value: '32.768kHz', lcsc: 'C32346', type: 'BASIC', search: '3215 32.768KHz 12.5pF', cat: 'Y' },
   coin: { sym: 'Device:Battery_Cell', fp: 'Battery:BatteryHolder_Keystone_3000_1x12mm', value: 'CR1220 홀더', lcsc: '', search: 'CR1220 holder', cat: 'BT' },
   cap100u: { sym: 'Device:C_Polarized', fp: 'Capacitor_SMD:CP_Elec_6.3x5.4', value: '100uF 16V', lcsc: '', search: '100uF 16V 6.3x5.4', cat: 'C' },
+  // ── 뷰티 출력 (승압·RF·전극 출력·포토모스) ──
+  boost: { sym: 'Regulator_Switching:MT3608', fp: 'Package_TO_SOT_SMD:SOT-23-6', value: 'MT3608', lcsc: 'C84817', type: 'EXTENDED', search: 'MT3608', cat: 'U', desc: '승압 2~24 V → 최대 28 V (출력 전원 EN 은 MCU 가 켠다)' },
+  boostL: { sym: 'Device:L', fp: 'Inductor_SMD:L_Bourns_SRU5016_5.2x5.2mm', value: '22uH 1.5A', lcsc: '', search: 'SMD 5x5 22uH 1.5A', cat: 'L' },
+  npnHv: { sym: 'Device:Q_NPN_BEC', fp: 'Package_TO_SOT_SMD:SOT-23', value: 'MMBT5551', lcsc: 'C2145', type: 'BASIC', search: 'MMBT5551 SOT-23', cat: 'Q', desc: '160 V NPN (정전류 싱크·레벨 변환)' },
+  gateDrv: { sym: 'Driver_FET:UCC27511ADBV', fp: 'Package_TO_SOT_SMD:SOT-23-6', value: 'UCC27511ADBVR', lcsc: '', search: 'UCC27511ADBVR', cat: 'U', desc: '4 A 로우사이드 게이트 드라이버 (RF 1 MHz 스위칭)' },
+  nmosPwr: { sym: 'Device:Q_NMOS_GDS', fp: 'Package_TO_SOT_SMD:TO-252-2', value: 'IRFR3410', lcsc: '', search: 'IRFR3410 DPAK 100V', cat: 'Q', desc: '100 V N-MOSFET (RF 공진 스위치, 드레인 서지 여유)' },
+  photomos: { sym: 'Relay_SolidState:TLP222A', fp: 'Package_SO:SO-4_4.4x3.6mm_P2.54mm', value: 'AQY212GS', lcsc: '', search: 'AQY212GS', cat: 'U', desc: '포토모스 릴레이 60 V 0.5 A (절연 스위치)' },
   hole: { sym: null, fp: 'MountingHole:MountingHole_3.2mm_M3', value: 'M3', cat: 'H' },
   hole25: { sym: null, fp: 'MountingHole:MountingHole_2.7mm_M2.5', value: 'M2.5', cat: 'H' },
   hole2: { sym: null, fp: 'MountingHole:MountingHole_2.2mm_M2', value: 'M2', cat: 'H' },

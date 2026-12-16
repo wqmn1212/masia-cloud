@@ -3,7 +3,7 @@
 //   universalSketch()      → 공용 펌웨어 소스 (칩과 무관, CI 가 칩 3종으로 컴파일)
 //   universalConfig(dev)   → 장치에 써 넣을 설정 글 (줄 단위)
 //   시리얼(115200): "cfg begin" → 설정 줄들 → "cfg end" 를 보내면 저장하고 다시 시작한다. "cfg show" · "cfg clear" · "info"
-import { FEATURE_KINDS, MCUS, OUTPUT_LEVELS, ALL_TARGET_KINDS, lightSpec, pinPlan } from './features.js';
+import { FEATURE_KINDS, MCUS, OUTPUT_LEVELS, ALL_TARGET_KINDS, lightSpec, pinPlan, HV_KINDS } from './features.js';
 import { buildGatt } from './ble.js';
 import { validRules, defaultRules, ALL, hhmm, SCHEDULE_DEFAULT } from './rules.js';
 
@@ -28,6 +28,9 @@ export function universalConfig(dev) {
   const L = [`N ${g.device_name}`, `S ${g.service}`, `I ${g.info.uuid}`];
   (g.sys || []).forEach((s) => { const k = SYS_KEYS.indexOf(s.key); if (k >= 0) L.push(`Y ${k} ${s.uuid}`); });
   const problems = [];
+  if (MCUS[dev?.mcu]?.family) problems.push(`${MCUS[dev.mcu].module} 은 공용 펌웨어가 없습니다 (ESP32 만). 맞춤 스케치를 arduino-cli 로 굽으세요.`);
+  const custom = g.chars.filter((c) => [...HV_KINDS, 'photomos', 'lcd'].includes(c.kind));
+  if (custom.length) problems.push(`${custom.map((c) => c.name).join(', ')}: 뷰티 출력·LCD 는 공용 펌웨어에 없습니다. 맞춤 빌드를 쓰세요.`);
   if (g.chars.length > UNIVERSAL_MAX.features) problems.push(`기능이 ${g.chars.length}개라 공용 펌웨어 한계(${UNIVERSAL_MAX.features}개)를 넘습니다. 맞춤 빌드를 쓰세요.`);
   g.chars.forEach((c) => {
     const f = byFeature.get(c.feature_id) || {};

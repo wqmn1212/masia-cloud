@@ -55,6 +55,7 @@ export const ENTITY_NAMES: string[] = [
   'Notification',
   'OperationSetting',
   'OutreachCampaign',
+  'PartPrice',
   'PayeeAccount',
   'PaymentStage',
   'PendingInvitation',

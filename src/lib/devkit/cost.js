@@ -13,7 +13,7 @@ export const COST_DEFAULTS = {
 
 // 부품 단가 (원, 1천 개 기준 대략) — LCSC 실제 가격으로 바꿔 넣는다
 const PART_PRICE = [
-  [/ESP32-S3/, 4600], [/ESP32-C3/, 3000], [/ESP32-WROOM/, 3600], [/TYPE-C/, 160], [/USBLC6/, 90], [/ME6211|AP2112/, 70], [/TPS54202/, 420],
+  [/ESP32-S3/, 4600], [/ESP32-C3/, 3000], [/ESP32-WROOM/, 3600], [/MDBT50Q|nRF52840/, 6500], [/STM32G031/, 700], [/TYPE-C/, 160], [/USBLC6/, 90], [/ME6211|AP2112/, 70], [/TPS54202/, 420],
   [/AL8860/, 650], [/LM393/, 60], [/PCF8563/, 420], [/32\.768/, 70], [/TP4056/, 140], [/CH340/, 380], [/AO340/, 35], [/S8050/, 12],
   [/SS34/, 25], [/1N4148/, 8], [/^R|Ω|k$/, 2], [/uF|nF|pF/, 6], [/uH/, 90], [/LED/, 8], [/TS-1187|SKRT/, 35], [/SS12D|OS1020/, 90],
   [/EC11|PEC09/, 650], [/DC-005|잭/, 160], [/B\dB-|XH|PH/, 55], [/부저|buzzer/i, 160], [/NTC/, 18], [/CR1220|CR2032/, 110], [/100uF/, 35],
@@ -49,7 +49,7 @@ export function designBomCost(lines, prices = {}) {
  * quotes (dev.cost_quotes): 공장 견적으로 추정치를 바꾼다.
  *   { factory, date, currency: 'KRW' | 'CNY' | 'USD', fx (통화 1 단위 = 원), parts: { [부품 이름]: { mold, unit, cavities } } }
  */
-export function estimateCost({ moldSummary, hwPkg, settings = {}, quotes = null, designBom = null, bomPrices = null }) {
+export function estimateCost({ moldSummary, hwPkg, settings = {}, quotes = null, designBom = null, bomPrices = null, pricing = null }) {
   const fx = quotes && quotes.currency && quotes.currency !== 'KRW' ? Number(quotes.fx) || 0 : 1;
   const qOf = (name) => { const q = quotes?.parts?.[name]; return q && fx > 0 ? q : null; };
   const S = { ...COST_DEFAULTS, ...settings };
@@ -82,10 +82,13 @@ export function estimateCost({ moldSummary, hwPkg, settings = {}, quotes = null,
   // 부품비 기준: 승인된 설계 부품표가 있으면 그것(실제 제품 부품), 없으면 워크벤치 범용 회로
   const design = designBom?.length ? designBomCost(designBom, bomPrices || {}) : null;
   const partsBasis = design ? 'design' : 'generic';
-  const partsCost = design ? design.total : boards.reduce((n, b) => n + b.parts, 0);
-  const unit = moldRows.reduce((n, r) => n + r.unit, 0) + boards.reduce((n, b) => n + b.pcb + b.smt, 0) + partsCost + S.assembly_krw + S.packaging_krw;
+  // pricing (partPricing.pricePlan): 회로 부품을 직접·팀 단가표·기본표·추정 순으로 정한 값, 그리고 기판 밖·기구·포장 부품(추가 부품)
+  const partsCost = design ? design.total : pricing ? pricing.circuitTotal : boards.reduce((n, b) => n + b.parts, 0);
+  const extrasCost = pricing ? pricing.extrasTotal : 0;
+  const unit = moldRows.reduce((n, r) => n + r.unit, 0) + boards.reduce((n, b) => n + b.pcb + b.smt, 0) + partsCost + extrasCost + S.assembly_krw + S.packaging_krw;
   const byQty = S.qtys.map((q) => ({ qty: q, unit, tooling_per_unit: Math.round((tooling + setup) / q), total_per_unit: Math.round(unit + (tooling + setup) / q), total: Math.round(unit * q + tooling + setup) }));
   const quoted = moldRows.filter((r) => r.source.mold === 'quote').length;
   const estTooling = moldRows.reduce((n, r) => n + r.est.mold, 0);
-  return { partsBasis, design, partsCost, quote: quotes && quoted ? { factory: quotes.factory || '', date: quotes.date || '', quoted, of: moldRows.length, tooling_diff: tooling - estTooling } : null, moldRows, boards, tooling, setup, unit, byQty, settings: S, missing: [...(!molded.length ? ['사출 부품 (3D 도면 → 금형용 설계를 한 번 열어 계산)'] : []), ...(!boards.length ? ['기판 (회로 설계 단계)'] : []), ...(design?.unpriced.length ? [`단가 없는 부품 ${design.unpriced.length}개 (0원으로 빠짐)`] : [])] };
+  const priceGaps = pricing ? [...(pricing.unpriced.length ? [`단가 없는 부품 ${pricing.unpriced.length}종 (0원으로 빠짐)`] : []), ...(pricing.estimated.length ? [`AI 추정 단가 ${pricing.estimated.length}종 (확인 필요)`] : [])] : [];
+  return { partsBasis, design, partsCost, extrasCost, pricing, quote: quotes && quoted ? { factory: quotes.factory || '', date: quotes.date || '', quoted, of: moldRows.length, tooling_diff: tooling - estTooling } : null, moldRows, boards, tooling, setup, unit, byQty, settings: S, missing: [...(!molded.length ? ['사출 부품 (3D 도면 → 금형용 설계를 한 번 열어 계산)'] : []), ...(!boards.length ? ['기판 (회로 설계 단계)'] : []), ...(design?.unpriced.length ? [`단가 없는 부품 ${design.unpriced.length}개 (0원으로 빠짐)`] : []), ...(design ? [] : priceGaps)] };
 }

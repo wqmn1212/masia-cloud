@@ -2,14 +2,17 @@
 // 동작 시뮬레이터와 같은 동작 규칙(rules.js)을 C++ 로 옮긴다: 버튼 → 출력 요청값(lvl), 안전 조건 → 막기, 표시등 → 실제 출력(out)
 // 조명 제품: 다이얼(엔코더) 밝기·켜는 면, 감마 2.2 + 11비트 PWM + 디더링 감광, 서서히 따라가기, 수면 일정, 시계(RTC PCF8563), 시간 표시(STP16CP05 ×2)
 // 시스템 항목: 시각 맞추기, 수면 일정 저장, 센서 보정(2점, 비휘발 저장), 응답 시간 확인(에코)
-import { FEATURE_KINDS, MCUS, OUTPUT_LEVELS, ALL_TARGET_KINDS, isOutput, lightSpec, pinPlan } from './features.js';
+import { FEATURE_KINDS, MCUS, OUTPUT_LEVELS, ALL_TARGET_KINDS, isOutput, lightSpec, pinPlan, HV_KINDS, ELECTRODE_KINDS, EXTRA_PINS, mcuFamily } from './features.js';
+import { portableSketch, portableGaps } from './firmwarePortable.js';
 import { buildGatt, TYPE_BYTES } from './ble.js';
 import { validRules, defaultRules, ALL, hhmm, SCHEDULE_DEFAULT } from './rules.js';
 
-const cType = { u8: 'uint8_t', u16: 'uint16_t', i16: 'int16_t', u32: 'uint32_t' };
-const nm = (c) => `F${c.index}_${c.kind.toUpperCase()}`;
-const PIN = (c, sub = '') => `PIN_${nm(c)}${sub ? `_${sub.toUpperCase()}` : ''}`;
-const hasPin = (c) => Number.isInteger(c.pin);
+export const cType = { u8: 'uint8_t', u16: 'uint16_t', i16: 'int16_t', u32: 'uint32_t' };
+export const nm = (c) => `F${c.index}_${c.kind.toUpperCase()}`;
+export const PIN = (c, sub = '') => `PIN_${nm(c)}${sub ? `_${sub.toUpperCase()}` : ''}`;
+export const NEED_ALL = ['rf', 'ems', 'mc', 'ep', 'lcd'];
+// 뷰티 출력·LCD 는 추가 핀이 하나라도 없으면 그 기능을 핀 없음으로 본다 (반쯤 연결된 구동은 위험하다)
+export const hasPin = (c) => Number.isInteger(c.pin) && (!NEED_ALL.includes(c.kind) || Object.keys(EXTRA_PINS[c.kind]).every((k) => Number.isInteger(c.pins?.[k])));
 const CAL_KINDS = ['temp', 'analog', 'battery'];
 
 function setupCode(c) {
@@ -25,6 +28,10 @@ function setupCode(c) {
     case 'buzzer': return `  ledcAttach(${P}, 2000, 10);\n  ledcWriteTone(${P}, 0);`;
     case 'servo': return `  ledcAttach(${P}, 50, 14);\n  servoWrite(${P}, 0);`;
     case 'temp': case 'analog': case 'battery': return `  analogSetPinAttenuation(${P}, ADC_11db);`;
+    case 'rf': return `  ledcAttach(${P}, 1000000, 6);  // 1 MHz 반송파 (6비트)\n  ledcWrite(${P}, 0);\n  ledcAttach(${PIN(c, 'gate')}, 200, 10);  // 버스트: 드라이버 IN− 높음 = 꺼짐\n  ledcWrite(${PIN(c, 'gate')}, 1023);\n  analogSetPinAttenuation(${PIN(c, 'sense')}, ADC_0db);`;
+    case 'ems': case 'mc': case 'ep': return `  ledcAttach(${P}, 20000, 10);  // 전류 설정 (RC → 정전류 싱크)\n  ledcWrite(${P}, 0);\n  pinMode(${PIN(c, 'pa')}, OUTPUT); digitalWrite(${PIN(c, 'pa')}, LOW);\n  pinMode(${PIN(c, 'pb')}, OUTPUT); digitalWrite(${PIN(c, 'pb')}, LOW);\n  analogSetPinAttenuation(${PIN(c, 'sense')}, ADC_11db);`;
+    case 'photomos': return `  pinMode(${P}, OUTPUT);\n  digitalWrite(${P}, LOW);`;
+    case 'lcd': return `  ledcAttach(${P}, 5000, 10);  // 백라이트\n  ledcWrite(${P}, 0);\n  lcdInit${c.index}();`;
     default: return '';
   }
 }
@@ -39,6 +46,10 @@ function driveCode(c) {
     case 'led': case 'motor': case 'heater': return `ledcWrite(${P}, (uint32_t)(v > 100 ? 100 : v) * 1023 / 100);`;
     case 'buzzer': return `ledcWriteTone(${P}, v);`;
     case 'servo': return `servoWrite(${P}, v > 180 ? 180 : v);`;
+    case 'rf': return `if (v > 100) v = 100;\n  ledcWrite(${P}, v ? 25 : 0);  // 반송파 듀티 약 40 %\n  ledcWrite(${PIN(c, 'gate')}, v ? 1023 - (uint32_t)v * 1023 / 100 : 1023);  // 세기 = 버스트 비율\n  hvUpdate();`;
+    case 'ems': case 'mc': case 'ep': return `if (v > 100) v = 100;\n  ledcWrite(${P}, v ? (uint32_t)((0.65f + 0.009f * v) * 2.0f / 3.3f * 1023) : 0);  // 베이스 0.65 V + 세기\n  if (!v) { digitalWrite(${PIN(c, 'pa')}, LOW); digitalWrite(${PIN(c, 'pb')}, LOW); }\n  hvUpdate();`;
+    case 'photomos': return `digitalWrite(${P}, v ? HIGH : LOW);`;
+    case 'lcd': return `ledcWrite(${P}, (uint32_t)(v > 100 ? 100 : v) * 1023 / 100);`;
     default: return '';
   }
 }
@@ -58,12 +69,117 @@ function readCode(c) {
 const rawCode = (c) => (!hasPin(c) ? '0' : c.kind === 'temp' ? `readNtcTenths(${PIN(c)})` : c.kind === 'analog' ? `analogReadMilliVolts(${PIN(c)})` : c.kind === 'battery' ? `batteryPercent(${PIN(c)})` : '0');
 
 // 조건값을 펌웨어 단위로 (온도는 ×10)
-const condValue = (c, v) => (c.kind === 'temp' ? Math.round(Number(v) * 10) : Math.round(Number(v)));
+export const condValue = (c, v) => (c.kind === 'temp' ? Math.round(Number(v) * 10) : Math.round(Number(v)));
 
 // 7세그먼트 a~g (비트 0~6), 점(콜론) 비트 7
 const SEG = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
 
+/** 뷰티 출력 공통 코드 (출력 전원·전극 파형·과전류 차단·LCD). mv(핀) = 그 핀의 mV 를 읽는 식 (플랫폼마다 다름) */
+export function beautyLines(L, { outs, plan, mv }) {
+  // ── 뷰티 출력: 출력 전원(승압)·전극 파형·과전류 차단·LCD ──
+  const hvOuts = outs.filter((c) => HV_KINDS.includes(c.kind));
+  const elOuts = outs.filter((c) => ELECTRODE_KINDS.includes(c.kind) && hasPin(c));
+  const lcds = outs.filter((c) => c.kind === 'lcd' && hasPin(c));
+  if (hvOuts.length) {
+    L.push('// 출력 전원: 뷰티 출력이 하나라도 켜져 있을 때만 승압을 켠다 (꺼지면 블리더가 전원을 비운다)', 'void hvUpdate() {');
+    L.push(plan.hv && Number.isInteger(plan.hv.en) ? `  digitalWrite(PIN_HV_EN, (${hvOuts.map((c) => `(out${c.index} && out${c.index} != 0xFFFF)`).join(' || ')}) ? HIGH : LOW);` : '  // 출력 전원 핀이 없습니다 (MCU 를 바꾸세요)');
+    L.push('}', '');
+  }
+  if (elOuts.length) {
+    L.push('// 전극 출력 파형: +방향(PA)과 −방향(PB)은 동시에 켜지 않는다 (켜져도 정전류 싱크가 전류를 막는다)', 'void electrodeTick() {');
+    elOuts.forEach((c) => {
+      const w = FEATURE_KINDS[c.kind].wave;
+      const A = PIN(c, 'pa'), B = PIN(c, 'pb');
+      L.push(`  {  // ${c.name}`, `    static uint32_t t = 0; static bool ph = false;`, `    if (out${c.index} && out${c.index} != 0xFFFF) {`);
+      if (c.kind === 'mc') L.push(`      if (millis() - t >= ${Math.round(500 / w.hz)}) { t = millis(); ph = !ph; digitalWrite(${A}, LOW); digitalWrite(${B}, LOW); delayMicroseconds(100); }  // ${Math.round(1000 / w.hz / 2)} ms 마다 방향 바꾸기`, `      digitalWrite(ph ? ${A} : ${B}, HIGH);`);
+      else if (c.kind === 'ems') L.push(`      if (micros() - t >= ${Math.round(1e6 / w.hz)}) {  // ${w.hz} Hz 양방향 펄스 ${w.us} µs`, `        t = micros();`, `        digitalWrite(${A}, HIGH); delayMicroseconds(${w.us}); digitalWrite(${A}, LOW);`, '        delayMicroseconds(50);', `        digitalWrite(${B}, HIGH); delayMicroseconds(${w.us}); digitalWrite(${B}, LOW);`, '      }');
+      else L.push(`      bool burst = (millis() / 200) % 2 == 0;  // 0.2 초 켜고 0.2 초 쉬기`, `      if (burst && micros() - t >= ${Math.round(1e6 / w.hz)}) {  // ${w.hz} Hz 펄스 ${w.us} µs, 방향을 번갈아`, '        t = micros(); ph = !ph;', `        int p = ph ? ${A} : ${B};`, `        digitalWrite(p, HIGH); delayMicroseconds(${w.us}); digitalWrite(p, LOW);`, '      }');
+      L.push('    }', '  }');
+    });
+    L.push('}', '');
+  }
+  const guards = outs.filter((c) => HV_KINDS.includes(c.kind) && hasPin(c));
+  if (guards.length) {
+    L.push('// 과전류 차단: 감지 전압(평균)이 한계를 넘으면 그 출력을 끄고 알린다', 'void refreshOutputs();', 'void overCurrentCheck() {');
+    guards.forEach((c) => {
+      const k = FEATURE_KINDS[c.kind];
+      const limit = c.kind === 'rf' ? Math.round(0.1 * k.max_ma * 1.5) : 1100;  // RF: 0.1 Ω × 최대 전류 × 1.5, 전극: 이미터 1.1 V (정전류 범위 밖)
+      L.push(`  if (out${c.index} && out${c.index} != 0xFFFF && ${mv(PIN(c, 'sense'))} > ${limit}) { lvl${c.index} = 0; refreshOutputs(); Serial.println("${c.name}: 과전류 차단"); }`);
+    });
+    L.push('}', '');
+  }
+  lcds.forEach((c) => {
+    const bars = outs.filter((o) => o.kind !== 'lcd').slice(0, 5);
+    const CK = PIN(c, 'clk'), DA = PIN(c, 'mosi'), DC = PIN(c, 'dc'), CS = PIN(c, 'cs');
+    L.push(`// ${c.name}: ST7789 240×240 (SPI 모드 0, 소프트웨어 SPI). 출력 세기를 막대로 그린다`,
+      `void lcdByte${c.index}(uint8_t b) { for (int i = 7; i >= 0; i--) { digitalWrite(${DA}, (b >> i) & 1); digitalWrite(${CK}, HIGH); digitalWrite(${CK}, LOW); } }`,
+      `void lcdCmd${c.index}(uint8_t cmd, const uint8_t* d, int n) {`, `  digitalWrite(${CS}, LOW); digitalWrite(${DC}, LOW); lcdByte${c.index}(cmd);`, `  digitalWrite(${DC}, HIGH); for (int i = 0; i < n; i++) lcdByte${c.index}(d[i]);`, `  digitalWrite(${CS}, HIGH);`, '}',
+      `void lcdRect${c.index}(int x, int y, int w, int h, uint16_t col) {`, `  uint8_t ca[4] = {0, (uint8_t)x, 0, (uint8_t)(x + w - 1)}, ra[4] = {0, (uint8_t)y, 0, (uint8_t)(y + h - 1)};`, `  lcdCmd${c.index}(0x2A, ca, 4); lcdCmd${c.index}(0x2B, ra, 4); lcdCmd${c.index}(0x2C, nullptr, 0);`,
+      `  digitalWrite(${CS}, LOW); digitalWrite(${DC}, HIGH);`, `  for (long i = (long)w * h; i > 0; i--) { lcdByte${c.index}(col >> 8); lcdByte${c.index}(col & 0xff); }`, `  digitalWrite(${CS}, HIGH);`, '}',
+      `void lcdInit${c.index}() {`, `  pinMode(${CK}, OUTPUT); pinMode(${DA}, OUTPUT); pinMode(${DC}, OUTPUT); pinMode(${CS}, OUTPUT);`, `  digitalWrite(${CS}, HIGH); digitalWrite(${CK}, LOW);`,
+      '  delay(120);  // RC 리셋이 끝나기를 기다린다', `  lcdCmd${c.index}(0x01, nullptr, 0); delay(150);  // 소프트웨어 리셋`, `  lcdCmd${c.index}(0x11, nullptr, 0); delay(120);  // 잠 깨기`,
+      `  { uint8_t d = 0x55; lcdCmd${c.index}(0x3A, &d, 1); }  // 16비트 색`, `  { uint8_t d = 0x00; lcdCmd${c.index}(0x36, &d, 1); }`, `  lcdCmd${c.index}(0x21, nullptr, 0); lcdCmd${c.index}(0x13, nullptr, 0); lcdCmd${c.index}(0x29, nullptr, 0);  // 색 반전(IPS)·표시 켜기`,
+      `  lcdRect${c.index}(0, 0, 240, 240, 0x0000);`, '}',
+      `uint32_t lcdSig${c.index} = 0xFFFFFFFF;`,
+      `void lcdDraw${c.index}() {  // 막대: ${bars.map((b) => b.name).join(' · ') || '없음'}`,
+      `  uint32_t sig = ${bars.length ? bars.map((b, i) => `((uint32_t)(out${b.index} == 0xFFFF ? 0 : out${b.index} % 101) << ${i * 6})`).join(' | ') : '0'};`,
+      `  if (sig == lcdSig${c.index}) return;`, `  lcdSig${c.index} = sig;`,
+      ...bars.map((b, i) => `  { int v = out${b.index} == 0xFFFF ? 0 : out${b.index}; int w = ${OUTPUT_LEVELS[b.kind]?.on > 100 ? 'v > 0 ? 220 : 0' : 'constrain(v, 0, 100) * 220 / 100'}; lcdRect${c.index}(10, ${20 + i * 44}, w, 28, 0x07E0); if (w < 220) lcdRect${c.index}(10 + w, ${20 + i * 44}, 220 - w, 28, 0x2104); }  // ${b.name}`),
+      '}', '');
+  });
+
+  return { hvOuts, elOuts, lcds, guards };
+}
+
+/** 안전 조건·표시 규칙 → refreshOutputs() (모든 플랫폼 같음) */
+export function refreshLines(L, { outs, rules, byId, targets }) {
+  // ── 안전 조건·표시 규칙 ──
+  L.push('// 안전 조건을 적용해 실제 출력을 정한다 (동작 규칙: 안전 조건 → 끄기, 표시등)', 'void refreshOutputs() {');
+  outs.forEach((c) => L.push(`  bool block${c.index} = false;`));
+  rules.filter((r) => r.type === 'guard').forEach((r) => {
+    const src = byId.get(r.src);
+    const ts = targets(r.dst);
+    if (!src || !ts.length || src.kind === 'encoder') return;
+    // 온도 센서가 끊기거나 합선되면(INT16_MIN) 막는 쪽으로 — 히터가 보호 없이 켜지지 않게 (fail-safe)
+    const fault = src.kind === 'temp' ? `in${src.index} == INT16_MIN || ` : '';
+    const fixed = r.cond === 'above' ? `${fault}in${src.index} >= ${condValue(src, r.value)}` : r.cond === 'below' ? `${fault}in${src.index} <= ${condValue(src, r.value)}` : `in${src.index}`;
+    L.push(`  if (${fixed}) { ${ts.map((t) => `block${t.index} = true;`).join(' ')} }  // ${src.name} → ${r.dst === ALL ? '모든 구동부' : ts[0].name} 끄기`);
+  });
+  outs.forEach((c) => L.push(`  uint16_t e${c.index} = block${c.index} ? 0 : lvl${c.index};`));
+  rules.filter((r) => r.type === 'show').forEach((r) => {
+    const led = outs.find((c) => c.feature_id === r.dst);
+    const srcs = targets(r.src).filter((c) => c !== led);
+    if (!led || !srcs.length) return;
+    L.push(`  if ((${srcs.map((c) => `e${c.index} > 0`).join(' || ')}) && !block${led.index}) e${led.index} = ${OUTPUT_LEVELS[led.kind].on};  // 동작 중 표시`);
+  });
+  outs.forEach((c) => L.push(`  if (e${c.index} != out${c.index}) { out${c.index} = e${c.index}; drive${c.index}(e${c.index}); }`));
+  L.push('}', '');
+
+}
+
+/** 버튼 이벤트 → onPressN() (pair: 페어링 동작 코드 줄, 블루투스가 없으면 안내만) */
+export function pressLines(L, { chars, rules, targets, pair }) {
+  // ── 버튼 이벤트 ──
+  chars.filter((c) => c.kind === 'button').forEach((b) => {
+    const evs = rules.filter((r) => r.type === 'event' && r.src === b.feature_id);
+    L.push(`void onPress${b.index}() {  // ${b.name} 누름`);
+    if (!evs.length) L.push('  Serial.println("버튼: 연결한 동작 없음");');
+    if (evs.some((r) => r.action === 'pair')) L.push(...pair);
+    evs.filter((r) => r.action !== 'pair').forEach((r) => targets(r.dst).forEach((t) => {
+      const Lv = OUTPUT_LEVELS[t.kind];
+      if (r.action === 'on') L.push(`  lvl${t.index} = ${Lv.on};  // ${t.name} 켜기`);
+      else if (r.action === 'off') L.push(`  lvl${t.index} = 0;  // ${t.name} 끄기`);
+      else if (r.action === 'cycle') L.push(`  { static const uint16_t s[] = {${Lv.steps.join(', ')}}; lvl${t.index} = nextStep(s, ${Lv.steps.length}, lvl${t.index}); }  // ${t.name} 단계 바꾸기`);
+      else L.push(`  lvl${t.index} = lvl${t.index} ? 0 : ${Lv.on};  // ${t.name} 켜고 끄기`);
+    }));
+    L.push('}', '');
+  });
+
+}
+
 export function firmwareSketch(dev, { version = '0.2.0' } = {}) {
+  // nRF52840 · STM32 는 Arduino 공통 코드 + 플랫폼 PWM·ADC·블루투스 (firmwarePortable.js)
+  if (MCUS[dev?.mcu] && mcuFamily(dev.mcu) !== 'esp32') return portableSketch(dev, { version });
   const mcu = MCUS[dev?.mcu] ? dev.mcu : 'esp32c3';
   const plan = pinPlan((dev?.features || []).filter((f) => FEATURE_KINDS[f.kind]), mcu, dev?.rules);
   const devP = { ...dev, features: plan.features };
@@ -100,6 +216,7 @@ export function firmwareSketch(dev, { version = '0.2.0' } = {}) {
     Object.entries(c.pins || {}).forEach(([k, v]) => { if (Number.isInteger(v)) L.push(`#define ${PIN(c, k)}  ${v}`); });
   });
   if (clock && plan.i2c) L.push(`#define PIN_I2C_SDA  ${plan.i2c.sda}`, `#define PIN_I2C_SCL  ${plan.i2c.scl}`, '#define RTC_ADDR     0x51  // PCF8563');
+  if (plan.hv && Number.isInteger(plan.hv.en)) L.push(`#define PIN_HV_EN  ${plan.hv.en}  // 출력 전원(승압 ${plan.hv.v} V) 켜기`);
   if (lights.length) L.push('#define LIGHT_BITS   11      // 20 kHz 에서 쓸 수 있는 최대 분해능 (80 MHz / 20 kHz = 4000 → 2048 단계)', '#define LIGHT_MAX    2047');
   L.push('', 'BLEServer* server = nullptr;', 'bool connected = false;', 'Preferences prefs;');
   chars.forEach((c) => L.push(`BLECharacteristic* ch${c.index} = nullptr;  // ${c.name}`));
@@ -169,6 +286,11 @@ export function firmwareSketch(dev, { version = '0.2.0' } = {}) {
       `  dispShift${c.index}(b);`, `  ledcWrite(${PIN(c)}, 1023 - 600);  // 밝기 약 60 %`, '}', '');
   });
 
+  const { hvOuts } = beautyLines(L, { outs, plan, mv: (p) => `analogReadMilliVolts(${p})` });
+  const elOuts = outs.filter((c) => ELECTRODE_KINDS.includes(c.kind) && hasPin(c));
+  const lcds = outs.filter((c) => c.kind === 'lcd' && hasPin(c));
+  const guards = outs.filter((c) => HV_KINDS.includes(c.kind) && hasPin(c));
+
   // ── 출력 구동 + 알림 ──
   outs.forEach((c) => {
     const d = driveCode(c);
@@ -176,27 +298,7 @@ export function firmwareSketch(dev, { version = '0.2.0' } = {}) {
   });
   if (outs.length) L.push('');
 
-  // ── 안전 조건·표시 규칙 ──
-  L.push('// 안전 조건을 적용해 실제 출력을 정한다 (동작 규칙: 안전 조건 → 끄기, 표시등)', 'void refreshOutputs() {');
-  outs.forEach((c) => L.push(`  bool block${c.index} = false;`));
-  rules.filter((r) => r.type === 'guard').forEach((r) => {
-    const src = byId.get(r.src);
-    const ts = targets(r.dst);
-    if (!src || !ts.length || src.kind === 'encoder') return;
-    // 온도 센서가 끊기거나 합선되면(INT16_MIN) 막는 쪽으로 — 히터가 보호 없이 켜지지 않게 (fail-safe)
-    const fault = src.kind === 'temp' ? `in${src.index} == INT16_MIN || ` : '';
-    const fixed = r.cond === 'above' ? `${fault}in${src.index} >= ${condValue(src, r.value)}` : r.cond === 'below' ? `${fault}in${src.index} <= ${condValue(src, r.value)}` : `in${src.index}`;
-    L.push(`  if (${fixed}) { ${ts.map((t) => `block${t.index} = true;`).join(' ')} }  // ${src.name} → ${r.dst === ALL ? '모든 구동부' : ts[0].name} 끄기`);
-  });
-  outs.forEach((c) => L.push(`  uint16_t e${c.index} = block${c.index} ? 0 : lvl${c.index};`));
-  rules.filter((r) => r.type === 'show').forEach((r) => {
-    const led = outs.find((c) => c.feature_id === r.dst);
-    const srcs = targets(r.src).filter((c) => c !== led);
-    if (!led || !srcs.length) return;
-    L.push(`  if ((${srcs.map((c) => `e${c.index} > 0`).join(' || ')}) && !block${led.index}) e${led.index} = ${OUTPUT_LEVELS[led.kind].on};  // 동작 중 표시`);
-  });
-  outs.forEach((c) => L.push(`  if (e${c.index} != out${c.index}) { out${c.index} = e${c.index}; drive${c.index}(e${c.index}); }`));
-  L.push('}', '');
+  refreshLines(L, { outs, rules, byId, targets });
 
   // ── 다이얼 A·B상 (4체배 디코더, 인터럽트) ──
   encoders.filter((e) => e.pins?.a != null).forEach((e) => {
@@ -241,21 +343,7 @@ export function firmwareSketch(dev, { version = '0.2.0' } = {}) {
       '  if (ph == 4) {', '    float done = 1.0f - (float)((wake - m + 1440) % 1440) / max(1, (int)schedCfg[6]);', `    lvl${wakeL.index} = (uint16_t)(schedCfg[7] * constrain(done, 0.0f, 1.0f));`, '  }', '}', '');
   }
 
-  // ── 버튼 이벤트 ──
-  chars.filter((c) => c.kind === 'button').forEach((b) => {
-    const evs = rules.filter((r) => r.type === 'event' && r.src === b.feature_id);
-    L.push(`void onPress${b.index}() {  // ${b.name} 누름`);
-    if (!evs.length) L.push('  Serial.println("버튼: 연결한 동작 없음");');
-    if (evs.some((r) => r.action === 'pair')) L.push('  BLEDevice::startAdvertising();  // 블루투스 페어링: 앱 연결 대기', '  Serial.println("페어링 광고 시작");');
-    evs.filter((r) => r.action !== 'pair').forEach((r) => targets(r.dst).forEach((t) => {
-      const Lv = OUTPUT_LEVELS[t.kind];
-      if (r.action === 'on') L.push(`  lvl${t.index} = ${Lv.on};  // ${t.name} 켜기`);
-      else if (r.action === 'off') L.push(`  lvl${t.index} = 0;  // ${t.name} 끄기`);
-      else if (r.action === 'cycle') L.push(`  { static const uint16_t s[] = {${Lv.steps.join(', ')}}; lvl${t.index} = nextStep(s, ${Lv.steps.length}, lvl${t.index}); }  // ${t.name} 단계 바꾸기`);
-      else L.push(`  lvl${t.index} = lvl${t.index} ? 0 : ${Lv.on};  // ${t.name} 켜고 끄기`);
-    }));
-    L.push('}', '');
-  });
+  pressLines(L, { chars, rules, targets, pair: ['  BLEDevice::startAdvertising();  // 블루투스 페어링: 앱 연결 대기', '  Serial.println("페어링 광고 시작");'] });
 
   // ── 무선 펌웨어 업데이트 (BLE): 앱이 새 펌웨어(.bin, 앱 영역)를 조각으로 보내면 빈 쪽 영역에 쓰고, 검증이 맞으면 그쪽으로 다시 시작한다. 실패하면 지금 펌웨어 그대로 ──
   L.push('uint32_t otaSize = 0, otaGot = 0, otaRestartAt = 0;', 'bool otaOn = false;',
@@ -324,6 +412,7 @@ export function firmwareSketch(dev, { version = '0.2.0' } = {}) {
   L.push(`  else if (line == "read") { Serial.printf("${ins.map((c) => `${nm(c)}=%d`).join(' ') || 'no-input'}\\n"${ins.map((c) => `, (int)in${c.index}`).join('')}); }`, '}', '');
 
   L.push('void setup() {', '  Serial.begin(115200);', '  calLoad();');
+  if (hvOuts.length && plan.hv && Number.isInteger(plan.hv.en)) L.push('  pinMode(PIN_HV_EN, OUTPUT);', '  digitalWrite(PIN_HV_EN, LOW);  // 출력 전원은 꺼진 채로 시작');
   if (clock) L.push('  Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);', '  if (!rtcRead()) Serial.println("RTC 시각 없음 — 앱이나 시리얼 time 명령으로 맞추세요");');
   if (sched && clock && lights.length) L.push('  schedLoad();');
   chars.forEach((c) => { const s = setupCode(c); if (s) L.push(s); });
@@ -348,6 +437,7 @@ export function firmwareSketch(dev, { version = '0.2.0' } = {}) {
 
   L.push('void loop() {', '  static uint32_t lastScan = 0;', '  serialCommands();', '  if (otaRestartAt && millis() > otaRestartAt) ESP.restart();', '  if (rfTestOn || otaOn) { delay(1); return; }  // 시험 송신·업데이트 중에는 평소 동작을 멈춘다');
   if (lights.length) L.push('  updateLights();');
+  if (elOuts.length) L.push('  electrodeTick();');
   if (encoders.length && lights.length) L.push('  lampControls();');
   L.push('  if (millis() - lastScan >= 30) {  // 30 ms 마다 입력 읽기 (버튼 채터링 제거 겸용)', '    lastScan = millis();');
   ins.forEach((c) => {
@@ -357,6 +447,8 @@ export function firmwareSketch(dev, { version = '0.2.0' } = {}) {
   chars.filter((c) => c.kind === 'button').forEach((c) => L.push(`    if (in${c.index} && !prev${c.index}) onPress${c.index}();`, `    prev${c.index} = in${c.index};`));
   if (sched && clock && lights.length) L.push('    schedule();');
   if (outs.length) L.push('    refreshOutputs();');
+  if (guards.length) L.push('    overCurrentCheck();');
+  lcds.forEach((c) => L.push(`    lcdDraw${c.index}();`));
   displays.forEach((c) => L.push(`    { static uint32_t t = 0; if (millis() - t >= 500) { t = millis(); dispRefresh${c.index}(); } }  // 콜론 깜빡임·분 바뀜`));
   L.push('  }', '  delay(1);', '}', '');
   return L.join('\n');
@@ -365,6 +457,7 @@ export function firmwareSketch(dev, { version = '0.2.0' } = {}) {
 /** 시뮬레이터에만 있고 펌웨어에 없는 동작 (없으면 빈 목록) */
 export function firmwareGaps(dev) {
   const f = (dev?.features || []);
+  if (MCUS[dev?.mcu] && mcuFamily(dev.mcu) !== 'esp32') return portableGaps(dev);
   const gaps = [];
   if (f.some((x) => x.kind === 'encoder') && !f.some((x) => x.kind === 'light')) gaps.push('다이얼(엔코더)은 조명 제품에서만 밝기·면 바꾸기로 동작합니다. 다른 제품은 누름 스위치만 읽습니다.');
   if (f.some((x) => x.kind === 'display') && !needsClockFor(dev)) gaps.push('시간 표시는 시계(RTC)가 있을 때만 시각을 보여 줍니다.');

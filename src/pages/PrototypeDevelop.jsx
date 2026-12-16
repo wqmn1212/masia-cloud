@@ -112,7 +112,7 @@ export default function PrototypeDevelop() {
     sim: Array.isArray(project.dev?.rules),
     test: ['TEST', 'IMPROVE'].includes(project.stage),
   };
-  const problems = pinProblems(features, view.mcu, plan.i2c);
+  const problems = pinProblems(features, view.mcu, plan.i2c, plan.hv);
   const props = { project, concept, concepts, circuits, dev: view, change, user, dirty, onSaved: () => qc.invalidateQueries({ queryKey: protoKeys.project(projectId) }) };
 
   return (
@@ -165,7 +165,7 @@ export default function PrototypeDevelop() {
           {cadTab === 'file' ? <StepFileView project={project} /> : cadTab === 'realmold' ? <RealMoldStep {...props} /> : cadTab === 'mold' ? <MoldDesignStep {...props} /> : <CadStep {...props} />}
         </div>
       )}
-      {step === 'features' && <FeaturesStep {...props} />}
+      {step === 'features' && <FeaturesStep {...props} onGo={go} />}
       {step === 'circuit' && <CircuitStep {...props} />}
       {step === 'ble' && <BleStep {...props} />}
       {step === 'sim' && <SimWorkspace {...props} onConceptChanged={() => qc.invalidateQueries({ queryKey: conceptKey(projectId) })} />}
