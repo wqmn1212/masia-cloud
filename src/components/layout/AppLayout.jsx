@@ -74,7 +74,7 @@ export default function AppLayout() {
           onMobileClose={() => setMobileOpen(false)}
         />
         <div className={cn(
-          "transition-all duration-300",
+          "min-w-0 transition-all duration-300",
           collapsed ? "md:ml-[68px]" : "md:ml-[240px]"
         )}>
           <TopBar onMenuClick={() => setMobileOpen(true)} user={user} />
