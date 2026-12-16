@@ -13,7 +13,7 @@ export const rowKey = (r) => normKey(r?.lcsc || r?.part_no || r?.search || r?.va
 
 // 기본 단가표 (원, 1천 개 기준 대략). 앞의 것부터 맞춰 본다. 회로 부품의 넓은 규칙(R·C)은 회로 부품표에만 쓴다.
 export const TABLE = [
-  [/ESP32-S3/i, 4600], [/ESP32-C3/i, 3000], [/ESP32-WROOM/i, 3600], [/TYPE-C|USB-C 커넥터/i, 160], [/USBLC6/i, 90], [/ME6211|AP2112/i, 70], [/TPS54202/i, 420],
+  [/ESP32-S3/i, 4600], [/ESP32-C3/i, 3000], [/ESP32-WROOM/i, 3600], [/MDBT50Q|nRF52840/i, 6500], [/STM32G031/i, 700], [/TYPE-C|USB-C 커넥터/i, 160], [/USBLC6/i, 90], [/ME6211|AP2112/i, 70], [/TPS54202/i, 420],
   [/AL8860/i, 650], [/LM393/i, 60], [/PCF8563/i, 420], [/TP4056/i, 140], [/CH340/i, 380], [/AO340[01]/i, 35], [/S8050/i, 12], [/MMBT5551/i, 15],
   [/MT3608/i, 150], [/UCC27511/i, 600], [/IRFR3410/i, 700], [/AQY212|TLP222/i, 1200], [/SS34/i, 25], [/1N4148/i, 8],
   [/EC11|PEC09/i, 650], [/TS-1187|SKRT/i, 35], [/SS12D|OS1020/i, 90], [/DC-005|DC 잭/i, 160], [/패시브 부저|buzzer/i, 160],

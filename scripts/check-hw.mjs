@@ -58,6 +58,28 @@ const beauty2Features = [F('button', '전원 버튼'), F('mc', '미세전류', {
   check('뷰티 RF: 게이트 드라이버 IN−(버스트)는 3.3 V 풀업으로 기본 꺼짐, 100 V MOSFET · 0.1 Ω 감지', rf.some((c) => c.part.value === 'UCC27511ADBVR' && c.conns[5] === 'RF1_OFF') && rf.some((c) => c.conns[1] === '+3V3' && c.conns[2] === 'RF1_OFF') && rf.some((c) => c.part.value === 'IRFR3410') && rf.some((c) => c.value === '0.1'));
 }
 
+// nRF52840 · STM32G031: 핀 이름(P0.05 · PA5), 예약 핀, STM32 타이머 주파수, 회로의 리셋·SWD·USB
+{
+  const fs = [F('button', '전원'), F('led', '상태'), F('motor', '모터'), F('rf', 'RF'), F('lcd', '화면'), F('battery', '배터리'), F('temp', '온도')];
+  const n = pinPlan(fs, 'nrf52840');
+  check('nRF52840: PWM 기능은 P0 핀, 예약 핀(리셋 P0.18·크리스털 P0.00/01) 피함, 충돌 없음', pinProblems(n.features, 'nrf52840', n.i2c, n.hv).length === 0 && n.features.filter((f) => ['led', 'motor', 'rf'].includes(f.kind)).every((f) => f.pin < 32) && !n.features.some((f) => [0, 1, 18].includes(f.pin)));
+  const s = pinPlan(fs, 'stm32g031');
+  const sp = pinProblems(s.features, 'stm32g031', s.i2c, s.hv);
+  const T = { 8: 'TIM1', 11: 'TIM1', 15: 'TIM2', 19: 'TIM2', 20: 'TIM3', 21: 'TIM3', 24: 'TIM16', 25: 'TIM17' };
+  const pw = s.features.flatMap((f) => [f.kind === 'led' || f.kind === 'motor' || f.kind === 'rf' || f.kind === 'lcd' ? [f.pin, f.kind] : null, f.pins?.gate != null ? [f.pins.gate, 'gate'] : null].filter(Boolean));
+  check('STM32G031: PWM 기능·RF 버스트는 타이머 핀, 같은 타이머에 다른 주파수 없음, SWD·USB-시리얼 핀 피함', sp.length === 0 && pw.every(([p]) => T[p]) && !s.features.some((f) => [2, 3, 13, 14].includes(f.pin)), `${sp.join(' / ')} ${JSON.stringify(pw)}`);
+  const bad = pinProblems([{ ...F('led', 'LED'), pin: 15 }, { ...F('motor', '모터'), pin: 19 }], 'stm32g031');
+  check('STM32G031: 직접 고른 핀이 같은 타이머(TIM2)에 1 kHz·20 kHz 면 알린다', bad.some((t) => /TIM2/.test(t)));
+  const hn = buildHardware({ mcu: 'nrf52840', supply_v: 5, features: fs.slice(0, 3) }, { symbols: lib.SYMBOLS });
+  const mod = hn.comps.find((c) => c.part.value === 'MDBT50Q-1MV2');
+  const nm = (name) => mod.conns[lib.SYMBOLS[mod.part.sym].pins.find((p) => p.name === name).num];
+  check('nRF52840 회로: VDD·VDDH 3.3 V, USB D±·VBUS 모듈로, SWD 커넥터, 리셋 P0.18, 32 kHz 크리스털', nm('VDD') === '+3V3' && nm('VDDH') === '+3V3' && nm('D+') === 'USB_DP' && nm('VBUS') === 'VBUS' && nm('SWDIO') === 'SWDIO' && nm('P0.18') === 'NRST' && nm('P0.00') === 'XL1' && hn.comps.some((c) => /SWD/.test(c.value)));
+  const hs = buildHardware({ mcu: 'stm32g031', supply_v: 5, features: fs.slice(0, 3) }, { symbols: lib.SYMBOLS });
+  const st = hs.comps.find((c) => c.part.value === 'STM32G031C8T6');
+  const sn = (name) => st.conns[lib.SYMBOLS[st.part.sym].pins.find((p) => p.name === name).num];
+  check('STM32G031 회로: VDD·VREF+ 3.3 V, NRST(PF2)·SWD(PA13·PA14), CH340 USB-시리얼(PA2 TX·PA3 RX)', sn('VDD') === '+3V3' && sn('VREF+') === '+3V3' && sn('VSS') === 'GND' && sn('PF2') === 'NRST' && sn('PA13') === 'SWDIO' && sn('PA2') === 'U0TXD' && hs.comps.some((c) => c.part.value === 'CH340C' && c.conns[3] === 'U0TXD'));
+}
+
 const lampMd = { template: 'round_lamp', params: {} };
 const cases = [
   { name: '무니스 조명 (S3 · 12 V · 원형 받침대, 한 기판)', key: 'lamp', dev: { mcu: 'esp32s3', supply_v: 12, features: lampFeatures, rules: lampRules, mold_design: lampMd }, tight: true },
@@ -66,6 +88,8 @@ const cases = [
   { name: '배터리 장난감 (ESP32 클래식 · 5 V · 원통)', key: 'toy', dev: { mcu: 'esp32', supply_v: 5, features: toyFeatures, mold_design: { template: 'cylinder', params: { dia: 140, pcb_d: 110, outlet_d: 0 } } } },
   { name: '뷰티 RF·EMS·LCD (S3 · 배터리 · 40×110 mm)', key: 'beauty', dev: { mcu: 'esp32s3', supply_v: 5, features: beautyFeatures, hw: { board_mm: [40, 110] } } },
   { name: '뷰티 미세전류·EP·포토모스 (S3 · 배터리 · 기본 사각)', key: 'beauty2', dev: { mcu: 'esp32s3', supply_v: 5, features: beauty2Features } },
+  { name: 'nRF52840 웨어러블 (배터리 · 버튼·LED·진동·온도·EMS)', key: 'nrf', dev: { mcu: 'nrf52840', supply_v: 5, features: [F('button', '전원'), F('led', '상태'), F('motor', '진동'), F('battery', '배터리'), F('temp', '온도'), F('ems', 'EMS')] } },
+  { name: 'STM32G031 무선 없는 기기 (12 V · 히터·팬·버튼·LED·온도·부저)', key: 'stm32', dev: { mcu: 'stm32g031', supply_v: 12, features: [F('heater', '히터', { power_w: 24 }), F('motor', '팬'), F('button', '전원'), F('button', '모드'), F('led', '표시등'), F('temp', '온도'), F('buzzer', '부저')] } },
   { name: '외장 없음 (기본 사각 기판)', key: 'plain', dev: { mcu: 'esp32c3', supply_v: 5, features: [F('button', '버튼'), F('led', 'LED')] } },
 ];
 

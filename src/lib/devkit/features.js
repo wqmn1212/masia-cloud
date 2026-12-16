@@ -185,7 +185,26 @@ export const MCUS = {
   esp32c3: { label: 'ESP32-C3 (RISC-V, BLE 5)', module: 'ESP32-C3-WROOM-02', board: 'ESP32C3 Dev Module', fqbn: 'esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs', adc: [0, 1, 3, 4], io: [5, 6, 7, 10, 20, 21, 3, 4, 2], i2c: [8, 2], boot: 9, usb: [18, 19] },
   esp32s3: { label: 'ESP32-S3 (BLE 5, 여유 핀 많음)', module: 'ESP32-S3-WROOM-1', board: 'ESP32S3 Dev Module', fqbn: 'esp32:esp32:esp32s3:CDCOnBoot=cdc,PartitionScheme=min_spiffs', adc: [1, 2, 4, 5, 6, 7, 8, 9, 10], io: [11, 12, 13, 14, 15, 16, 17, 18, 38, 39, 40, 41, 42, 21], i2c: [47, 48], boot: 0, usb: [19, 20] },
   esp32: { label: 'ESP32 (클래식)', module: 'ESP32-WROOM-32E', board: 'ESP32 Dev Module', fqbn: 'esp32:esp32:esp32:PartitionScheme=min_spiffs', adc: [32, 33, 34, 35, 36, 39], io: [16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 13, 14], i2c: [21, 22], boot: 0, usb: null },
+  // nRF52840 (Raytac MDBT50Q 인증 모듈): 핀 번호 = 포트 × 32 + 번호 (P0.05 = 5, P1.02 = 34). Adafruit nRF52 코어(pca10056 변형)의 핀 번호와 같다.
+  // P1 핀은 저속(10 kHz 이하)용이라 PWM·빠른 신호는 P0 핀(pwm)에 먼저 둔다. P0.18 = 리셋, P0.09·P0.10 = NFC, P0.00·P0.01 = 32.768 kHz 크리스털(BLE 저전력 시계)이라 뺐다.
+  nrf52840: { label: 'nRF52840 (BLE 5, 저전력, USB)', module: 'MDBT50Q-1MV2', board: 'nRF52840 (Adafruit nRF52 코어, pca10056)', fqbn: 'adafruit:nrf52:pca10056', family: 'nrf52', ble: true,
+    adc: [2, 3, 4, 5, 28, 29, 30, 31], io: [6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 25, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47],
+    pwm: [6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 25], i2c: [26, 27], boot: null, usb: null, reserved: [[18, '리셋'], [0, '32.768 kHz 크리스털'], [1, '32.768 kHz 크리스털']] },
+  // STM32G031C8 (무선 없음): 핀 번호 = 포트 × 16 + 번호 (PA5 = 5, PB3 = 19, PF2 = 82). PA2·PA3 = USB-시리얼(CH340), PA13·PA14 = SWD
+  stm32g031: { label: 'STM32G031 (무선 없음, 저가)', module: 'STM32G031C8T6', board: 'Generic STM32G031C8Tx (STM32duino)', fqbn: 'STMicroelectronics:stm32:GenG0:pnum=GENERIC_G031C8TX', family: 'stm32', ble: false,
+    adc: [0, 1, 4, 5, 6, 7, 16, 17, 18], io: [8, 11, 15, 19, 20, 21, 24, 25, 12, 26, 27, 28, 29, 30, 31, 38, 39, 48, 49, 50, 51],
+    pwm: [8, 11, 15, 19, 20, 21, 24, 25], timers: { 8: 'TIM1', 11: 'TIM1', 15: 'TIM2', 19: 'TIM2', 20: 'TIM3', 21: 'TIM3', 24: 'TIM16', 25: 'TIM17' },
+    i2c: [23, 22], boot: null, usb: null, uart: [2, 3], reserved: [[2, 'USB-시리얼 TX'], [3, 'USB-시리얼 RX'], [13, 'SWDIO'], [14, 'SWCLK']] },
 };
+export const mcuFamily = (mcu) => MCUS[mcu]?.family || 'esp32';
+/** 핀 이름: ESP32 GPIO5 · nRF52 P0.05 · STM32 PA5 */
+export function pinLabel(mcu, n) {
+  if (!Number.isInteger(n)) return '-';
+  const f = mcuFamily(mcu);
+  if (f === 'nrf52') return `P${n >> 5}.${String(n & 31).padStart(2, '0')}`;
+  if (f === 'stm32') return `P${'ABCDEF'[n >> 4]}${n & 15}`;
+  return `GPIO${n}`;
+}
 // ADC 전용(입력만) 핀: 출력·풀업이 필요한 기능에 쓰면 안 된다
 export const INPUT_ONLY = { esp32: [34, 35, 36, 39] };
 
@@ -225,6 +244,8 @@ export const EXTRA_PINS = {
   lcd: { clk: 'LCD 클럭', mosi: 'LCD 데이터', dc: 'LCD D/C', cs: 'LCD CS' },
 };
 export const ADC_EXTRA = ['sense'];
+// PWM 이 필요한 추가 핀 (주파수): RF 버스트 200 Hz
+export const PWM_EXTRA = { gate: 200 };
 /** 기능 하나가 쓰는 MCU 핀 수 */
 export const pinsOf = (kind) => (FEATURE_KINDS[kind]?.pin === 'none' ? 0 : 1) + Object.keys(EXTRA_PINS[kind] || {}).length;
 /** 시계(RTC)가 필요한가: 시간 표시나 수면 일정이 있으면 (규칙을 모르면 조명 + 토글이면 기본 수면 일정이 생긴다) */
@@ -244,7 +265,20 @@ export function pinPlan(features, mcu = 'esp32c3', rules) {
   });
   const pool = [...new Set([...m.io, ...m.adc])];
   const take = (list) => { const p = list.find((x) => !used.has(x)); if (p != null) used.add(p); return p ?? null; };
-  const digital = () => take(m.io.filter((p) => !m.adc.includes(p))) ?? take(m.io) ?? take(pool.filter((p) => !(INPUT_ONLY[mcu] || []).includes(p)));
+  // PWM 핀이 따로 정해진 MCU(nRF52·STM32)는 디지털 기능에 PWM 핀을 아껴 둔다
+  const digital = () => (m.pwm ? take(m.io.filter((p) => !m.adc.includes(p) && !m.pwm.includes(p))) : null) ?? take(m.io.filter((p) => !m.adc.includes(p))) ?? take(m.io) ?? take(pool.filter((p) => !(INPUT_ONLY[mcu] || []).includes(p)));
+  // STM32: 같은 타이머의 핀은 주파수가 같아야 하므로, 비어 있거나 같은 주파수를 쓰는 타이머의 핀을 고른다
+  const timerFreq = {};
+  if (m.timers) features.forEach((f) => { const t = m.timers[f.pin]; if (t && FEATURE_KINDS[f.kind]?.pin === 'pwm') timerFreq[t] ??= FEATURE_KINDS[f.kind].freq; });
+  const pwmPin = (freq) => {
+    if (!m.pwm) return digital();
+    const free = m.pwm.filter((p) => !used.has(p));
+    const p = m.timers ? free.find((x) => timerFreq[m.timers[x]] == null || timerFreq[m.timers[x]] === freq) ?? free[0] : free[0];
+    if (p == null) return digital();
+    used.add(p);
+    if (m.timers?.[p]) timerFreq[m.timers[p]] ??= freq;
+    return p;
+  };
   let i2c = null;
   if (needsClock(features, rules)) {
     const sda = used.has(m.i2c[0]) ? digital() : take([m.i2c[0]]);
@@ -256,11 +290,11 @@ export function pinPlan(features, mcu = 'esp32c3', rules) {
   const out = features.map((f) => {
     const k = FEATURE_KINDS[f.kind];
     if (!k || k.pin === 'none') return { ...f, pin: null };
-    const pin = Number.isInteger(f.pin) ? f.pin : k.pin === 'adc' ? take(m.adc) : digital();
+    const pin = Number.isInteger(f.pin) ? f.pin : k.pin === 'adc' ? take(m.adc) : k.pin === 'pwm' && m.pwm ? pwmPin(k.freq) : digital();
     const extra = EXTRA_PINS[f.kind];
     if (!extra) return { ...f, pin };
     const pins = { ...(f.pins || {}) };
-    Object.keys(extra).forEach((key) => { if (!Number.isInteger(pins[key])) pins[key] = ADC_EXTRA.includes(key) ? take(m.adc) : digital(); });
+    Object.keys(extra).forEach((key) => { if (!Number.isInteger(pins[key])) pins[key] = ADC_EXTRA.includes(key) ? take(m.adc) : PWM_EXTRA[key] && m.pwm ? pwmPin(PWM_EXTRA[key]) : digital(); });
     return { ...f, pin, pins };
   });
   const hv = out.some((f) => HV_KINDS.includes(f.kind)) ? { en: hvEn, v: hvRail(out) } : null;
@@ -276,14 +310,17 @@ export function pinProblems(features, mcu = 'esp32c3', i2c = null, hv = null) {
   const out = [];
   const seen = new Map();
   const claim = (pin, who) => {
-    if (seen.has(pin)) out.push(`GPIO${pin} 을 ${seen.get(pin)} 와 ${who} 이 함께 씁니다.${/부트|USB/.test(seen.get(pin)) ? ' 기능 정의에서 핀을 ‘자동’으로 바꾸세요.' : ''}`);
+    if (seen.has(pin)) out.push(`${pinLabel(mcu, pin)} 을 ${seen.get(pin)} 와 ${who} 이 함께 씁니다.${/부트|USB/.test(seen.get(pin)) ? ' 기능 정의에서 핀을 ‘자동’으로 바꾸세요.' : ''}`);
     else seen.set(pin, who);
   };
   // 시스템이 쓰는 핀 (부트 버튼, USB D−·D+, 클래식은 UART0) — 기능이 쓰면 굽기·부팅이 안 된다
-  claim(m.boot, '부트 버튼');
-  if (m.usb) { claim(m.usb[0], 'USB D−'); claim(m.usb[1], 'USB D+'); } else { claim(1, 'USB-시리얼 TX'); claim(3, 'USB-시리얼 RX'); }
+  if (m.reserved) m.reserved.forEach(([p, who]) => claim(p, who));
+  else {
+    claim(m.boot, '부트 버튼');
+    if (m.usb) { claim(m.usb[0], 'USB D−'); claim(m.usb[1], 'USB D+'); } else { claim(1, 'USB-시리얼 TX'); claim(3, 'USB-시리얼 RX'); }
+  }
   const pool = new Set([...m.io, ...m.adc, ...(m.i2c || [])]);
-  const notInPool = (pin, who) => { if (!pool.has(pin)) out.push(`${who}: GPIO${pin} 은 ${m.label} 에서 쓸 수 있는 핀 목록에 없습니다. 기능 정의에서 핀을 ‘자동’으로 바꾸세요.`); };
+  const notInPool = (pin, who) => { if (!pool.has(pin)) out.push(`${who}: ${pinLabel(mcu, pin)} 은 ${m.label} 에서 쓸 수 있는 핀 목록에 없습니다. 기능 정의에서 핀을 ‘자동’으로 바꾸세요.`); };
   if (i2c) {
     if (!Number.isInteger(i2c.sda) || !Number.isInteger(i2c.scl)) out.push('시계(RTC)용 I2C 핀이 남지 않았습니다. 더 큰 MCU(ESP32-S3)를 고르세요.');
     else { claim(i2c.sda, '시계 I2C SDA'); claim(i2c.scl, '시계 I2C SCL'); }
@@ -298,17 +335,32 @@ export function pinProblems(features, mcu = 'esp32c3', i2c = null, hv = null) {
     if (!Number.isInteger(f.pin)) { out.push(`${f.name}: 남은 핀이 없습니다. 더 큰 MCU(ESP32-S3)를 고르세요.`); return; }
     claim(f.pin, f.name);
     notInPool(f.pin, f.name);
-    if (k.pin === 'adc' && !m.adc.includes(f.pin)) out.push(`${f.name}: GPIO${f.pin} 은 ADC 핀이 아닙니다 (ADC: ${m.adc.join(', ')}).`);
-    if (k.pin !== 'adc' && (INPUT_ONLY[mcu] || []).includes(f.pin) && k.group === 'out') out.push(`${f.name}: GPIO${f.pin} 은 입력 전용 핀이라 출력에 쓸 수 없습니다.`);
+    if (k.pin === 'adc' && !m.adc.includes(f.pin)) out.push(`${f.name}: ${pinLabel(mcu, f.pin)} 은 ADC 핀이 아닙니다 (ADC: ${m.adc.map((x) => pinLabel(mcu, x)).join(', ')}).`);
+    if (k.pin !== 'adc' && (INPUT_ONLY[mcu] || []).includes(f.pin) && k.group === 'out') out.push(`${f.name}: ${pinLabel(mcu, f.pin)} 은 입력 전용 핀이라 출력에 쓸 수 없습니다.`);
     Object.entries(EXTRA_PINS[f.kind] || {}).forEach(([key, label]) => {
       const p = f.pins?.[key];
       if (!Number.isInteger(p)) out.push(`${f.name}: ${label} 핀이 남지 않았습니다. 더 큰 MCU(ESP32-S3)를 고르세요.`);
       else {
         claim(p, `${f.name} ${label}`);
-        if (ADC_EXTRA.includes(key) && !m.adc.includes(p)) out.push(`${f.name}: ${label} GPIO${p} 은 ADC 핀이 아닙니다 (ADC: ${m.adc.join(', ')}).`);
+        if (ADC_EXTRA.includes(key) && !m.adc.includes(p)) out.push(`${f.name}: ${label} ${pinLabel(mcu, p)} 은 ADC 핀이 아닙니다 (ADC: ${m.adc.map((x) => pinLabel(mcu, x)).join(', ')}).`);
       }
     });
   });
+  // PWM 핀: nRF52 는 P1(저속) 핀, STM32 는 타이머 채널이 없는 핀이면 알린다. STM32 는 같은 타이머의 핀끼리 주파수가 같아야 한다
+  if (m.pwm) {
+    const byTimer = {};
+    features.forEach((f) => {
+      const k = FEATURE_KINDS[f.kind];
+      if (k?.pin !== 'pwm' || !Number.isInteger(f.pin)) return;
+      if (!m.pwm.includes(f.pin)) out.push(`${f.name}: ${pinLabel(mcu, f.pin)} 은 PWM 에 맞지 않는 핀입니다 (PWM: ${m.pwm.map((x) => pinLabel(mcu, x)).join(', ')}).`);
+      const t = m.timers?.[f.pin];
+      if (t) (byTimer[t] ||= []).push(f);
+    });
+    Object.entries(byTimer).forEach(([t, list]) => {
+      const fq = new Set(list.map((f) => FEATURE_KINDS[f.kind].freq));
+      if (fq.size > 1) out.push(`${list.map((f) => f.name).join(', ')}: 같은 타이머(${t})를 쓰는데 PWM 주파수가 다릅니다. 핀을 다른 타이머로 옮기세요.`);
+    });
+  }
   return out;
 }
 

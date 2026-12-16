@@ -29,6 +29,9 @@ export const SAMPLES = [
   { name: 'toy_esp32', dev: { device_name: 'TOY', uuid_base: base, mcu: 'esp32', supply_v: 5, features: [F('battery', '배터리'), F('motor', '모터'), F('servo', '서보'), F('button', '버튼'), F('lid', '뚜껑')] } },
   { name: 'beauty_s3', dev: { device_name: 'BEAUTY-1', uuid_base: base, mcu: 'esp32s3', supply_v: 5, features: beauty, rules: defaultRules(beauty) } },
   { name: 'beauty_mc_s3', dev: { device_name: 'BEAUTY-2', uuid_base: base, mcu: 'esp32s3', supply_v: 5, features: beauty2, rules: defaultRules(beauty2) } },
+  // ESP32 가 아닌 MCU: nRF52840(블루투스, Adafruit 코어) · STM32G031(무선 없음, STM32duino)
+  { name: 'wear_nrf52840', dev: { device_name: 'WEAR-1', uuid_base: base, mcu: 'nrf52840', supply_v: 5, features: [F('button', '전원 버튼'), F('led', '상태 LED'), F('motor', '진동'), F('battery', '배터리'), F('temp', '온도'), F('ems', 'EMS'), F('lcd', '화면')] } },
+  { name: 'heater_stm32g031', dev: { device_name: 'HEAT-1', uuid_base: base, mcu: 'stm32g031', supply_v: 12, features: [F('heater', '히터', { power_w: 24 }), F('motor', '팬'), F('button', '전원'), F('button', '모드'), F('led', '표시등'), F('temp', '온도'), F('buzzer', '부저'), F('servo', '댐퍼'), F('rf', 'RF')] } },
   { name: 'dial_only_c3', dev: { device_name: 'DIAL', uuid_base: base, mcu: 'esp32c3', supply_v: 5, features: [F('encoder', '다이얼'), F('led', 'LED'), F('display', '표시')] } },
 ];
 
@@ -42,7 +45,7 @@ export function writeSamples(dir) {
     targets.push(`${s.name} ${MCUS[s.dev.mcu].fqbn}`);
   }
   // 공용 펌웨어: 같은 소스를 칩 3종으로 컴파일 (이름 universal_<칩>)
-  for (const mcu of Object.keys(MCUS)) {
+  for (const mcu of Object.keys(MCUS).filter((k) => !MCUS[k].family)) { // 공용 펌웨어는 ESP32 계열만
     const name = `universal_${mcu}`;
     fs.mkdirSync(path.join(dir, name), { recursive: true });
     fs.writeFileSync(path.join(dir, name, `${name}.ino`), universalSketch());

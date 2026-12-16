@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/use-toast';
 import { Card, Field } from '@/components/prototype/develop/DevBits';
 import CircuitInterviewPanel from '@/components/prototype/develop/CircuitInterviewPanel';
-import { FEATURE_KINDS, FEATURE_GROUPS, MCUS, makeFeature, suggestFeatures, heaterWatts, lightSpec, HV_KINDS, HV_MAX, hvVolts, hvRail } from '@/lib/devkit/features';
+import { FEATURE_KINDS, FEATURE_GROUPS, MCUS, makeFeature, suggestFeatures, heaterWatts, lightSpec, HV_KINDS, HV_MAX, hvVolts, hvRail, pinLabel } from '@/lib/devkit/features';
 
 const ACCESS = { read: '읽기', write: '쓰기', notify: '알림' };
 const PIN_KIND = { gpio: '디지털', pwm: 'PWM', adc: 'ADC', none: '-' };
@@ -63,7 +63,7 @@ export default function FeaturesStep({ project, concept, dev, change, user, onGo
                   {k.pin !== 'none' ? (
                     <select value={Number.isInteger(f.pin) ? f.pin : ''} onChange={(e) => update(f.id, { pin: e.target.value === '' ? null : Number(e.target.value) })} className="h-9 rounded-md border bg-background px-2 text-label tabular-nums" aria-label="핀">
                       <option value="">자동 핀</option>
-                      {pinsFor(f).map((p) => <option key={p} value={p}>GPIO{p}</option>)}
+                      {pinsFor(f).map((p) => <option key={p} value={p}>{pinLabel(dev.mcu, p)}</option>)}
                     </select>
                   ) : <span className="flex h-9 items-center text-caption text-muted-foreground">핀 없음</span>}
                 </div>
@@ -94,7 +94,7 @@ export default function FeaturesStep({ project, concept, dev, change, user, onGo
                 )}
                 <p className="text-caption text-muted-foreground">{k.block}</p>
                 <p className="flex flex-wrap gap-x-3 text-micro text-muted-foreground">
-                  <span>핀 {PIN_KIND[k.pin]}{Number.isInteger(f.pin) ? ` · GPIO${f.pin}` : ''}</span>
+                  <span>핀 {PIN_KIND[k.pin]}{Number.isInteger(f.pin) ? ` · ${pinLabel(dev.mcu, f.pin)}` : ''}</span>
                   <span>앱: {k.ble.access.map((a) => ACCESS[a]).join('·')} · {k.ble.desc}</span>
                 </p>
               </div>
@@ -114,7 +114,7 @@ export default function FeaturesStep({ project, concept, dev, change, user, onGo
       </Card>
 
       <Card title="장치 기본" icon={Cpu}>
-        <Field label="MCU 모듈" hint={`ADC 핀: ${(MCUS[dev.mcu] || MCUS.esp32c3).adc.map((p) => `GPIO${p}`).join(', ')}`}>
+        <Field label="MCU 모듈" hint={`ADC 핀: ${(MCUS[dev.mcu] || MCUS.esp32c3).adc.map((p) => pinLabel(dev.mcu, p)).join(', ')}${MCUS[dev.mcu]?.ble === false ? ' · 블루투스 없음 (시리얼로 제어)' : ''}`}>
           <select value={dev.mcu} onChange={(e) => change({ mcu: e.target.value })} className="h-9 w-full rounded-md border bg-background px-2 text-label">
             {Object.entries(MCUS).map(([k, m]) => <option key={k} value={k}>{m.label}</option>)}
           </select>

@@ -71,6 +71,9 @@ await ok('뷰티 출력: RF·EMS·LCD 를 고르면 핀이 모자라 ESP32-S3 �
   assert.ok(s.assumptions.some((a) => a.includes('ESP32-S3')));
   assert.equal(s.features.find((f) => f.kind === 'rf').power_w, 20);
   const small = S.cleanSpec({ mcu: 'esp32c3', features: [{ kind: 'mc' }, { kind: 'button' }] });
+  const stm = S.cleanSpec({ mcu: 'stm32g031', features: [{ kind: 'button' }, { kind: 'custom' }] });
+  assert.equal(stm.mcu, 'nrf52840');
+  assert.equal(S.cleanSpec({ mcu: 'stm32g031', features: [{ kind: 'heater' }] }).mcu, 'stm32g031');
   assert.equal(small.mcu, 'esp32c3');
   assert.ok(!S.specPrompt('x', [{ question: 'q', answer: 'a' }]).includes('RF 고주파 출력, EMS'));
 });

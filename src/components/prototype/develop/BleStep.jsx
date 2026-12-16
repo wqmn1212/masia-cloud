@@ -5,7 +5,7 @@ import { Card, CopyButton, DownloadButton, CodeView, CommandLine } from '@/compo
 import BleTester from '@/components/prototype/develop/BleTester';
 import FlashCard from '@/components/prototype/develop/FlashCard';
 import { buildGatt, pinUuids, firmwareSketch, protocolDoc, randomBase, bytesHex, encodeValue, TYPE_LABEL } from '@/lib/devkit/ble';
-import { MCUS } from '@/lib/devkit/features';
+import { MCUS, pinLabel } from '@/lib/devkit/features';
 
 const ACCESS = { read: '읽기', write: '쓰기', notify: '알림' };
 
@@ -51,7 +51,7 @@ export default function BleStep({ project, dev, change, dirty, user, onSaved }) 
                 return (
                   <tr key={c.uuid} className="border-t align-top">
                     <td className="py-1.5 pr-2 tabular-nums">{c.index}</td>
-                    <td className="py-1.5 pr-2 font-medium">{c.name}{Number.isInteger(c.pin) && <span className="block text-micro font-normal text-muted-foreground">GPIO{c.pin}</span>}</td>
+                    <td className="py-1.5 pr-2 font-medium">{c.name}{Number.isInteger(c.pin) && <span className="block text-micro font-normal text-muted-foreground">{pinLabel(dev.mcu, c.pin)}</span>}</td>
                     <td className="py-1.5 pr-2 font-mono text-micro">{c.uuid}</td>
                     <td className="py-1.5 pr-2">{c.access.map((a) => ACCESS[a]).join('·')}</td>
                     <td className="py-1.5 pr-2" title={TYPE_LABEL[c.type]}>{c.type}{c.scale !== 1 ? ` ×${c.scale}` : ''}</td>
@@ -66,9 +66,10 @@ export default function BleStep({ project, dev, change, dirty, user, onSaved }) 
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="ESP32 펌웨어" icon={FileCode2} tag={(MCUS[dev.mcu] || MCUS.esp32c3).board}
+        <Card title={`${{ nrf52: 'nRF52840', stm32: 'STM32' }[MCUS[dev.mcu]?.family] || 'ESP32'} 펌웨어`} icon={FileCode2} tag={(MCUS[dev.mcu] || MCUS.esp32c3).board}
           actions={<><CopyButton text={fw} /><DownloadButton text={fw} name={`${base}.ino`} variant="default" /></>}>
-          <p className="text-caption text-muted-foreground">Arduino-ESP32 코어 3.x 스케치입니다. 핀 설정·블루투스·센서 알림과 동작 시뮬레이션의 규칙(버튼·안전 조건·표시등)에, 조명 제품이면 다이얼(돌리기·짧게·길게), 감마 감광·디더링, 수면 일정, 시계(RTC)·시간 표시까지 들어 있습니다. 앱에서 시각 맞추기·센서 보정·응답 시간 확인도 됩니다.</p>
+          {MCUS[dev.mcu]?.family && <p className="rounded-lg bg-warning/10 px-3 py-2 text-caption text-warning-text">{MCUS[dev.mcu].family === 'stm32' ? 'STM32 는 블루투스가 없어 앱 대신 시리얼 명령으로 동작합니다. ' : 'Adafruit nRF52 코어(Bluefruit) 스케치입니다. '}버튼·안전 조건·표시등·뷰티 출력은 같고, 무선 업데이트·센서 보정 저장·시계·수면 일정은 ESP32 펌웨어에만 있습니다.</p>}
+          {!MCUS[dev.mcu]?.family && <p className="text-caption text-muted-foreground">Arduino-ESP32 코어 3.x 스케치입니다. 핀 설정·블루투스·센서 알림과 동작 시뮬레이션의 규칙(버튼·안전 조건·표시등)에, 조명 제품이면 다이얼(돌리기·짧게·길게), 감마 감광·디더링, 수면 일정, 시계(RTC)·시간 표시까지 들어 있습니다. 앱에서 시각 맞추기·센서 보정·응답 시간 확인도 됩니다.</p>}
           <CodeView text={fw} maxH="max-h-[440px]" />
         </Card>
         <Card title="앱 개발팀용 통신 문서" icon={FileText}

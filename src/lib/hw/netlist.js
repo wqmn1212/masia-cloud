@@ -1,7 +1,7 @@
 // 기능 목록 → 실제 회로 (부품 + 핀별 연결 넷). KiCad 회로도·PCB·JLCPCB 부품표가 모두 이 결과를 쓴다.
 // 블록: 전원(USB-C·DC 잭·벅·LDO·충전) → MCU(리셋·부트·디커플링) → 시계(RTC) → 기능별 회로.
 // 값은 일반적인 데이터시트 권장 회로이며, 기판 설계 전에 설계자가 검토한다.
-import { FEATURE_KINDS, MCUS, pinPlan, lightSpec, HV_KINDS, ELECTRODE_KINDS, HV_MAX } from '../devkit/features.js';
+import { FEATURE_KINDS, MCUS, pinPlan, lightSpec, HV_KINDS, ELECTRODE_KINDS, HV_MAX, mcuFamily, pinLabel } from '../devkit/features.js';
 import { PARTS, RES, CAP, conn, res } from './parts.js';
 import { CUSTOM, gpioPinMap } from './customSymbols.js';
 
@@ -120,6 +120,35 @@ export function buildHardware(dev, opts = {}) {
   startBlock('mcu', `MCU ${M.module}`, 'mcu', `MCU ${M.module}`);
   const mcuPart = PARTS[mcuKey];
   const mcu = add(mcuPart, {});
+  const family = mcuFamily(mcuKey);
+  if (family === 'nrf52') {
+    // nRF52840 모듈: VDD·VDDH 3.3 V(일반 전압 모드), USB 는 모듈에 바로, 처음 부트로더는 SWD 로 굽고 그 뒤로는 USB(UF2·DFU)
+    add(CAP['10u'], { 1: '+3V3', 2: 'GND' }, { note: 'MCU 전원' });
+    add(CAP['100n'], { 1: '+3V3', 2: 'GND' });
+    add(CAP['1u'], { 1: 'VBUS', 2: 'GND' }, { note: '모듈 VBUS (USB 감지)' });
+    add(RES['10k'], { 1: '+3V3', 2: 'NRST' }, { note: '리셋 풀업 (내부 풀업 보강)' });
+    add(PARTS.tact, { 1: 'NRST', 2: 'GND' }, { value: 'RESET (두 번 누르면 부트로더)' });
+    add(PARTS.swd(true), { 1: '+3V3', 2: 'SWDIO', 3: 'SWCLK', 4: 'NRST', 5: 'GND' }, { note: '처음 부트로더 굽기·디버그 (J-Link·DAPLink)' });
+    mcuPin(18, 'NRST', '리셋');
+    // 32.768 kHz 크리스털 (BLE 저전력 시계, Adafruit 코어 기본값)
+    add(PARTS.xtal, { 1: 'XL1', 2: 'XL2' }, { note: '32.768 kHz (P0.00·P0.01)' });
+    add(CAP['12p'], { 1: 'XL1', 2: 'GND' });
+    add(CAP['12p'], { 1: 'XL2', 2: 'GND' });
+    mcuPin(0, 'XL1', '32k 크리스털'); mcuPin(1, 'XL2', '32k 크리스털');
+  } else if (family === 'stm32') {
+    // STM32G031: 3.3 V 바로, NRST(PF2) RC + 버튼, SWD(ST-Link) 로 굽기, USB-C 는 CH340 USB-시리얼(PA2·PA3)과 전원
+    add(CAP['10u'], { 1: '+3V3', 2: 'GND' }, { note: 'MCU 전원' });
+    add(CAP['100n'], { 1: '+3V3', 2: 'GND' }, { note: 'VDD' });
+    add(CAP['100n'], { 1: '+3V3', 2: 'GND' }, { note: 'VREF+' });
+    add(CAP['100n'], { 1: 'NRST', 2: 'GND' }, { note: '리셋 필터' });
+    add(PARTS.tact, { 1: 'NRST', 2: 'GND' }, { value: 'RESET' });
+    add(PARTS.swd(true), { 1: '+3V3', 2: 'SWDIO', 3: 'SWCLK', 4: 'NRST', 5: 'GND' }, { note: '굽기·디버그 (ST-Link)' });
+    mcuPin(82, 'NRST', '리셋'); mcuPin(13, 'SWDIO', 'SWDIO'); mcuPin(14, 'SWCLK', 'SWCLK');
+    startBlock('usbuart', 'USB-시리얼 (시리얼 명령)', 'mcu', 'USB-UART (CH340C)');
+    add(PARTS.usbuart, { 16: '+3V3', 4: '+3V3', 1: 'GND', 5: 'USB_DP', 6: 'USB_DM', 2: 'U0RXD', 3: 'U0TXD' });
+    add(CAP['100n'], { 1: '+3V3', 2: 'GND' });
+    mcuPin(M.uart[0], 'U0TXD', 'UART TX'); mcuPin(M.uart[1], 'U0RXD', 'UART RX');
+  } else {
   add(CAP['10u'], { 1: '+3V3', 2: 'GND' }, { note: 'MCU 전원' });
   add(CAP['100n'], { 1: '+3V3', 2: 'GND' });
   add(RES['10k'], { 1: '+3V3', 2: 'EN' }, { note: '리셋 지연' });
@@ -139,6 +168,7 @@ export function buildHardware(dev, opts = {}) {
     add(PARTS.npn, { 1: 'RTS_B', 2: 'DTR', 3: 'BOOT' });
     add(RES['10k'], { 1: 'RTS', 2: 'RTS_B' });
     mcuPin(3, 'U0RXD', 'UART RX'); mcuPin(1, 'U0TXD', 'UART TX');
+  }
   }
   if (hvFeats.length && plan.hv) mcuPin(plan.hv.en, 'HV_EN', '출력 전원 켜기');
   if (mcuKey === 'esp32c3' && plan.i2c?.sda !== 8) { startBlock('strap', '부팅 설정 핀', 'mcu', 'BOOT STRAP'); add(RES['10k'], { 1: '+3V3', 2: 'IO8_STRAP' }, { note: 'GPIO8 은 부팅 때 HIGH 여야 한다' }); mcuPin(8, 'IO8_STRAP', '부팅 설정'); }
@@ -366,11 +396,19 @@ export function buildHardware(dev, opts = {}) {
     if (/^(3V3|VDD)$/.test(p.name)) mc[p.num] = '+3V3';
     else if (p.name === 'GND' || p.name === 'EP') mc[p.num] = 'GND';
     else if (p.name === 'EN') mc[p.num] = 'EN';
+    // nRF52 모듈·STM32 의 전원·USB·SWD 핀
+    else if (family !== 'esp32' && /^(VDDH|VBAT|VREF\+)$/.test(p.name)) mc[p.num] = '+3V3';
+    else if (family !== 'esp32' && p.name === 'VSS') mc[p.num] = 'GND';
+    else if (family === 'nrf52' && p.name === 'VBUS') mc[p.num] = 'VBUS';
+    else if (family === 'nrf52' && p.name === 'D-') mc[p.num] = 'USB_DM';
+    else if (family === 'nrf52' && p.name === 'D+') mc[p.num] = 'USB_DP';
+    else if (family === 'nrf52' && p.name === 'SWDIO') mc[p.num] = 'SWDIO';
+    else if (family === 'nrf52' && p.name === 'SWDCLK') mc[p.num] = 'SWCLK';
   });
   const pinMap = [];
   for (const [gpio, { net, role }] of gpioNet) {
     const num = gmap[gpio];
-    if (!num) { notes.push(`GPIO${gpio} (${role}) 이 ${M.module} 에 없습니다.`); continue; }
+    if (!num) { notes.push(`${pinLabel(mcuKey, gpio)} (${role}) 이 ${M.module} 에 없습니다.`); continue; }
     mc[num] = net;
     pinMap.push({ gpio, net, role, pad: num });
   }

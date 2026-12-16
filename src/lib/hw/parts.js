@@ -15,7 +15,7 @@ export const RES = {
 export const CAP = {
   '100n': C('100nF', 'C14663'), '10n': C('10nF', 'C57112'), '1u': C('1uF', 'C15849'),
   '10u': C('10uF 25V', 'C15850', '0805'), '22u': C('22uF 25V', 'C45783', '0805'),
-  '10u50': C('10uF 50V', '', '1206'), '2n2_100': C('2.2nF 100V', '', '0805'), '100n_100': C('100nF 100V', '', '0805'),
+  '12p': C('12pF', ''), '10u50': C('10uF 50V', '', '1206'), '2n2_100': C('2.2nF 100V', '', '0805'), '100n_100': C('100nF 100V', '', '0805'),
 };
 
 export const PARTS = {
@@ -23,6 +23,9 @@ export const PARTS = {
   esp32c3: { sym: 'custom:ESP32-C3-WROOM-02', fp: 'RF_Module:ESP32-C3-WROOM-02', value: 'ESP32-C3-WROOM-02-N4', lcsc: '', search: 'ESP32-C3-WROOM-02-N4', cat: 'U', desc: 'MCU 모듈 (BLE 5, USB 내장)' },
   esp32s3: { sym: 'RF_Module:ESP32-S3-WROOM-1', fp: 'RF_Module:ESP32-S3-WROOM-1', value: 'ESP32-S3-WROOM-1-N8', lcsc: '', search: 'ESP32-S3-WROOM-1-N8', cat: 'U', desc: 'MCU 모듈 (BLE 5, USB 내장)' },
   esp32: { sym: 'RF_Module:ESP32-WROOM-32E', fp: 'RF_Module:ESP32-WROOM-32', value: 'ESP32-WROOM-32E-N4', lcsc: '', search: 'ESP32-WROOM-32E-N4', cat: 'U', desc: 'MCU 모듈 (BLE 4.2)' },
+  nrf52840: { sym: 'RF_Module:MDBT50Q-1MV2', fp: 'RF_Module:Raytac_MDBT50Q', value: 'MDBT50Q-1MV2', lcsc: '', search: 'MDBT50Q-1MV2 nRF52840', cat: 'U', desc: 'nRF52840 모듈 (BLE 5, USB 내장, 저전력, 인증 모듈)' },
+  stm32g031: { sym: 'MCU_ST_STM32G0:STM32G031C8Tx', fp: 'Package_QFP:LQFP-48_7x7mm_P0.5mm', value: 'STM32G031C8T6', lcsc: 'C432211', type: 'EXTENDED', search: 'STM32G031C8T6', cat: 'U', desc: 'STM32G0 Cortex-M0+ 64 MHz (무선 없음, 저가)' },
+  swd: (low) => ({ sym: 'Connector_Generic:Conn_01x05', fp: 'Connector_JST:JST_SH_SM05B-SRSS-TB_1x05-1MP_P1.00mm_Horizontal', value: 'SWD (3V3·SWDIO·SWCLK·RST·GND)', lcsc: '', search: 'SM05B-SRSS-TB', cat: 'J', low }),
   // ── 전원·USB ──
   usbc: { sym: 'Connector:USB_C_Receptacle_USB2.0_16P', fp: 'Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12', value: 'TYPE-C-31-M-12', lcsc: 'C165948', type: 'EXTENDED', search: 'TYPE-C-31-M-12', cat: 'J', desc: 'USB-C (전원·프로그래밍)' },
   esd: { sym: 'Power_Protection:USBLC6-2SC6', fp: 'Package_TO_SOT_SMD:SOT-23-6', value: 'USBLC6-2SC6', lcsc: 'C7519', type: 'EXTENDED', search: 'USBLC6-2SC6', cat: 'U', desc: 'USB 정전기 보호' },

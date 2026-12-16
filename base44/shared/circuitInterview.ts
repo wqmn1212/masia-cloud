@@ -37,7 +37,7 @@ const HV = ['rf', 'ems', 'mc', 'ep'];
 export const pinNeed = (features: { kind: string }[]) => features.reduce((a, f) => a + (PIN_COUNT[f.kind] || 0), 0) + (features.some((f) => HV.includes(f.kind)) ? 1 : 0);
 const C3_PINS = 10;
 export const KINDS = Object.keys(KIND_GUIDE);
-export const MCU_KEYS = ['esp32c3', 'esp32s3', 'esp32'];
+export const MCU_KEYS = ['esp32c3', 'esp32s3', 'esp32', 'nrf52840', 'stm32g031'];
 const Q_KINDS = ['choice', 'multi', 'text', 'number'];
 
 const str = (v: unknown, n = 200) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
@@ -82,7 +82,7 @@ ${purpose}
 ${context ? `\n[이미 알고 있는 정보]\n${context}\n` : ''}
 [앱이 회로로 만들 수 있는 기능 블록]
 ${guide()}
-(MCU 는 ESP32 계열, 전원은 USB-C 5 V · 리튬 배터리 1셀 · DC 잭 중에서 고릅니다. RF·EMS·MC·EP 출력은 공용 승압(최대 28 V)에서 전원을 받습니다.)
+(MCU 는 ESP32-C3·S3·클래식(블루투스·와이파이), nRF52840(블루투스 저전력, 웨어러블·배터리 오래가는 기기), STM32G031(무선 없음, 가장 저렴) 중에서 고르고, 전원은 USB-C 5 V · 리튬 배터리 1셀 · DC 잭 중에서 고릅니다. RF·EMS·MC·EP 출력은 공용 승압(최대 28 V)에서 전원을 받습니다.)
 
 규칙:
 - 질문은 6~10개. 한국어로, 전자공학을 모르는 기획자도 답할 수 있게 쉬운 말로 씁니다.
@@ -109,7 +109,7 @@ ${guide()}
 - 배터리로 동작하면 battery 블록을 꼭 넣습니다.
 - unsupported: 위 블록으로 만들 수 없는 요구(예: 초음파·HIFU, 카메라, 28 V 넘는 고전압, 양방향 모터 드라이버, 특정 MCU 지정, 의료용 정밀 측정 등)를 빠짐없이 적고, reason(왜 지금 자동으로 못 만드는지)과 suggestion(설계자가 따로 붙일 방법)을 씁니다. 억지로 비슷한 블록에 끼워 넣지 않습니다.
 - power: source(usb · battery · dc), supply_v(부하 구동 전압, USB·배터리면 5, 어댑터면 그 전압), note.
-- mcu: 기능이 많거나 핀이 모자라면 esp32s3, 보통은 esp32c3. RF(핀 3)·EMS·MC·EP(핀 4)·LCD(핀 5) 는 핀을 많이 씁니다.
+- mcu: 보통은 esp32c3, 기능이 많거나 핀이 모자라면 esp32s3. 배터리로 오래 쓰는 웨어러블·소형 기기(코인셀·작은 리튬)면 nrf52840, 앱·무선이 필요 없고 원가가 가장 중요하면 stm32g031 (custom 블록은 쓰지 않음). RF(핀 3)·EMS·MC·EP(핀 4)·LCD(핀 5) 는 핀을 많이 씁니다.
 - board_mm: 답에 기판이 들어갈 공간 크기가 있으면 [가로, 세로] mm, 모르면 [].
 - assumptions: 답이 없거나 '모름'이라 가정한 것. checks: 설계자가 꼭 확인할 것(인증·안전·발열 등).
 - device_name: 영문 대문자·숫자·하이픈만 20자 이내. summary: 한국어 두세 문장.
@@ -152,6 +152,7 @@ export function cleanSpec(raw: any) {
   const need = pinNeed(features);
   const assumptions = list(raw?.assumptions, 12);
   if (mcu === 'esp32c3' && need > C3_PINS) { mcu = 'esp32s3'; assumptions.push(`핀이 ${need}개 필요해 ESP32-C3 대신 ESP32-S3 로 바꿨습니다.`); }
+  if (mcu === 'stm32g031' && features.some((f: any) => f.kind === 'custom')) { mcu = 'nrf52840'; assumptions.push('앱 명령(블루투스)이 필요해 무선이 없는 STM32 대신 nRF52840 으로 바꿨습니다.'); }
   return {
     device_name: name || 'DEVICE',
     summary: str(raw?.summary, 500),
