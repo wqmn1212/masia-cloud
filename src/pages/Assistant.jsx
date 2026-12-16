@@ -3,6 +3,7 @@ import { base44 } from '@/api/base44Client';
 import ConversationList from '@/components/assistant/ConversationList';
 import MessageBubble from '@/components/assistant/MessageBubble';
 import ChatComposer from '@/components/assistant/ChatComposer';
+import AssistantCapabilities from '@/components/assistant/AssistantCapabilities';
 import { Bot, Box, Loader2, AlertTriangle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ConceptStartDialog from '@/components/prototype/concept/ConceptStartDialog';
@@ -107,6 +108,7 @@ export default function Assistant() {
         </div>
         <Button variant="outline" className="ml-auto shrink-0" onClick={() => setConceptOpen(true)}><Box className="w-4 h-4" /><span className="hidden sm:inline">시제품 컨셉 만들기</span></Button>
       </div>
+      <AssistantCapabilities />
       <ConceptStartDialog open={conceptOpen} onOpenChange={setConceptOpen} onCreated={(res) => navigate(`/prototypes/${res.project_id}/concept`)} />
 
       <div className="flex-1 flex flex-col md:flex-row min-h-0">
