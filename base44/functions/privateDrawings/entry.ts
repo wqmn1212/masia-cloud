@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.67';
-import { accessProject, authUser, privateUri, reply, statusOf } from '../../shared/toolingAccess.ts';
+import { accessProject, authUser, reply, statusOf, uploadFromBrowser } from '../../shared/toolingAccess.ts';
 
 const id = (s) => typeof s === 'string' && /^[a-z\d-]{8,64}$/i.test(s);
 const meta = ({ file_uri, owner_id, tenant_id, ...rest }) => rest;
@@ -36,9 +36,15 @@ export default async function(req) {
       if (!source) return reply('도면을 찾을 수 없습니다.', 404);
       file = { name: source.name, size: source.size, kind: source.kind, file_uri: source.file_uri, source_id: source.source_id || source.id };
     } else {
-      const name = typeof p.name === 'string' ? p.name.trim() : '';
-      if (!name || name.length > 240 || !privateUri(p.file_uri) || !Number.isInteger(p.size) || p.size < 1 || p.size > 100 * 1024 * 1024 || !['3D','2D','PCB','REFERENCE'].includes(p.kind)) return reply('도면 정보 또는 용량(최대 100MB)을 확인하세요.', 400);
-      file = { name, size: p.size, kind: p.kind, file_uri: p.file_uri };
+      // 화면이 보낸 file_uri 는 받지 않는다 (남의 비공개 파일 주소를 등록해 여는 것을 막는다). 서버가 직접 올린다.
+      if (!['3D','2D','PCB','REFERENCE'].includes(p.kind)) return reply('도면 종류를 선택하세요.', 400);
+      try {
+        const up = await uploadFromBrowser(client.asServiceRole, p.upload);
+        file = { name: up.name, size: up.size, kind: p.kind, file_uri: up.file_uri };
+      } catch (e) {
+        if (statusOf(e) === 400) return reply(e.message, 400);
+        throw e;
+      }
     }
     const query = { ...scope, project_id: project.id, version_no: versionNo, file_uri: file.file_uri };
     const existing = (await db.PrivateDrawing.filter(query, '-created_date', 1))[0];

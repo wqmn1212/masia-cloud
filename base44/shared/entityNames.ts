@@ -61,6 +61,7 @@ export const ENTITY_NAMES: string[] = [
   'PendingInvitation',
   'PerformanceReport',
   'PortfolioItem',
+  'PrivateDrawing',
   'ProductPlan',
   'ProductionTimeline',
   'ProductionUnit',
@@ -97,5 +98,6 @@ export const ENTITY_NAMES: string[] = [
   'TaskItem',
   'TeamRole',
   'Tenant',
+  'ToolingRun',
   'User'
 ];

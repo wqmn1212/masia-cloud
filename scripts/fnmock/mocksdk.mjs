@@ -4,7 +4,12 @@ const match = (r, q) => Object.entries(q || {}).every(([k, v]) => (v && typeof v
 const sortBy = (rows, sort) => { if (!sort) return rows; const d = sort.startsWith('-'); const f = sort.replace(/^-/, ''); return [...rows].sort((a, b) => ((a[f] ?? '') > (b[f] ?? '') ? 1 : (a[f] ?? '') < (b[f] ?? '') ? -1 : 0) * (d ? -1 : 1)); };
 const entity = (name) => ({
   list: async (sort, limit) => sortBy([...(globalThis.__db[name] ||= [])], sort).slice(0, limit || 1000),
-  filter: async (q, sort, limit) => sortBy((globalThis.__db[name] ||= []).filter((r) => match(r, q)), sort).slice(0, limit || 1000),
+  // filter(q, '정렬', 개수) 는 배열, filter(q, { sort, limit, cursor }) 는 한 쪽 { items, next_cursor } (새 SDK 의 쪽 나누기)
+  filter: async (q, sort, limit) => {
+    if (sort && typeof sort === 'object') { const rows = sortBy((globalThis.__db[name] ||= []).filter((r) => match(r, q)), sort.sort); return { items: rows.slice(0, sort.limit || 1000), next_cursor: null }; }
+    return sortBy((globalThis.__db[name] ||= []).filter((r) => match(r, q)), sort).slice(0, limit || 1000);
+  },
+  updateMany: async (q, ops) => { const rows = (globalThis.__db[name] ||= []).filter((r) => match(r, q)); rows.forEach((r) => Object.assign(r, ops?.$set || {})); return { updated: rows.length, has_more: false }; },
   get: async (id) => { const r = (globalThis.__db[name] || []).find((x) => x.id === id); if (!r) throw Object.assign(new Error('not found'), { status: 404 }); return r; },
   create: async (d) => { const r = { id: `${name}-${++seq}`, created_date: new Date().toISOString(), ...d }; (globalThis.__db[name] ||= []).push(r); return r; },
   update: async (id, d) => { const r = globalThis.__db[name].find((x) => x.id === id); Object.assign(r, d); return r; },

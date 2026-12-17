@@ -36,7 +36,7 @@ export default function ProcessBoard() {
   const move = useProcessStageMove();
   const moveCard = (item, target) => {
     const forward = target.seq > item.current.seq;
-    const effect = forward ? '이동할 단계 전까지 미완료 단계를 오늘 날짜로 완료 처리합니다.' : '이동할 단계와 그 사이에 완료된 단계의 완료 기록을 취소합니다.';
+    const effect = (forward ? '이동할 단계 전까지 미완료 단계를 오늘 날짜로 완료 처리합니다.' : '이동할 단계와 그 사이에 완료된 단계를 미완료로 되돌립니다 (QC 보고서 연결은 유지).') + '\n이전 상태는 프로젝트 기록에 남고, 해당 단계 담당자에게 알림이 갑니다.';
     if (window.confirm(`‘${item.card.title}’을(를) ‘${target.label}’ 단계로 옮길까요?\n${effect}`)) move.mutate({ item, target });
   };
 

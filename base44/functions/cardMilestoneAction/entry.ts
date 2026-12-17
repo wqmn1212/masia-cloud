@@ -68,14 +68,37 @@ Deno.serve(async (req) => {
       if (affected.some((step) => step.id === delivery?.id)) return conflict('납품 단계의 완료·취소는 프로젝트 상세에서 처리하세요.');
       if (forward && affected.some((step) => step.needs_qc_report)) return conflict('QC 보고서가 필요한 단계는 프로젝트 상세에서 완료한 뒤 이동하세요.');
       const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+      const snapshot = list.map((step) => ({ ...step })); // 바꾸기 전 상태 (감사 기록용)
+      // QC 보고서 연결은 어느 방향이든 지우지 않는다. 바뀌는 단계의 이전 상태·완료일은 감사 기록에 그대로 남긴다.
       const patches = affected.filter((step) => step.id !== target.id).map((step) => ({
-        id: step.id, status: forward ? 'done' : 'pending', actual_date: forward ? today : null, qc_report_id: forward ? step.qc_report_id || null : null,
+        id: step.id, status: forward ? 'done' : 'pending', actual_date: forward ? today : null,
       }));
-      patches.push({ id: target.id, status: 'in_progress', actual_date: null, qc_report_id: forward ? target.qc_report_id || null : null });
+      patches.push({ id: target.id, status: 'in_progress', actual_date: null });
       const byId = new Map(patches.map((patch) => [patch.id, patch]));
       const next = list.map((step) => ({ ...step, ...byId.get(step.id) }));
+      const actor = user.full_name || user.email || '';
+      const changed = patches.map((patch) => {
+        const before = snapshot.find((step) => step.id === patch.id);
+        return `${before.label}: ${before.status}${before.actual_date ? `(${before.actual_date})` : ''} → ${patch.status}${patch.actual_date ? `(${patch.actual_date}, 현황판 일괄 처리)` : ''}${before.qc_report_id ? ` · QC ${before.qc_report_id} 유지` : ''}`;
+      });
       await db.CardMilestone.bulkUpdate(patches);
       await db.TaskCard.update(card.id, cardSummary(next, today, !!card.plan_confirmed_at));
+      await db.ProjectAuditLog.create({
+        tenant_id: card.tenant_id, card_id: card.id, event_type: 'PROCESS_STAGE_MOVED', actor_id: user.id, actor_name: actor,
+        details: `공정 현황판에서 '${snapshot[from].label}' → '${target.label}' (${forward ? '앞으로' : '뒤로'}) 이동\n${changed.join('\n')}`,
+      }).catch((e) => console.error('PROCESS_STAGE_MOVED 기록 실패', e?.message));
+      // 바뀐 단계의 담당자에게 알린다 (옮긴 사람 본인은 빼고). 알림 실패가 이동을 막지 않는다
+      const ownerIds = new Set(patches.flatMap((patch) => { const step = snapshot.find((x) => x.id === patch.id); return [step.owner_id, ...(step.owner_ids || [])]; }).filter((id) => id && id !== user.id));
+      if (ownerIds.size) {
+        try {
+          const owners = (await team()).filter((u) => ownerIds.has(u.id));
+          if (owners.length) await notifyUsers(base44.asServiceRole, owners, {
+            type: 'schedule_changed', title: `[단계 이동] ${card.title}`,
+            body: `${actor} 님이 공정 현황판에서 '${snapshot[from].label}' → '${target.label}' 단계로 옮겼습니다.\n${changed.join('\n')}`,
+            link: `/task-board?card=${card.id}`, task_card_id: card.id, card_title: card.title,
+          });
+        } catch (_e) { /* 알림 실패가 이동을 막지 않는다 */ }
+      }
       return Response.json({ list: next });
     }
 
