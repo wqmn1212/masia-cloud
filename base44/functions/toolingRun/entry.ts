@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.67';
 import { nextTooling } from '../../shared/toolingRun.ts';
-import { accessProject, authUser, reply, statusOf } from '../../shared/toolingAccess.ts';
+import { accessProject, authUser, reply, statusOf, uploadFromBrowser } from '../../shared/toolingAccess.ts';
+const EVIDENCE = /\.(pdf|png|jpe?g|webp|xlsx|csv|txt|step|stp|stl|zip)$/i;
 const safeFactory = (r) => ({ project_title: r.project_title, stage: r.stage, revision: r.revision, schedule: r.schedule, pending: !!r.submission, feedback: (r.history || []).filter(e => e.stage === r.stage && e.action === 'review').map(({ decision, note, at }) => ({ decision,note,at })) });
 
 export default async function(req) {
@@ -38,6 +39,12 @@ export default async function(req) {
     if (!factory && p.action === 'dfm') {
       const draw = typeof p.drawing_id === 'string' ? (await db.PrivateDrawing.filter({ id: p.drawing_id, project_id: run.project_id, owner_id: u.id, tenant_id: u.tenant_id }, '-created_date', 1))[0] : null;
       p.drawing = draw ? { id: draw.id, name: draw.name, version_no: draw.version_no } : null;
+    }
+    // 증빙 파일: 화면이 보낸 저장소 주소(p.file)는 버리고, 보낸 파일 내용(p.upload)을 서버가 직접 올린다
+    p.file = null;
+    if (p.upload) {
+      try { const up = await uploadFromBrowser(client.asServiceRole, p.upload, { exts: EVIDENCE }); p.file = { name: up.name, file_uri: up.file_uri }; }
+      catch (e) { if (statusOf(e) === 400) return reply(e.message, 400); throw e; }
     }
     const result = nextTooling(run,p,u,manager && !factory,factory);
     if (!result.change) return reply(result.error,result.status);
