@@ -45,10 +45,16 @@ export function nextTooling(run, p, actor, manager, factory) {
     event.decision = p.decision;
   } else if (p.action === 'order' && current === 'ORDER') {
     if (!manager) return error('대표·팀 관리자만 발주 확인을 기록할 수 있습니다.',403);
+    // 공장은 앱 계정이 없다 → 발주 뒤 서버가 공장 제출 링크·PIN 을 만든다 (toolingRun 함수). 공장 연락처는 기록용(선택)
     const address = str(p.factory_email,254).toLowerCase();
-    if (!note || !email(address) || address === actor.email?.toLowerCase() || !evidence || p.checked !== true) return error('실제 발주 번호·공장 확인, 공장 계정 이메일, 발주 증빙을 입력하세요.');
-    change = { stage: 'BUILD', factory_email: address };
+    if (address && !email(address)) return error('공장 연락처 이메일 형식을 확인하세요.');
+    if (!note || !evidence || p.checked !== true) return error('실제 발주 번호·공장 확인과 발주 증빙을 입력하세요.');
+    change = { stage: 'BUILD', ...(address ? { factory_email: address } : {}) };
     event.file = evidence;
+  } else if (p.action === 'relink' && ['BUILD','TRIAL'].includes(current)) {
+    if (!manager) return error('대표·팀 관리자만 공장 링크를 다시 만들 수 있습니다.',403);
+    change = {};
+    event.note = note || '공장 제출 링크·PIN 재발급';
   } else if (p.action === 'submit' && ['BUILD','TRIAL'].includes(current)) {
     if (!factory) return error('지정된 공장 계정으로 제출하세요.',403);
     if (run.submission) return error('이미 검토 대기 중인 제출물이 있습니다.',409);
@@ -70,6 +76,11 @@ export function nextTooling(run, p, actor, manager, factory) {
     event.file = evidence;
     change = { stage: 'DONE', handoff: { build: build.ref, trial: trial.ref, note, at, file: evidence } };
   } else return error('현재 단계에서 할 수 없는 작업입니다.',409);
-  if (Object.values(change).length && (run.history || []).length >= 180) return error('이력 기록 한도에 도달했습니다.',409);
+  if ((run.history || []).length >= 180) return error('이력 기록 한도에 도달했습니다.',409);
   return { change: { ...change, revision: run.revision + 1, history: [...(run.history || []), event] } };
 }
+
+// 공장 제출 화면에 보여 줄 것만 (사양·견적·다른 공장·도면은 넣지 않는다)
+export const factoryView = (r) => ({ project_title: r.project_title, stage: r.stage, revision: r.revision, schedule: r.schedule, pending: !!r.submission, feedback: (r.history || []).filter((e) => e.stage === r.stage && e.action === 'review').map(({ decision, note, at }) => ({ decision, note, at })) });
+// 직원 화면에도 링크·PIN 해시는 내보내지 않는다
+export const staffView = (r) => { if (!r) return r; const { factory_token_hash, factory_pin_hash, factory_failed_pin_count, factory_locked_until, ...rest } = r; return { ...rest, factory_link_ready: !!factory_token_hash }; };

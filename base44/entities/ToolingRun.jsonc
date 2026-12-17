@@ -31,6 +31,20 @@
       ]
     },
     "factory_email": {
+      "type": "string",
+      "description": "공장 연락처 (기록용, 선택)"
+    },
+    "factory_token_hash": {
+      "type": "string",
+      "description": "공장 제출 링크 토큰의 해시 (원문은 발주·재발급 응답에서 한 번만 보여 줌)"
+    },
+    "factory_pin_hash": {
+      "type": "string"
+    },
+    "factory_failed_pin_count": {
+      "type": "integer"
+    },
+    "factory_locked_until": {
       "type": "string"
     },
     "spec": {

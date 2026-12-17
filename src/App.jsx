@@ -106,6 +106,8 @@ const AuthenticatedApp = () => {
   if (location.pathname === '/cloud') return <Cloud />;
   // 공장 업로드 링크 — 공장 담당자가 계정 없이 링크 + PIN으로 연다
   if (location.pathname.startsWith('/f/')) return <Suspense fallback={<Spinner />}><FactoryUpload /></Suspense>;
+  // 공장 금형 제작 증빙 제출 — 로그인 없이 링크·PIN 으로 연다
+  if (location.pathname.startsWith('/tooling-factory/')) return <Suspense fallback={<Spinner />}><ToolingFactory /></Suspense>;
   // 개발 미팅 공유 링크 — 고객이 계정 없이 링크 + PIN으로 연다
   if (location.pathname.startsWith('/m/')) return <Suspense fallback={<Spinner />}><MeetingShare /></Suspense>;
   // 콜드메일의 수신거부·회사소개서 링크 — 받는 사람이 계정 없이 연다
@@ -161,7 +163,6 @@ const AuthenticatedApp = () => {
     <Suspense fallback={<Spinner />}>
     <Routes>
       <Route path="/join" element={<JoinInvite />} />
-      <Route path="/tooling-factory/:projectId" element={<ToolingFactory />} />
       <Route element={<AppLayout />}>
         {/* 고객 포털 — 내부 관리 화면과 라우트 단위로 분리 */}
         <Route path="/client/dashboard" element={<ClientPortalDashboard />} />
