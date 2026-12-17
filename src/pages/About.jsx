@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import useLandingLang from '@/lib/useLandingLang';
 import { getHomePath } from '@/lib/menuPermissions';
-import { tx } from '@/lib/landingContent';
+import { tx, footer } from '@/lib/landingContent';
 import { about } from '@/lib/aboutContent';
 import { brand } from '@/lib/brandContent';
 import BrandGuards from '@/components/landing/BrandGuards';
@@ -52,6 +52,17 @@ export default function About() {
             <div key={m.t[0]} className="border border-landing-line rounded-[13px] p-6 bg-white">
               <h3 className="text-[17px] font-bold">{tx(m.t, lang)}</h3>
               <p className="mt-2 text-[14.5px] leading-[1.75] text-landing-muted">{tx(m.d, lang)}</p>
+            </div>
+          ))}
+        </div>
+
+        <h2 className="mt-14 text-[24px] font-extrabold tracking-[-.5px]">{tx(about.locationTitle, lang)}</h2>
+        <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+          {footer.addresses.map((a) => (
+            <div key={a.address} className="border border-landing-line rounded-[13px] p-6 bg-white">
+              <h3 className="text-[17px] font-bold">{tx(a.label, lang)}</h3>
+              <p className="mt-2 text-[14.5px] leading-[1.75] text-landing-ink2">{a.address}</p>
+              {about.locationNotes[a.label[0]] && <p className="mt-2 text-[13.5px] leading-[1.7] text-landing-muted">{tx(about.locationNotes[a.label[0]], lang)}</p>}
             </div>
           ))}
         </div>

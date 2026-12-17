@@ -28,6 +28,12 @@ export const about = {
     { t: ['2일 물류 흐름', '2-day logistics', '2 天物流'], d: ['광둥성 집하 → 선전 허브 → 웨이하이 육로 1일 → 인천 해운 1일로 빠르게 받아보실 수 있습니다.', 'Guangdong pickup → Shenzhen hub → 1 day by land to Weihai → 1 day by sea to Incheon.', '广东集货 → 深圳枢纽 → 陆运 1 天至威海 → 海运 1 天至仁川。'] },
     { t: ['한 계정에서 끝까지', 'Everything in one account', '一个账号跟进到底'], d: ['설계 승인, 견적, 시제품, QC, 배송과 통관까지 AEGIS Cloud 한 계정에서 진행 상황을 함께 봅니다.', 'Design approvals, quotes, prototypes, QC, shipping and customs — follow it all in one AEGIS Cloud account.', '设计确认、报价、样机、QC、运输与清关，都在同一个 AEGIS Cloud 账号中共同查看进度。'] },
   ],
+  locationTitle: ['사업장 위치', 'Our locations', '营业地点'],
+  locationNotes: {
+    '한국 본사': ['기획 · 설계, 고객 미팅, 견적 검증과 계약을 진행합니다.', 'Planning, design, client meetings, quote checks and contracts.', '负责策划与设计、客户会议、报价核验与合同。'],
+    '한국 창고': ['중국에서 들어온 시제품 · 양산품을 받아 보관하고 출고합니다.', 'Receives, stores and dispatches prototypes and production goods arriving from China.', '接收、保管并发出从中国到达的样机与量产品。'],
+    '중국 동관 지사': ['현지 개발, 시제품 · 금형 · 양산 관리, 출고 전 검수를 맡습니다.', 'Local development, prototypes, tooling, production control and pre-shipment inspection.', '负责当地开发、样机、模具、量产管理与出货前检验。'],
+  },
   areaTitle: ['서비스 지역', 'Service area', '服务地区'],
   area: ['광둥성 전역 — 선전, 동관, 광저우, 포산, 중산', 'All of Guangdong: Shenzhen, Dongguan, Guangzhou, Foshan, Zhongshan', '广东全省：深圳、东莞、广州、佛山、中山'],
   cta: ['개발하거나 양산할 제품이 있으신가요?', 'Have a product to develop or produce?', '有需要开发或量产的产品吗？'],
