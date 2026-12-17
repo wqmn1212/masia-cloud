@@ -69,6 +69,70 @@ await ok('금형 제작: 증빙의 file 주소는 버리고 서버가 올린 파
   assert.equal(r.status, 400);
 });
 
+await ok('금형 제작: 승인하는 관리자도 확정 도면을 연다 (도면함 주인이 아니어도)', async () => {
+  globalThis.__user = { id: 'u9', tenant_id: 't1', account_tier: 'service', full_name: '팀장', email: 'lead@example.com' };
+  const r = await call(tooling, { action: 'drawing_url', project_id: PID });
+  assert.equal(r.status, 200);
+  assert.match(r.body.url, /^https:\/\/files\.example\//);
+  globalThis.__user = { id: 'u5', tenant_id: 't1', account_tier: 'sub', full_name: '다른 팀원', email: 'x@example.com' };
+  assert.equal((await call(tooling, { action: 'drawing_url', project_id: PID })).status, 403);
+  globalThis.__user = { id: 'u1', tenant_id: 't1', account_tier: 'service', full_name: '대표', email: 'boss@example.com' };
+});
+
+const factory = (await import('../base44/functions/toolingFactory/entry.ts')).default;
+let link;
+await ok('발주 확인: 공장 계정 이메일 없이 링크·PIN 발급, 직원 화면에도 해시는 없음', async () => {
+  const run = globalThis.__db.ToolingRun[0];
+  let r = await call(tooling, { action: 'select', project_id: PID, revision: run.revision, quote_id: run.quotes[0].id, note: '최저가' });
+  assert.equal(r.status, 200);
+  r = await call(tooling, { action: 'approve', project_id: PID, revision: r.body.run.revision, decision: 'pass', note: '승인' });
+  r = await call(tooling, { action: 'order', project_id: PID, revision: r.body.run.revision, note: 'PO-001', checked: true, upload: { name: 'po.pdf', data: b64('%PDF') } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.run.stage, 'BUILD');
+  assert.match(r.body.factory_link.token, /^[A-Za-z0-9_-]{40,64}$/);
+  assert.match(r.body.factory_link.pin, /^\d{6}$/);
+  assert.equal(r.body.run.factory_token_hash, undefined);
+  assert.equal(r.body.run.factory_link_ready, true);
+  link = r.body.factory_link;
+  assert.equal((await call(tooling, { action: 'get', project_id: PID })).body.factory_link, undefined); // 원문은 한 번만
+});
+
+await ok('공장 링크: PIN 없이는 열리지 않고, 틀리면 횟수 차감, 맞으면 일정·의견만 보임', async () => {
+  assert.equal((await call(factory, { token: 'x'.repeat(43) })).status, 404);
+  assert.equal((await call(factory, { token: link.token })).body.needs_pin, true);
+  const wrong = link.pin === '000000' ? '111111' : '000000';
+  const w = await call(factory, { token: link.token, pin: wrong, action: 'get' });
+  assert.equal(w.status, 403);
+  assert.match(w.body.error, /4번 남음/);
+  const r = await call(factory, { token: link.token, pin: link.pin, action: 'get' });
+  assert.equal(r.status, 200);
+  assert.deepEqual(Object.keys(r.body.run).sort(), ['feedback', 'pending', 'project_title', 'revision', 'schedule', 'stage']);
+});
+
+await ok('공장 링크: 증빙 제출은 서버가 올린 파일로, 담당자 검토로 다음 단계', async () => {
+  let r = await call(factory, { token: link.token, pin: link.pin, action: 'submit', revision: globalThis.__db.ToolingRun[0].revision, note: '가공 완료 12/20', file: { name: 'a.pdf', file_uri: 'private://secret.stp' }, upload: { name: 'build.pdf', data: b64('%PDF') } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.run.pending, true);
+  const run = globalThis.__db.ToolingRun[0];
+  assert.equal(run.submission.file.file_uri, 'private://build.pdf');
+  assert.equal(run.submission.by, '공장 (링크 제출)');
+  r = await call(tooling, { action: 'review', project_id: PID, revision: run.revision, decision: 'pass', note: '확인' });
+  assert.equal(r.body.run.stage, 'TRIAL');
+});
+
+await ok('공장 링크: 재발급하면 예전 링크는 막히고, PIN 5번 틀리면 잠김', async () => {
+  const run = globalThis.__db.ToolingRun[0];
+  const r = await call(tooling, { action: 'relink', project_id: PID, revision: run.revision, note: '분실' });
+  assert.equal(r.status, 200);
+  assert.equal((await call(factory, { token: link.token, pin: link.pin, action: 'get' })).status, 404);
+  const fresh = r.body.factory_link;
+  const wrong = fresh.pin === '000000' ? '111111' : '000000';
+  let last;
+  for (let i = 0; i < 5; i++) last = await call(factory, { token: fresh.token, pin: wrong, action: 'get' });
+  assert.equal(last.body.code, 'locked');
+  assert.equal((await call(factory, { token: fresh.token, pin: fresh.pin, action: 'get' })).body.code, 'locked');
+});
+
 // 공정 현황판 단계 이동
 const card = { id: 'card1', tenant_id: 't1', title: '시험 카드', status: 'IN_PROGRESS' };
 globalThis.__db = {

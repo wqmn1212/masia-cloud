@@ -48,6 +48,7 @@ export default function ProcessBoard() {
           <p className="mt-1 text-body text-muted-foreground">공장별로 진행 중인 프로젝트가 어느 마일스톤 단계에 있는지 보여 줍니다. 완료·취소된 프로젝트는 빠집니다.</p>
           <p className="text-caption text-muted-foreground">같은 공장 안에서 카드 손잡이를 끌어 단계를 변경할 수 있습니다.</p>
           {move.isPending && <p role="status" className="text-caption text-primary">단계 변경 저장 중…</p>}
+          {(cards.length >= 500 || milestones.length >= 5000) && <p role="status" className="text-caption text-warning-text">진행 중인 프로젝트가 많아 최근 수정된 500건(마일스톤 5,000개)까지만 보여 줍니다. 검색으로 좁혀 보세요.</p>}
         </div>
         <div className="relative w-full md:w-72">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
