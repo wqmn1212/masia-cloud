@@ -2,6 +2,8 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.67';
 import { nextTooling, staffView } from '../../shared/toolingRun.ts';
 import { accessProject, authUser, reply, statusOf, uploadFromBrowser } from '../../shared/toolingAccess.ts';
 import { newToken, newPin, sha256Hex, pinHash } from '../../shared/factoryRequest.ts';
+// id 로 다시 읽기 (실패하면 목록 결과를 그대로 쓴다)
+const fresh = async (db, r) => { try { return (await db.ToolingRun.get(r.id)) || r; } catch { return r; } };
 const EVIDENCE = /\.(pdf|png|jpe?g|webp|xlsx|csv|txt|step|stp|stl|zip)$/i;
 
 // 금형 제작 진행 (직원 전용). 공장 제출은 로그인 없이 링크·PIN 으로 toolingFactory 함수가 받는다.
@@ -17,7 +19,8 @@ export default async function(req) {
     const svc = client.asServiceRole;
     const db = svc.entities;
     const runs = await db.ToolingRun.filter({ project_id: p.project_id }, 'created_date', 2);
-    let run = runs[0];
+    // 목록 조회는 다른 함수(공장 링크 제출)가 쓴 변경을 1분 넘게 늦게 돌려준 적이 있다 → 찾은 기록은 id 로 다시 읽는다
+    let run = runs[0] ? await fresh(db, runs[0]) : undefined;
     const manager = ['master','service'].includes(u.account_tier);
     const project = await accessProject(client, u, p.project_id);
     if (!project || (run && run.tenant_id !== project.tenant_id)) return reply('프로젝트를 찾을 수 없습니다.',404);
