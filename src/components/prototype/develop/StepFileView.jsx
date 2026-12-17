@@ -52,7 +52,8 @@ export default function StepFileView({ project, privateSigner }) {
         {!privateSigner && <Button size="sm" variant="outline" asChild><Link to={`/prototypes/${project.id}?tab=finish`}><Paintbrush className="w-4 h-4" />후처리 입히기</Link></Button>}
       </div>
       <div className="relative h-[520px] overflow-hidden rounded-lg stage-bg">
-        {parts && <MeasureCanvas parts={parts} bounds={bounds} visible={visible} selectedPart={-1} view={view} setView={setView} />}
+        {/* 3D 화면은 정사각형으로 그려지므로, 넓은 화면에서 위쪽만 잘려 보이지 않게 상자 높이에 맞춘 정사각형 안에 둔다 */}
+        {parts && <div className="mx-auto flex h-full max-w-full aspect-square items-center"><MeasureCanvas parts={parts} bounds={bounds} visible={visible} selectedPart={-1} view={view} setView={setView} /></div>}
         {loading && <div className="absolute inset-0 flex items-center justify-center gap-2 text-label text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin" />STEP 도면 여는 중 (큰 파일은 잠시 걸립니다)</div>}
         {error && <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-label text-destructive">{error}</div>}
       </div>
