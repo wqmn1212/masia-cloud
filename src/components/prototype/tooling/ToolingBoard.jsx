@@ -13,9 +13,9 @@ import { errorText } from '@/lib/prototypeApi';
 
 export default function ToolingBoard({ project, user, drawing }) {
   const cache=useQueryClient(), key=['tooling-run',user?.id,project.id];
-  // 공장 제출을 기다리는 단계(가공·시사출)에서는 20초마다, 그리고 화면으로 돌아올 때 새로 읽는다
+  // 공장 제출을 기다리는 단계(가공·시사출)에서는 10초마다, 그리고 화면으로 돌아올 때 새로 읽는다
   const waitingFactory=(d)=>['BUILD','TRIAL'].includes(d?.run?.stage) && !d?.run?.submission;
-  const query=useQuery({ queryKey:key, queryFn:()=>tooling(project.id,'get'), retry:false, refetchOnWindowFocus:true, refetchInterval:(q)=>waitingFactory(q.state.data)?20000:false });
+  const query=useQuery({ queryKey:key, queryFn:()=>tooling(project.id,'get'), retry:false, refetchOnWindowFocus:true, refetchInterval:(q)=>waitingFactory(q.state.data)?10000:false });
   const run=query.data?.run;
   const [link,setLink]=useState(null), [preview,setPreview]=useState(false), [drawErr,setDrawErr]=useState('');
   // 발주 확인·재발급 응답에만 링크·PIN 원문이 온다 → 이 화면에서 한 번 보여 주고 공장에 보낸다
