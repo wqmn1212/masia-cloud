@@ -1,14 +1,12 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.67';
 import { nextTooling } from '../../shared/toolingRun.ts';
-
-const reply = (error, status) => Response.json({ error }, { status });
-const statusOf = (e) => e?.status || e?.response?.status;
+import { accessProject, authUser, reply, statusOf } from '../../shared/toolingAccess.ts';
 const safeFactory = (r) => ({ project_title: r.project_title, stage: r.stage, revision: r.revision, schedule: r.schedule, pending: !!r.submission, feedback: (r.history || []).filter(e => e.stage === r.stage && e.action === 'review').map(({ decision, note, at }) => ({ decision,note,at })) });
 
 export default async function(req) {
   try {
     const client = createClientFromRequest(req);
-    const u = await client.auth.me().catch(e => statusOf(e) === 401 ? null : Promise.reject(e));
+    const u = await authUser(client);
     if (!u) return reply('로그인이 필요합니다.',401);
     if (u.is_active === false || u.account_tier === 'disabled') return reply('비활성 계정입니다.',403);
     const p = await req.json().catch(() => ({}));
@@ -23,8 +21,8 @@ export default async function(req) {
       if (p.action === 'get') return Response.json({ run: safeFactory(run) });
     } else {
       if (!staff) return reply('프로젝트 접근 권한이 없습니다.',403);
-      const project = (await client.entities.ProtoProject.filter({ id: p.project_id }, '-created_date', 1))[0];
-      if (!project?.tenant_id || (u.account_tier !== 'master' && project.tenant_id !== u.tenant_id) || (run && run.tenant_id !== project.tenant_id)) return reply('프로젝트를 찾을 수 없습니다.',404);
+      const project = await accessProject(client, u, p.project_id);
+      if (!project || (run && run.tenant_id !== project.tenant_id)) return reply('프로젝트를 찾을 수 없습니다.',404);
       const operator = manager || run?.owner_id === u.id || (!run && (project.owner_id === u.id || project.created_by_id === u.id));
       if (!operator) return reply('금형 제작 담당자 또는 팀 관리자가 열 수 있습니다.',403);
       if (p.action === 'get') return Response.json({ run: run || null, manager });

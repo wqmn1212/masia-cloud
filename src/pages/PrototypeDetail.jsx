@@ -69,7 +69,7 @@ export default function PrototypeDetail() {
         <TabsContent value="viewer" className="mt-4"><ViewerTab {...props} /></TabsContent>
         <TabsContent value="finish" className="mt-4"><FinishTab {...props} /></TabsContent>
         <TabsContent value="tests" className="mt-4"><TestsTab {...props} /></TabsContent>
-        <TabsContent value="tooling" className="mt-4"><ToolingWorkspace {...props} /></TabsContent>
+        <TabsContent value="tooling" className="mt-4"><ToolingWorkspace key={`${user?.id}-${project.id}`} {...props} /></TabsContent>
       </Tabs>
     </div>
   );

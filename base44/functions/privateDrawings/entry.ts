@@ -1,15 +1,13 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.67';
+import { accessProject, authUser, privateUri, reply, statusOf } from '../../shared/toolingAccess.ts';
 
-const reply = (error, status) => Response.json({ error }, { status });
 const id = (s) => typeof s === 'string' && /^[a-z\d-]{8,64}$/i.test(s);
-const privateUri = (s) => typeof s === 'string' && s.length <= 1024 && /^[\w:/.-]+$/.test(s) && !/^https?:|^\/\/|\.\./i.test(s);
 const meta = ({ file_uri, owner_id, tenant_id, ...rest }) => rest;
-const statusOf = (e) => e?.status || e?.response?.status;
 
 export default async function(req) {
   try {
     const client = createClientFromRequest(req);
-    const u = await client.auth.me().catch(e => statusOf(e) === 401 ? null : Promise.reject(e));
+    const u = await authUser(client);
     if (!u) return reply('로그인이 필요합니다.', 401);
     if (!u.tenant_id || u.is_active === false || !['master','service','sub'].includes(u.account_tier)) return reply('도면함 접근 권한이 없습니다.', 403);
     const p = await req.json().catch(() => ({}));
@@ -21,8 +19,8 @@ export default async function(req) {
       return row ? Response.json({ file_uri: row.file_uri }) : reply('도면을 찾을 수 없습니다.', 404);
     }
     if (!id(p.project_id)) return reply('프로젝트를 선택하세요.', 400);
-    const project = (await client.entities.ProtoProject.filter({ id: p.project_id }, '-created_date', 1))[0];
-    if (!project || (u.account_tier !== 'master' && project.tenant_id !== u.tenant_id)) return reply('프로젝트를 찾을 수 없습니다.', 404);
+    const project = await accessProject(client, u, p.project_id);
+    if (!project) return reply('프로젝트를 찾을 수 없습니다.', 404);
     if (p.action === 'list') {
       const q = typeof p.q === 'string' ? p.q.trim().slice(0, 80) : '';
       const filter = { ...scope, ...(p.linked ? { project_id: project.id } : {}), ...(q ? { name: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' } } : {}) };

@@ -1,9 +1,11 @@
+import { privateUri } from './toolingAccess.ts';
+
 const str = (v, max=1500) => typeof v === 'string' ? v.trim().slice(0,max) : '';
 const day = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0,10) === v;
 const email = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 const attachment = (p) => {
   const name = str(p?.name,240), uri = str(p?.file_uri,1024);
-  return /\.(pdf|png|jpe?g|webp|xlsx|csv|txt|step|stp|stl)$/i.test(name) && /^[\w:/.-]+$/.test(uri) && !/^https?:|^\/\/|\.\./i.test(uri) ? { name, file_uri: uri } : null;
+  return /\.(pdf|png|jpe?g|webp|xlsx|csv|txt|step|stp|stl)$/i.test(name) && privateUri(uri) ? { name, file_uri: uri } : null;
 };
 
 export function nextTooling(run, p, actor, manager, factory) {
