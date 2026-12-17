@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { serverError } from '../../shared/serverError.ts';
 import { isWorkday, shiftDate } from '../../shared/chinaHoliday.ts';
 import { notifyUsers } from '../../shared/notify.ts';
+import { cardSummary, deliveryMilestone } from '../../shared/milestoneSummary.ts';
 
 // 마일스톤 수정 단일 경로. 권한:
 // - 단계 완료·지연 사유: 그 단계 담당자 또는 master·service
@@ -45,6 +46,38 @@ Deno.serve(async (req) => {
     }
 
     const list = await db.CardMilestone.filter({ card_id: card.id }, 'seq', 200);
+
+    if (input.action === 'move_process_stage') {
+      if (user.account_tier === 'sub' && (!user.tenant_id || !user.allowed_tabs?.includes('/process-board'))) return deny('공정 현황판 접근 권한이 없습니다.');
+      const conflict = (error: string) => Response.json({ error }, { status: 409 });
+      if (['DONE', 'CANCELLED'].includes(card.status)) return conflict('완료·취소된 프로젝트는 이동할 수 없습니다.');
+      const from = list.findIndex((step) => step.status !== 'done' && step.status !== 'skipped');
+      if (from < 0 || list[from].id !== input.current_id) return conflict('현재 단계가 바뀌었습니다. 현황판에서 다시 확인하세요.');
+      const to = list.findIndex((step) => step.id === input.target_id && step.status !== 'skipped');
+      if (to < 0 || to === from) return Response.json({ error: '이 프로젝트에서 이동할 수 있는 단계를 선택하세요.' }, { status: 400 });
+      const forward = to > from;
+      const affected = forward
+        ? list.slice(from, to).filter((step) => !['done', 'skipped'].includes(step.status))
+        : list.slice(to, from + 1).filter((step, i) => i === 0 || ['done', 'in_progress'].includes(step.status));
+      const target = list[to];
+      if (forward && target.status === 'done') return conflict('이미 완료된 단계는 상세 화면에서 완료를 취소한 뒤 이동하세요.');
+      if (!manager && (!forward || affected.some((step) => step.owner_id !== user.id && !(step.owner_ids || []).includes(user.id)))) {
+        return deny('해당 단계 담당자 또는 대표·팀 관리자만 앞으로 이동할 수 있으며, 이전 단계 이동은 대표·팀 관리자만 할 수 있습니다.');
+      }
+      const delivery = deliveryMilestone(list);
+      if (affected.some((step) => step.id === delivery?.id)) return conflict('납품 단계의 완료·취소는 프로젝트 상세에서 처리하세요.');
+      if (forward && affected.some((step) => step.needs_qc_report)) return conflict('QC 보고서가 필요한 단계는 프로젝트 상세에서 완료한 뒤 이동하세요.');
+      const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+      const patches = affected.filter((step) => step.id !== target.id).map((step) => ({
+        id: step.id, status: forward ? 'done' : 'pending', actual_date: forward ? today : null, qc_report_id: forward ? step.qc_report_id || null : null,
+      }));
+      patches.push({ id: target.id, status: 'in_progress', actual_date: null, qc_report_id: forward ? target.qc_report_id || null : null });
+      const byId = new Map(patches.map((patch) => [patch.id, patch]));
+      const next = list.map((step) => ({ ...step, ...byId.get(step.id) }));
+      await db.CardMilestone.bulkUpdate(patches);
+      await db.TaskCard.update(card.id, cardSummary(next, today, !!card.plan_confirmed_at));
+      return Response.json({ list: next });
+    }
 
     if (input.action === 'add') {
       if (!manager) return deny('단계 추가는 대표·팀 관리자만 할 수 있습니다.');

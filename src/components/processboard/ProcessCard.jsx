@@ -11,7 +11,7 @@ function DueBadge({ date }) {
   return <span className={cn('text-micro font-semibold', tone)}>{text}</span>;
 }
 
-export default function ProcessCard({ item, factoryName, onOpen }) {
+export default function ProcessCard({ item, factoryName, onOpen, hasHandle }) {
   const { card, milestones, current } = item;
   const done = milestones.filter((m) => m.status === 'done' || m.status === 'skipped').length;
   const total = milestones.length;
@@ -25,7 +25,7 @@ export default function ProcessCard({ item, factoryName, onOpen }) {
         late && 'border-destructive/40'
       )}
     >
-      <div className="flex items-start justify-between gap-2">
+      <div className={cn('flex items-start justify-between gap-2', hasHandle && 'pr-6')}>
         <p className="text-label font-semibold leading-snug line-clamp-2">{card.title}</p>
         {late && <AlertTriangle className="w-3.5 h-3.5 text-destructive shrink-0 mt-0.5" />}
       </div>

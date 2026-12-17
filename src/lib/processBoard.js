@@ -2,6 +2,7 @@ import { todayStr, daysBetween } from '@/lib/milestones';
 
 export const NO_PLAN = '__no_plan__';
 export const NO_FACTORY = '공장 미지정';
+export const processStageKey = (m) => m.key || `legacy:${m.label}`;
 
 // 카드의 현재 단계 = 순서상 완료·건너뜀이 아닌 첫 단계
 export function currentStep(milestones) {
@@ -31,14 +32,15 @@ export function buildFactoryBoards(cards, milestones) {
     .map(([name, items]) => {
       const stages = new Map();
       items.forEach(({ milestones: list }) => list.forEach((m) => {
-        const s = stages.get(m.key) || { key: m.key, label: m.label, seqSum: 0, n: 0 };
+        const key = processStageKey(m);
+        const s = stages.get(key) || { key, label: m.label, seqSum: 0, n: 0 };
         s.seqSum += m.seq; s.n += 1;
-        stages.set(m.key, s);
+        stages.set(key, s);
       }));
       const columns = [...stages.values()].sort((a, b) => a.seqSum / a.n - b.seqSum / b.n).map(({ key, label }) => ({ key, label, items: [] }));
       const noPlan = { key: NO_PLAN, label: '일정 미수립', items: [] };
       items.forEach((it) => {
-        const col = it.current ? columns.find((c) => c.key === it.current.key) : null;
+        const col = it.current ? columns.find((c) => c.key === processStageKey(it.current)) : null;
         (col || noPlan).items.push(it);
       });
       columns.forEach((c) => c.items.sort((a, b) => (a.current?.planned_date || '9').localeCompare(b.current?.planned_date || '9')));
