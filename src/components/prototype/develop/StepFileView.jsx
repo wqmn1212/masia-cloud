@@ -10,7 +10,7 @@ import { partsBounds } from '@/lib/measure3d';
 export const stepFilesOf = (project) => (project.files || []).filter((f) => f.uri && isModelFile(f.name));
 
 // 업무 카드·자료함에 올라온 실제 STEP(STP)·STL 도면을 그대로 3D 로 보여 준다
-export default function StepFileView({ project }) {
+export default function StepFileView({ project, privateSigner }) {
   const files = stepFilesOf(project);
   const [fileId, setFileId] = useState(files[0]?.id || '');
   const [parts, setParts] = useState(null);
@@ -25,7 +25,7 @@ export default function StepFileView({ project }) {
     if (!file) return;
     let alive = true;
     setLoading(true); setError(''); setParts(null);
-    signProtoFile(project.id, file.id)
+    (privateSigner ? privateSigner(file.id) : signProtoFile(project.id, file.id))
       .then((url) => loadModelParts(url, file.name))
       .then((loaded) => {
         if (!alive) return;
@@ -49,14 +49,14 @@ export default function StepFileView({ project }) {
           {files.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
         </select>
         <Button size="sm" variant="ghost" onClick={() => setView({ rotX: 0.5, rotY: 0.8, zoom: 1 })}><RotateCcw className="w-4 h-4" />시점 초기화</Button>
-        <Button size="sm" variant="outline" asChild><Link to={`/prototypes/${project.id}?tab=finish`}><Paintbrush className="w-4 h-4" />후처리 입히기</Link></Button>
+        {!privateSigner && <Button size="sm" variant="outline" asChild><Link to={`/prototypes/${project.id}?tab=finish`}><Paintbrush className="w-4 h-4" />후처리 입히기</Link></Button>}
       </div>
       <div className="relative h-[520px] overflow-hidden rounded-lg stage-bg">
         {parts && <MeasureCanvas parts={parts} bounds={bounds} visible={visible} selectedPart={-1} view={view} setView={setView} />}
         {loading && <div className="absolute inset-0 flex items-center justify-center gap-2 text-label text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin" />STEP 도면 여는 중 (큰 파일은 잠시 걸립니다)</div>}
         {error && <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-label text-destructive">{error}</div>}
       </div>
-      {parts && <p className="text-caption text-muted-foreground">부품 {parts.length}개 · 드래그로 회전, 휠로 확대합니다. 치수 측정은 시제품 상세의 3D 뷰어 탭에서 할 수 있습니다.</p>}
+      {parts && <p className="text-caption text-muted-foreground">부품 {parts.length}개 · 드래그로 회전, 휠로 확대합니다.{!privateSigner && ' 치수 측정은 시제품 상세의 3D 뷰어 탭에서 할 수 있습니다.'}</p>}
     </div>
   );
 }

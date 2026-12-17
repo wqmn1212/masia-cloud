@@ -1,0 +1,85 @@
+{
+  "name": "ToolingRun",
+  "type": "object",
+  "properties": {
+    "project_id": {
+      "type": "string"
+    },
+    "project_title": {
+      "type": "string"
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "owner_id": {
+      "type": "string"
+    },
+    "revision": {
+      "type": "integer"
+    },
+    "stage": {
+      "type": "string",
+      "enum": [
+        "DFM",
+        "QUOTES",
+        "APPROVAL",
+        "ORDER",
+        "BUILD",
+        "TRIAL",
+        "HANDOFF",
+        "DONE"
+      ]
+    },
+    "factory_email": {
+      "type": "string"
+    },
+    "spec": {
+      "type": "object"
+    },
+    "schedule": {
+      "type": "object"
+    },
+    "quotes": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "selected": {
+      "type": "string"
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "submission": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "handoff": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "project_id",
+    "project_title",
+    "tenant_id",
+    "owner_id",
+    "revision",
+    "stage"
+  ],
+  "rls": {
+    "create": false,
+    "update": false,
+    "delete": false,
+    "read": {
+      "user_condition": {
+        "collaborator_role": "editor"
+      }
+    }
+  }
+}

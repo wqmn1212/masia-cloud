@@ -83,6 +83,7 @@ const PrototypeReview = lazy(() => import('@/pages/PrototypeReview'));
 const PrototypeConcept = lazy(() => import('@/pages/PrototypeConcept'));
 const PrototypeDevelop = lazy(() => import('@/pages/PrototypeDevelop'));
 const PrototypeFactoryTest = lazy(() => import('@/pages/PrototypeFactoryTest'));
+const ToolingFactory = lazy(() => import('@/pages/ToolingFactory'));
 const DesignArchive = lazy(() => import('@/pages/DesignArchive'));
 const CircuitLab = lazy(() => import('@/pages/CircuitLab'));
 const PcbStudio = lazy(() => import('@/pages/PcbStudio'));
@@ -160,6 +161,7 @@ const AuthenticatedApp = () => {
     <Suspense fallback={<Spinner />}>
     <Routes>
       <Route path="/join" element={<JoinInvite />} />
+      <Route path="/tooling-factory/:projectId" element={<ToolingFactory />} />
       <Route element={<AppLayout />}>
         {/* 고객 포털 — 내부 관리 화면과 라우트 단위로 분리 */}
         <Route path="/client/dashboard" element={<ClientPortalDashboard />} />

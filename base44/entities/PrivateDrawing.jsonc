@@ -1,0 +1,61 @@
+{
+  "name": "PrivateDrawing",
+  "type": "object",
+  "properties": {
+    "owner_id": {
+      "type": "string"
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "project_title": {
+      "type": "string"
+    },
+    "version_no": {
+      "type": "number"
+    },
+    "name": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "3D",
+        "2D",
+        "PCB",
+        "REFERENCE"
+      ]
+    },
+    "file_uri": {
+      "type": "string"
+    },
+    "size": {
+      "type": "integer"
+    },
+    "source_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "owner_id",
+    "tenant_id",
+    "project_id",
+    "name",
+    "kind",
+    "file_uri",
+    "size"
+  ],
+  "rls": {
+    "create": false,
+    "update": false,
+    "delete": false,
+    "read": {
+      "user_condition": {
+        "collaborator_role": "editor"
+      }
+    }
+  }
+}
