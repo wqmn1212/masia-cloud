@@ -33,6 +33,7 @@ const Settlement = lazy(() => import('@/pages/Settlement'));
 const Accounting = lazy(() => import('@/pages/Accounting'));
 const Requirements = lazy(() => import('@/pages/Requirements'));
 const TaskBoard = lazy(() => import('@/pages/TaskBoard'));
+const ProcessBoard = lazy(() => import('@/pages/ProcessBoard'));
 const FactoryDashboard = lazy(() => import('@/pages/FactoryDashboard'));
 const ClientDashboard = lazy(() => import('@/pages/ClientDashboard'));
 const MasterAdminDashboard = lazy(() => import('@/pages/MasterAdminDashboard'));
@@ -192,6 +193,7 @@ const AuthenticatedApp = () => {
         <Route path="/accounting" element={<Accounting />} />
         <Route path="/requirements" element={<Requirements />} />
         <Route path="/task-board" element={<TaskBoard />} />
+        <Route path="/process-board" element={<ProcessBoard />} />
         <Route path="/assistant" element={<Assistant />} />
         <Route path="/file-center" element={<FileCenter />} />
         <Route path="/contracts" element={<Contracts />} />

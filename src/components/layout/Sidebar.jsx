@@ -19,6 +19,7 @@ const STAFF_GROUPS = [
       { path: '/dashboard', icon: LayoutDashboard, labelKey: 'nav.dashboard' },
       { path: '/my-work', icon: ListChecks, labelKey: 'nav.myWork' },
       { path: '/task-board', icon: Kanban, labelKey: 'nav.taskboard' },
+      { path: '/process-board', icon: Factory, labelKey: 'nav.processBoard' },
       { path: '/groups', icon: FolderKanban, labelKey: 'nav.groups' },
       { path: '/admin-inbox', icon: ClipboardCheck, labelKey: 'nav.adminInbox', tiers: ['master', 'service'] },
       { path: '/assistant', icon: Bot, labelKey: 'nav.assistant' },
