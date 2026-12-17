@@ -120,6 +120,16 @@ await ok('공장 링크: 증빙 제출은 서버가 올린 파일로, 담당자 
   assert.equal(r.body.run.stage, 'TRIAL');
 });
 
+await ok('직원 화면: 목록 조회가 옛 값을 줘도 id 로 다시 읽어 최신 단계·제출물을 보여 준다', async () => {
+  const run = globalThis.__db.ToolingRun[0];
+  globalThis.__staleFilter = { ToolingRun: [{ ...run, stage: 'BUILD', submission: null, revision: run.revision - 1 }] };
+  try {
+    const r = await call(tooling, { action: 'get', project_id: PID });
+    assert.equal(r.body.run.stage, 'TRIAL');
+    assert.equal(r.body.run.revision, run.revision);
+  } finally { delete globalThis.__staleFilter; }
+});
+
 await ok('공장 링크: 재발급하면 예전 링크는 막히고, PIN 5번 틀리면 잠김', async () => {
   const run = globalThis.__db.ToolingRun[0];
   const r = await call(tooling, { action: 'relink', project_id: PID, revision: run.revision, note: '분실' });

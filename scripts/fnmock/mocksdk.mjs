@@ -6,6 +6,8 @@ const entity = (name) => ({
   list: async (sort, limit) => sortBy([...(globalThis.__db[name] ||= [])], sort).slice(0, limit || 1000),
   // filter(q, '정렬', 개수) 는 배열, filter(q, { sort, limit, cursor }) 는 한 쪽 { items, next_cursor } (새 SDK 의 쪽 나누기)
   filter: async (q, sort, limit) => {
+    // 시험용: 목록 조회가 늦은 값을 돌려주는 상황 흉내 (globalThis.__staleFilter[엔티티] = 옛 기록 배열)
+    if (globalThis.__staleFilter?.[name] && !(sort && typeof sort === 'object')) return globalThis.__staleFilter[name];
     if (sort && typeof sort === 'object') { const rows = sortBy((globalThis.__db[name] ||= []).filter((r) => match(r, q)), sort.sort); return { items: rows.slice(0, sort.limit || 1000), next_cursor: null }; }
     return sortBy((globalThis.__db[name] ||= []).filter((r) => match(r, q)), sort).slice(0, limit || 1000);
   },

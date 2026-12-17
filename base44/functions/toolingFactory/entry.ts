@@ -14,8 +14,12 @@ export default async function(req) {
     if (!validToken(p.token)) return reply(NOT_FOUND, 404);
     const svc = createClientFromRequest(req).asServiceRole;
     const db = svc.entities;
-    const run = (await db.ToolingRun.filter({ factory_token_hash: await sha256Hex(p.token) }, '-created_date', 1))[0];
-    if (!run) return reply(NOT_FOUND, 404);
+    const hash = await sha256Hex(p.token);
+    const found = (await db.ToolingRun.filter({ factory_token_hash: hash }, '-created_date', 1))[0];
+    if (!found) return reply(NOT_FOUND, 404);
+    // 목록 조회가 늦은 값을 줄 수 있어 id 로 다시 읽는다 (재발급으로 바뀐 토큰도 다시 확인)
+    const run = await db.ToolingRun.get(found.id).catch(() => found) || found;
+    if (run.factory_token_hash !== hash) return reply(NOT_FOUND, 404);
     if (run.stage === 'DONE') return Response.json({ error: '제작이 끝난 링크입니다 / 此链接已结束', code: 'done' }, { status: 410 });
     if (p.pin === undefined) return Response.json({ needs_pin: true });
     if (!validPin(p.pin)) return reply('PIN 6자리를 넣어 주세요 / 请输入6位验证码', 400);
