@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import CadPreview, { isCad2d } from '@/components/cad2d/CadPreview';
 import { useQuery } from '@tanstack/react-query';
 import { Archive, ArrowUpRight, Download, FileBox, Loader2, Search, ShieldCheck } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
@@ -39,6 +40,7 @@ export default function DesignArchive() {
   const [q, setQ] = useState('');
   const [tenant, setTenant] = useState('');
   const [opening, setOpening] = useState('');
+  const [cad,setCad] = useState(null);
   useEffect(() => { const t = setTimeout(() => setQ(text.trim()), 350); return () => clearTimeout(t); }, [text]);
 
   const { data, isLoading, error } = useQuery({
@@ -50,7 +52,8 @@ export default function DesignArchive() {
   const counts = data?.counts || {};
   const tenantName = Object.fromEntries((data?.tenants || []).map((t) => [t.id, t.name]));
 
-  const open = async (f) => {
+  const open = async (f, original=false) => {
+    if(!original && isCad2d(f.name)) return setCad({name:f.name, original:()=>open(f,true), sign:async()=> (await base44.functions.invoke('designArchive',{action:'sign',ref:f.ref,tenant_id:tenant})).data.url});
     setOpening(f.ref);
     const win = window.open('', '_blank');
     try {
@@ -74,8 +77,10 @@ export default function DesignArchive() {
         <div className="flex items-center gap-1.5 text-caption text-muted-foreground"><ShieldCheck className="w-4 h-4" />{isMaster ? '대표: 모든 팀 자료' : '팀 관리자: 우리 팀 자료'}</div>
       </div>
 
+      <CadPreview source={cad} close={()=>setCad(null)} />
       <Card className="p-3 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
+          <label className="cursor-pointer rounded-md border bg-card px-3 py-2 text-label font-medium hover:bg-muted focus-within:ring-2 ring-primary">2D CAD 열기 · DXF<input className="sr-only" type="file" accept=".dxf,.dwg" onChange={e=>{const file=e.target.files[0];if(file)setCad({name:file.name,file});e.target.value='';}} /></label>
           <div className="relative min-w-[220px] flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="제목·고객·파일 이름으로 찾기" className="pl-8" aria-label="자료 찾기" />
