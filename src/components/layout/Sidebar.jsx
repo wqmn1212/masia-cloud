@@ -56,6 +56,7 @@ const STAFF_GROUPS = [
     items: [
       { path: '/prototypes', icon: Cpu, labelKey: 'nav.prototypes' },
       { path: '/quick-cad', icon: Wand2, labelKey: 'nav.quickCad' },
+      { path: '/cad-2d', icon: Layers, labelKey: 'nav.cad2d' },
       { path: '/circuit-lab', icon: CircuitBoard, labelKey: 'nav.circuitLab' },
       { path: '/pcb-studio', icon: Layers, labelKey: 'nav.pcbStudio' },
       { path: '/bom-extractor', icon: Boxes, labelKey: 'nav.bom' },

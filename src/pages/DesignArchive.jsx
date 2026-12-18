@@ -80,7 +80,7 @@ export default function DesignArchive() {
       <CadPreview source={cad} close={()=>setCad(null)} />
       <Card className="p-3 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <label className="cursor-pointer rounded-md border bg-card px-3 py-2 text-label font-medium hover:bg-muted focus-within:ring-2 ring-primary">2D CAD 열기 · DXF<input className="sr-only" type="file" accept=".dxf,.dwg" onChange={e=>{const file=e.target.files[0];if(file)setCad({name:file.name,file});e.target.value='';}} /></label>
+          <label className="cursor-pointer rounded-md border bg-card px-3 py-2 text-label font-medium hover:bg-muted focus-within:ring-2 ring-primary">2D CAD 열기 · DWG/DXF<input className="sr-only" type="file" accept=".dxf,.dwg" onChange={e=>{const file=e.target.files[0];if(file)setCad({name:file.name,file});e.target.value='';}} /></label>
           <div className="relative min-w-[220px] flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="제목·고객·파일 이름으로 찾기" className="pl-8" aria-label="자료 찾기" />

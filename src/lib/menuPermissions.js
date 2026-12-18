@@ -11,6 +11,7 @@ export const TEAM_MENU_OPTIONS = [
   { path: '/mold-review', label: '금형 사전 검토' },
   { path: '/prototypes', label: '시제품 개발' },
   { path: '/quick-cad', label: '바로 설계 (사진→STEP)' },
+  { path: '/cad-2d', label: '2D CAD 도면함' },
   { path: '/circuit-lab', label: '회로 시뮬레이터' },
   { path: '/pcb-studio', label: 'PCB 아트웍' },
   { path: '/artcraft', label: 'ArtCraft' },

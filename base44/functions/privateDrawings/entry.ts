@@ -18,12 +18,15 @@ export default async function(req) {
       const row = await owned(p.id);
       return row ? Response.json({ file_uri: row.file_uri }) : reply('도면을 찾을 수 없습니다.', 404);
     }
+    const cad = p.project_id === 'cad-library';
     if (!id(p.project_id)) return reply('프로젝트를 선택하세요.', 400);
-    const project = await accessProject(client, u, p.project_id);
+    if (cad && p.action === 'add' && (p.kind !== '2D' || !/\.(dwg|dxf)$/i.test(p.upload?.name || ''))) return reply('DWG 또는 DXF를 선택하세요.',400);
+    const project = cad ? {id:'cad-library',title:'2D CAD 도면함'} : await accessProject(client, u, p.project_id);
     if (!project) return reply('프로젝트를 찾을 수 없습니다.', 404);
     if (p.action === 'list') {
       const q = typeof p.q === 'string' ? p.q.trim().slice(0, 80) : '';
       const filter = { ...scope, ...(p.linked ? { project_id: project.id } : {}), ...(q ? { name: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' } } : {}) };
+      if (cad) filter.name = { $regex: '\\.(dwg|dxf)$', $options: 'i' };
       const page = await db.PrivateDrawing.filter(filter, { sort: '-created_date', limit: 20, ...(typeof p.cursor === 'string' && p.cursor.length < 2048 ? { cursor: p.cursor } : {}) });
       return Response.json({ items: page.items.map(meta), next_cursor: page.next_cursor });
     }

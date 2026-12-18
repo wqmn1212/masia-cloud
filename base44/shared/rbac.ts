@@ -2,7 +2,7 @@
 // (예전 목록은 문의·영업·계약 등 일부가 빠져 역할에 넣어도 저장되지 않았다)
 export const validMenuPaths = [
   '/', '/dashboard', '/leads', '/sales', '/outreach', '/portfolio-admin', '/quotations', '/contracts', '/decisions',
-  '/bom-extractor', '/mold-review', '/prototypes', '/quick-cad', '/circuit-lab', '/pcb-studio', '/artcraft',
+  '/bom-extractor', '/mold-review', '/prototypes', '/quick-cad', '/cad-2d', '/circuit-lab', '/pcb-studio', '/artcraft',
   '/financial-report', '/task-board', '/groups', '/assistant', '/file-center', '/settlement', '/knowledge',
   '/factories', '/agent-quotes', '/requirements', '/china-holidays', '/clients', '/timeline', '/serials', '/as-requests',
 ];

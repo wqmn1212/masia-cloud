@@ -88,6 +88,7 @@ const DesignArchive = lazy(() => import('@/pages/DesignArchive'));
 const CircuitLab = lazy(() => import('@/pages/CircuitLab'));
 const PcbStudio = lazy(() => import('@/pages/PcbStudio'));
 const QuickCad = lazy(() => import('@/pages/QuickCad'));
+const CadLibrary = lazy(() => import('@/pages/CadLibrary'));
 
 const Spinner = () => (
   <div className="fixed inset-0 flex items-center justify-center">
@@ -214,6 +215,7 @@ const AuthenticatedApp = () => {
         <Route path="/circuit-lab" element={<CircuitLab />} />
         <Route path="/pcb-studio" element={<PcbStudio />} />
         <Route path="/quick-cad" element={<QuickCad />} />
+        <Route path="/cad-2d" element={<CadLibrary />} />
         <Route path="/agreements" element={<Agreements />} />
         <Route path="/logistics-rates" element={<LogisticsRates />} />
         <Route path="/artcraft" element={<ArtCraft />} />
