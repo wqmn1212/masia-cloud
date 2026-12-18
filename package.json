@@ -26,6 +26,7 @@
     "check:teardown": "node --import ./scripts/fnmock/register.mjs scripts/check-teardown.mjs",
     "check:concept-edit": "node --import ./scripts/fnmock/register.mjs scripts/check-concept-edit.mjs",
     "check:cad": "node scripts/check-cad.mjs",
+    "check:dwg-visible": "node scripts/check-dwg-visible.mjs",
     "check:hw": "node scripts/check-hw.mjs",
     "check:firmware": "node scripts/check-firmware.mjs",
     "check:production": "node scripts/check-production.mjs",

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import CadStage from '@/components/cad2d/CadStage';
 
-export default function DwgView({svg,warnings,units}) {
+export default function DwgView({svg,warnings,units,hidden}) {
   const [url,setUrl]=useState(''),[failed,setFailed]=useState(false);
   const image=useMemo(()=>{
     const box=svg.match(/viewBox="([^"]+)"/)?.[1].trim().split(/[ ,]+/).map(Number);
@@ -25,6 +25,7 @@ export default function DwgView({svg,warnings,units}) {
       {({scale,cx,cy})=>url && <img src={url} alt="DWG 모델 공간" draggable={false} onError={()=>setFailed(true)} className="absolute pointer-events-none max-w-none" style={{width:image.w*scale,height:image.h*scale,left:cx-image.w*scale/2,top:cy-image.h*scale/2}}/>}
     </CadStage>
     <p className="text-caption text-muted-foreground">DWG 모델 공간 · 폰트와 일부 객체는 원본과 다를 수 있습니다.</p>
+    {hidden>0 && <p className="text-caption text-muted-foreground">꺼진 레이어·숨은 요소 {hidden.toLocaleString('ko-KR')}개는 AutoCAD 화면처럼 빼고 표시했습니다.</p>}
     {warnings>0 && <p className="text-caption text-warning-text">도면 읽기 경고 {warnings}건 · 누락된 요소가 있을 수 있습니다.</p>}
   </div>;
 }
