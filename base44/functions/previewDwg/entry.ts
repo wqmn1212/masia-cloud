@@ -16,7 +16,7 @@ export default async function(req) {
     if(drawing.entities.length>150000) return reply('미리보기 가능한 도형 수를 초과했습니다.',413);
     const svg=writeSvg(drawing);
     if(svg.length>16000000) return reply('미리보기 용량을 초과했습니다.',413);
-    return Response.json({svg,warnings:drawing.warnings?.length || 0});
+    return Response.json({svg,units:drawing.header?.insUnits ?? 0,warnings:drawing.warnings?.length || 0});
   } catch {
     return reply('DWG를 읽지 못했습니다. 파일 손상, 암호 또는 지원하지 않는 도면 버전을 확인하세요.',422);
   }

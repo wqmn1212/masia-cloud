@@ -1,36 +1,30 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Maximize, Minus, Plus } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import CadStage from '@/components/cad2d/CadStage';
 
-export default function DwgView({svg,warnings}) {
-  const frame=useRef(null),drag=useRef(null);
-  const [url,setUrl]=useState(''), [failed,setFailed]=useState(false);
-  const [view,setView]=useState({x:0,y:0,z:1});
-  function zoom(f,x=0,y=0){
-    setView(old=>{const z=Math.max(.1,Math.min(100,old.z*f)); return {z,x:x+(old.x-x)*z/old.z,y:y+(old.y-y)*z/old.z};});
-  }
-  useEffect(()=>{
-    const src=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
-    setUrl(src);
-    const el=frame.current;
-    const wheel=e=>{e.preventDefault();const r=el.getBoundingClientRect();zoom(e.deltaY<0?1.2:1/1.2,e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);};
-    el.addEventListener('wheel',wheel,{passive:false});
-    return ()=>{URL.revokeObjectURL(src);el.removeEventListener('wheel',wheel);};
+export default function DwgView({svg,warnings,units}) {
+  const [url,setUrl]=useState(''),[failed,setFailed]=useState(false);
+  const image=useMemo(()=>{
+    const box=svg.match(/viewBox="([^"]+)"/)?.[1].trim().split(/[ ,]+/).map(Number);
+    if(!box || !box.every(Number.isFinite) || !(box[2]>0 && box[3]>0))return null;
+    const [,,w,h]=box;
+    // SVG is kept in an isolated image. Size it from model extents, not rounded export pixels.
+    const body=svg.replace(/<svg[^>]*>/,`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.join(' ')}" preserveAspectRatio="none">`)
+      .replace(/(stroke|fill)="(?:#000000|#000|black)"/gi,'$1="#eeeeee"')
+      .replace(/<g fill="none" stroke-width="[^"]+"/,'<g fill="none" stroke-width="1.25"')
+      .replace(/<(path|line|circle|ellipse|rect|polyline|polygon) /g,'<$1 vector-effect="non-scaling-stroke" ');
+    return {w,h,body};
   },[svg]);
+  useEffect(()=>{
+    if(!image)return;
+    const src=URL.createObjectURL(new Blob([image.body],{type:'image/svg+xml'}));
+    setUrl(src);return ()=>URL.revokeObjectURL(src);
+  },[image]);
+  if(!image||failed)return <p role="alert" className="text-destructive">DWG 표시 범위를 읽지 못했습니다.</p>;
   return <div className="min-w-0 space-y-2">
-    <div className="flex gap-2 items-center">
-      <Button aria-label="축소" size="icon" variant="outline" onClick={()=>zoom(.75)}><Minus/></Button>
-      <Button aria-label="확대" size="icon" variant="outline" onClick={()=>zoom(4/3)}><Plus/></Button>
-      <Button variant="outline" onClick={()=>setView({x:0,y:0,z:1})}><Maximize/>전체 맞춤</Button>
-      <span className="text-caption tabular-nums">{Math.round(view.z*100)}%</span>
-    </div>
-    <div ref={frame} className="h-[60dvh] overflow-hidden rounded-lg border bg-landing-paper touch-none cursor-grab active:cursor-grabbing"
-      onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);drag.current={x:e.clientX-view.x,y:e.clientY-view.y,id:e.pointerId};}}
-      onPointerMove={e=>{const d=drag.current;if(d?.id===e.pointerId)setView({...view,x:e.clientX-d.x,y:e.clientY-d.y});}}
-      onLostPointerCapture={()=>{drag.current=null;}}>
-      {failed ? <p role="alert" className="p-4 text-destructive">미리보기를 표시할 수 없습니다.</p> : url && <img src={url} alt="DWG 모델 공간" draggable={false} onError={()=>setFailed(true)} className="pointer-events-none h-full w-full object-contain" style={{transform:`translate(${view.x}px,${view.y}px) scale(${view.z})`}}/>}
-    </div>
-    <p className="text-caption text-muted-foreground">DWG 모델 공간 · 드래그로 이동 · 폰트와 일부 객체는 원본과 다를 수 있습니다.</p>
+    <CadStage w={image.w} h={image.h} units={units}>
+      {({scale,cx,cy})=>url && <img src={url} alt="DWG 모델 공간" draggable={false} onError={()=>setFailed(true)} className="absolute pointer-events-none max-w-none" style={{width:image.w*scale,height:image.h*scale,left:cx-image.w*scale/2,top:cy-image.h*scale/2}}/>}
+    </CadStage>
+    <p className="text-caption text-muted-foreground">DWG 모델 공간 · 폰트와 일부 객체는 원본과 다를 수 있습니다.</p>
     {warnings>0 && <p className="text-caption text-warning-text">도면 읽기 경고 {warnings}건 · 누락된 요소가 있을 수 있습니다.</p>}
   </div>;
 }

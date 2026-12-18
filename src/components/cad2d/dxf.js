@@ -21,7 +21,8 @@ function read(bytes) {
     if(v==='POLYLINE'){poly=e;poly.vertices=[];}
     if(v!=='SECTION') (block?.items || model).push(e);
   }
-  return {model,blocks};
+  const unitIndex=lines.findIndex(line=>line.trim()==='$INSUNITS');
+  return {model,blocks,units:unitIndex>=0 && Number(lines[unitIndex+1])===70 ? Number(lines[unitIndex+2]) : 0};
 }
 function vertices(e){
   if(e.vertices) return e.vertices.map(v=>[n(v,10),n(v,20),n(v,42)]);
@@ -63,7 +64,7 @@ function outline(e){
   }
 }
 export default function parseDxf(bytes){
-  const {model,blocks}=read(bytes), paths=new Path2D(),labels=[], skipped=new Set();
+  const {model,blocks,units}=read(bytes), paths=new Path2D(),labels=[], skipped=new Set();
   let left=Infinity,bottom=Infinity,right=-Infinity,top=-Infinity,budget=1000000;
   function include({x,y}){left=Math.min(left,x);right=Math.max(right,x);bottom=Math.min(bottom,y);top=Math.max(top,y);}
   function draw(items,m,depth){
@@ -90,5 +91,5 @@ export default function parseDxf(bytes){
   }
   draw(model,new DOMMatrix(),0);
   if(!Number.isFinite(left+right+bottom+top)) throw Error('표시할 모델 공간 도형이 없습니다. CAD에서 블록을 분해한 뒤 ASCII DXF로 저장해 주세요.');
-  return {paths,labels,skipped:[...skipped],cx:(left+right)/2,cy:(bottom+top)/2,w:right-left,h:top-bottom};
+  return {paths,labels,units,skipped:[...skipped],cx:(left+right)/2,cy:(bottom+top)/2,w:right-left,h:top-bottom};
 }
