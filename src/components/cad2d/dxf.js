@@ -1,7 +1,7 @@
 const rad = a => a * Math.PI / 180;
-const get = (e,k,d='') => e.p.find(pair=>pair[0]===k)?.[1] ?? d;
-const n = (e,k,d=0) => Number(get(e,k,d));
-function read(bytes) {
+export const get = (e,k,d='') => e.p.find(pair=>pair[0]===k)?.[1] ?? d;
+export const n = (e,k,d=0) => Number(get(e,k,d));
+export function read(bytes) {
   let text = new TextDecoder().decode(bytes);
   if (text.startsWith('AutoCAD Binary') || /^AC10/.test(text)) throw Error('CAD에서 ASCII DXF 형식으로 다시 저장해 주세요.');
   if (text.includes('\uFFFD')) text = new TextDecoder(/ANSI_936/i.test(text)?'gbk':'euc-kr').decode(bytes);
@@ -42,7 +42,7 @@ function curve(x,y,r,h,start,end,angle=0){
   }
   return pts;
 }
-function outline(e){
+export function outline(e){
   const x=n(e,10), y=n(e,20), u=n(e,11), v=n(e,21), r=n(e,40);
   switch(e.type){
     case 'LINE':return [[x,y],[u,v]];
