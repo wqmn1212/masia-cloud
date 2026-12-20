@@ -86,6 +86,7 @@ const PrototypeFactoryTest = lazy(() => import('@/pages/PrototypeFactoryTest'));
 const ToolingFactory = lazy(() => import('@/pages/ToolingFactory'));
 const DesignArchive = lazy(() => import('@/pages/DesignArchive'));
 const CircuitLab = lazy(() => import('@/pages/CircuitLab'));
+const CircuitSkillTree = lazy(() => import('@/pages/CircuitSkillTree'));
 const PcbStudio = lazy(() => import('@/pages/PcbStudio'));
 const QuickCad = lazy(() => import('@/pages/QuickCad'));
 const CadLibrary = lazy(() => import('@/pages/CadLibrary'));
@@ -213,6 +214,7 @@ const AuthenticatedApp = () => {
         <Route path="/prototypes/:projectId/develop" element={<PrototypeDevelop />} />
         <Route path="/prototypes/:projectId/factory-test" element={<PrototypeFactoryTest />} />
         <Route path="/circuit-lab" element={<CircuitLab />} />
+        <Route path="/circuit-lab/skills" element={<CircuitSkillTree />} />
         <Route path="/pcb-studio" element={<PcbStudio />} />
         <Route path="/quick-cad" element={<QuickCad />} />
         <Route path="/cad-2d" element={<CadLibrary />} />
