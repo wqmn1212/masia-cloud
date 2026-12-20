@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "check:landed-cost": "node scripts/check-landed-cost.mjs",
     "check:circuit-sim": "node scripts/check-circuit-sim.mjs",
+    "check:circuit-skills": "node scripts/check-circuit-skills.mjs",
     "check:devkit": "node scripts/check-devkit.mjs",
     "check:mechanism": "node scripts/check-mechanism.mjs",
     "check:proto-card": "node scripts/check-proto-card.mjs",

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CircuitBoard, Play, Pause, RotateCcw, Save, FolderOpen, Download, Upload, Undo2, Redo2, FilePlus2, AlertTriangle, Loader2, Activity, LineChart } from 'lucide-react';
+import { CircuitBoard, GraduationCap, CheckCircle2, Play, Pause, RotateCcw, Save, FolderOpen, Download, Upload, Undo2, Redo2, FilePlus2, AlertTriangle, Loader2, Activity, LineChart } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,7 @@ import { ScopeRecorder, traceLabel } from '@/lib/circuit/scope';
 import { EXAMPLES, exampleCircuit, emptyCircuit } from '@/lib/circuit/examples';
 import { PARTS, formatSI, newId, refNames, terminals, TERMINAL_NAMES } from '@/lib/circuit/parts';
 import { toSpice } from '@/lib/circuit/spice';
+import { levelByKey, loadProgress, saveProgress } from '@/lib/circuit/skillTree';
 import { actorName, errorText } from '@/lib/prototypeApi';
 
 const DTS = [[1e-6, '1 µs'], [2e-6, '2 µs'], [5e-6, '5 µs'], [1e-5, '10 µs'], [2e-5, '20 µs'], [5e-5, '50 µs'], [1e-4, '100 µs'], [1e-3, '1 ms']];
@@ -175,6 +176,24 @@ export default function CircuitLab() {
     setASettings(defaultSettings(c));
     setAOut(null); setTraces([]); setACircuit(null);
     setTimeout(() => fit(c.parts), 0);
+  };
+
+  // 주소의 ?example= 로 예제 회로 열기 (스킬 트리에서 들어올 때)
+  const exampleKey = params.get('example');
+  useEffect(() => {
+    const ex = exampleKey && EXAMPLES.find((x) => x.key === exampleKey);
+    if (ex && !params.get('id')) load(exampleCircuit(ex.key), ex.title, { projectId });
+  }, [exampleKey]);
+  const skill = exampleKey ? levelByKey(exampleKey) : null;
+  const skillUid = user?.id || user?.email || '';
+  const [skillDone, setSkillDone] = useState(() => loadProgress(skillUid));
+  const markSkill = () => {
+    if (!skill) return;
+    const next = new Set(loadProgress(skillUid));
+    next.add(skill.key);
+    saveProgress(skillUid, next);
+    setSkillDone(next);
+    toast({ title: `LV${skill.lv} ${skill.name} 완료로 표시했습니다.` });
   };
 
   // 주소의 ?id= 로 저장된 회로 열기
@@ -341,6 +360,7 @@ export default function CircuitLab() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm"><Link to="/circuit-lab/skills"><GraduationCap className="h-4 w-4" />스킬 트리</Link></Button>
           <Button variant="outline" size="sm" onClick={() => load(emptyCircuit(), '새 회로', { projectId })}><FilePlus2 className="h-4 w-4" />새 회로</Button>
           <select className="h-9 rounded-md border bg-transparent px-2 text-label" value="" onChange={(e) => { const ex = EXAMPLES.find((x) => x.key === e.target.value); if (ex) load(exampleCircuit(ex.key), ex.title, { projectId }); }} aria-label="예제 회로 열기">
             <option value="">예제 열기…</option>
@@ -354,6 +374,20 @@ export default function CircuitLab() {
           <Button size="sm" onClick={save} disabled={saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}저장</Button>
         </div>
       </div>
+
+      {skill && EXAMPLES.find((x) => x.key === skill.key)?.title === title && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-label">
+          <span className="rounded-md bg-primary px-1.5 py-0.5 text-caption font-semibold text-primary-foreground">LV{skill.lv}</span>
+          <span className="font-semibold">{skill.name}</span>
+          <span className="text-muted-foreground">해볼 것: {skill.task}</span>
+          <span className="ml-auto flex gap-2">
+            {skillDone.has(skill.key)
+              ? <span className="inline-flex items-center gap-1 text-caption text-success-text"><CheckCircle2 className="h-4 w-4" />완료</span>
+              : <Button size="sm" variant="outline" onClick={markSkill}><CheckCircle2 className="h-4 w-4" />완료로 표시</Button>}
+            <Button asChild size="sm" variant="ghost"><Link to="/circuit-lab/skills">스킬 트리로</Link></Button>
+          </span>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card px-3 py-2">
         <div className="flex rounded-lg bg-muted p-0.5" role="tablist" aria-label="시뮬레이션 방식">
