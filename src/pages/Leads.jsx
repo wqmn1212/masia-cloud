@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Inbox, Loader2 } from 'lucide-react';
+import { Inbox, Loader2, Columns3, List } from 'lucide-react';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import LeadBoard from '@/components/leads/LeadBoard';
 import { base44 } from '@/api/base44Client';
 import { Card } from '@/components/ui/card';
 import { Table, TableHeader, TableRow, TableHead, TableBody } from '@/components/ui/table';
@@ -14,6 +16,7 @@ export default function Leads() {
   const qc = useQueryClient();
   const { toast } = useToast();
   const [filter, setFilter] = useState('ALL');
+  const [view, setView] = useState('board');
   const [selectedId, setSelectedId] = useState(() => new URLSearchParams(window.location.search).get('lead')); // 설계 자료실 등에서 ?lead= 로 바로 연다
 
   const { data: leads = [], isLoading } = useQuery({
@@ -40,6 +43,15 @@ export default function Leads() {
     },
   });
 
+  const move = useMutation({
+    mutationFn: ({ id, status }) => base44.entities.ManufacturingLead.update(id, { status }),
+    onMutate: ({ id, status }) => {
+      qc.setQueryData(['manufacturing-leads'], (old = []) => old.map((l) => (l.id === id ? { ...l, status } : l)));
+    },
+    onError: () => toast({ title: '단계를 바꾸지 못했습니다', variant: 'destructive' }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['manufacturing-leads'] }),
+  });
+
   return (
     <div className="space-y-6">
       <div>
@@ -47,6 +59,23 @@ export default function Leads() {
         <p className="text-body text-muted-foreground mt-1">랜딩 페이지에서 접수된 제조 문의 · 신규 {counts.new || 0}건</p>
       </div>
 
+      <Tabs value={view} onValueChange={setView}>
+        <TabsList>
+          <TabsTrigger value="board"><Columns3 className="w-4 h-4 mr-1" />단계 보드</TabsTrigger>
+          <TabsTrigger value="list"><List className="w-4 h-4 mr-1" />목록</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      {view === 'board' ? (
+        isLoading ? (
+          <div className="flex items-center justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>
+        ) : (
+          <>
+            <p className="text-caption text-muted-foreground">카드를 끌어 다른 단계에 놓으면 진행 상태가 바뀝니다. 종료된 문의 {counts.dropped || 0}건은 목록에서 볼 수 있습니다.</p>
+            <LeadBoard leads={leads} onOpen={setSelectedId} onMove={(id, status) => move.mutate({ id, status })} />
+          </>
+        )
+      ) : (<>
       <div className="flex items-center gap-2 flex-wrap">
         {[{ key: 'ALL', label: '전체' }, ...LEAD_STATUS].map((f) => (
           <button
@@ -91,6 +120,7 @@ export default function Leads() {
           </div>
         )}
       </Card>
+      </>)}
 
       <LeadDetailDialog
         lead={selected}
