@@ -6,6 +6,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import PerfKpis from '@/components/growth/PerfKpis';
 import LeadTrendChart from '@/components/growth/LeadTrendChart';
 import GuideLeadsChart from '@/components/growth/GuideLeadsChart';
+import GuideCategoryChart from '@/components/growth/GuideCategoryChart';
 import CampaignTable from '@/components/growth/CampaignTable';
 import OutreachTable from '@/components/growth/OutreachTable';
 
@@ -42,9 +43,10 @@ export default function MarketingPerformance() {
           <PerfKpis totals={data.totals} />
           <LeadTrendChart daily={data.daily} />
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            <GuideCategoryChart rows={data.by_guide} />
             <GuideLeadsChart rows={data.by_guide} />
-            <CampaignTable rows={data.by_campaign} />
           </div>
+          <CampaignTable rows={data.by_campaign} />
           <OutreachTable rows={data.outreach} />
         </>
       )}
