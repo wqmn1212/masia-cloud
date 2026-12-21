@@ -143,11 +143,14 @@ export default async function (req) {
 
     // 문의자 안내 (미등록 주소는 플랜/도메인 조건에 따라 미발송 가능) — 접속지·전체 발송 한도 안에서만
     try {
+      const guide = lead.utm_source === 'guide' && lead.utm_campaign
+        ? (await svc.entities.GuideArticle.filter({ slug: lead.utm_campaign, status: 'published' }, '-published_at', 1))[0]
+        : null;
       if (await allowPublicMail(svc, req, 'inquiry', email)) await svc.integrations.Core.SendEmail({
         to: email,
         from_name: 'AEGIS',
         subject: lang === 'en' ? 'We received your request — AEGIS' : lang === 'zh' ? '已收到您的询价 — AEGIS' : '문의가 접수되었습니다 — AEGIS',
-        body: inquiryReceivedEmail(lang, { company: lead.company, typeLabel, categories, quantity: lead.quantity, attachments: attachments.length }),
+        body: inquiryReceivedEmail(lang, { company: lead.company, typeLabel, categories, quantity: lead.quantity, attachments: attachments.length, guideTitle: guide?.title }),
       });
     } catch (_e) { /* 미등록 주소 발송 실패 허용 */ }
 

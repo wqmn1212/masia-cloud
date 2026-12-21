@@ -1,7 +1,7 @@
 import { emailLayout, p, facts, esc, steps, heading, strong } from './emailLayout.ts';
 
 // 문의자 접수 확인 메일 (한·영·중) — 공통 메일 틀
-export function inquiryReceivedEmail(lang: string, d: { company: string; typeLabel: string; categories: string[]; quantity: string; attachments: number }) {
+export function inquiryReceivedEmail(lang: string, d: { company: string; typeLabel: string; categories: string[]; quantity: string; attachments: number; guideTitle?: string }) {
   const L = lang === 'en' || lang === 'zh' ? lang : 'ko';
   const t = {
     ko: { kind: '문의 접수', eyebrow: '접수 완료', title: '제조 문의가 접수되었습니다', pre: '영업일 기준 1일 안에 담당자가 회신드립니다',
@@ -20,6 +20,13 @@ export function inquiryReceivedEmail(lang: string, d: { company: string; typeLab
       next: '接下来的流程', steps: [['负责人审核与回复', '确认规格并询问需要补充的信息'], ['广东工厂确认', '寻找合适的工厂，确认可行性并获取报价'], ['报价与日程', '在 AEGIS Cloud 中一起查看报价和进度']],
       foot: '本邮件为询价确认自动邮件。如需补充信息，请回复负责人的邮件。' },
   }[L];
+  // 제조 가이드 문의 버튼으로 들어온 경우: 어떤 글을 보고 문의했는지 감사 인사에 넣는다
+  const g = d.guideTitle ? esc(d.guideTitle) : '';
+  const guideLine = !g ? '' : p({
+    ko: `‘${g}’ 가이드를 읽고 문의해 주셔서 감사합니다. 글에서 다룬 내용을 바탕으로 담당자가 직접 연락드리겠습니다.`,
+    en: `Thank you for reaching out after reading our guide “${g}”. A team member will contact you directly, building on what the guide covers.`,
+    zh: `感谢您阅读《${g}》指南后与我们联系。负责人将根据指南内容直接与您联系。`,
+  }[L]);
   return emailLayout({ lang: L, kind: t.kind, eyebrow: t.eyebrow, title: t.title, preheader: t.pre, footNote: t.foot,
-    body: p(t.lead) + facts(t.rows.map(([k, v]) => [k, esc(v)] as [string, string])) + heading(t.next) + steps(t.steps as [string, string][]) });
+    body: guideLine + p(t.lead) + facts(t.rows.map(([k, v]) => [k, esc(v)] as [string, string])) + heading(t.next) + steps(t.steps as [string, string][]) });
 }
