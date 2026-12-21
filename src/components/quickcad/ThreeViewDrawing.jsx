@@ -196,7 +196,7 @@ export default function ThreeViewDrawing() {
               {unsupported && <p className="flex items-start gap-1.5 rounded-lg bg-warning/10 px-3 py-2 text-caption"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />아직 못 그리는 부분: {unsupported} — 이 부분은 도면에 들어가지 않습니다.</p>}
               <div className="max-h-[360px] overflow-auto rounded-lg border">
                 <table className="w-full text-caption">
-                  <thead className="sticky top-0 bg-muted/60 text-left"><tr><th className="px-2 py-1.5">항목</th><th className="px-2 py-1.5">값 (mm)</th><th className="px-2 py-1.5">구분</th><th className="px-2 py-1.5">근거 · 계산식</th></tr></thead>
+                  <thead className="sticky top-0 z-10 bg-muted text-left"><tr><th className="px-2 py-1.5">항목</th><th className="px-2 py-1.5">값 (mm)</th><th className="px-2 py-1.5">구분</th><th className="px-2 py-1.5">근거 · 계산식</th></tr></thead>
                   <tbody>
                     {rows.map((r) => (
                       <tr key={r.key} className={`border-t ${r.status === 'unknown' ? 'bg-destructive/5' : ''}`}>
