@@ -8,8 +8,11 @@ import { linkCardAttachments } from '../../shared/privateAttachments.ts';
 // save    : preview 와 같은 과정을 서버에서 다시 거쳐 통과할 때만 비공개 DXF 로 저장한다. 수정본은 새 번호(R02…)로 쌓고 앞 번호는 그대로 둔다.
 //           시제품·태스크카드를 고르면 그 파일 목록에도 붙인다 (고객 비노출).
 // open    : 저장한 도면 기록 + 10분 DXF 주소
+// log     : 작업 기록 한 줄 쌓기 (채팅·화면·표·부품·되돌리기). 그 시점 상태를 통째로 남겨 언제든 불러온다. 고치거나 지우지 않는다.
 const MODEL = 'claude_opus_5_5';
-const ACTIONS = ['chat', 'preview', 'save', 'open'];
+const ACTIONS = ['chat', 'preview', 'save', 'open', 'log'];
+const LOG_KINDS = ['start', 'chat', 'screen', 'table', 'part', 'setting', 'restore'];
+const WORK_ID = /^w_[a-z0-9]{6,40}$/;
 const str = (v: unknown, n = 200) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 const cleanMessages = (list: unknown) => (Array.isArray(list) ? list : []).slice(-40)
   .map((m: any) => ({ role: m?.role === 'assistant' ? 'assistant' : 'user', text: str(m?.text, 1500) })).filter((m) => m.text);
@@ -35,6 +38,32 @@ export default async function (req: Request) {
       if (user.account_tier !== 'master' && rec.tenant_id !== user.tenant_id) return null;
       return rec;
     };
+
+    // 작업 기록: 같은 작업 묶음은 같은 팀 안에서만 이어 쓴다. 번호는 서버가 매긴다.
+    const appendLog = async (workId: string, entry: Record<string, unknown>) => {
+      const prev = await svc.entities.CadWorkLog.filter({ work_id: workId }, '-seq', 1).catch(() => []);
+      const last = prev[0];
+      if (last && user.account_tier !== 'master' && last.tenant_id !== user.tenant_id) return null;
+      const tenantId = last?.tenant_id || user.tenant_id;
+      if (!tenantId) return null;
+      return svc.entities.CadWorkLog.create({ tenant_id: tenantId, work_id: workId, seq: (last?.seq || 0) + 1, ...entry, created_by_name: by, created_by_email: user.email || '' });
+    };
+    const strList = (v: unknown, n: number) => (Array.isArray(v) ? v : []).slice(0, n).map((x) => str(x, 60)).filter(Boolean);
+
+    if (action === 'log') {
+      const workId = str(body.work_id, 50);
+      if (!WORK_ID.test(workId) || !LOG_KINDS.includes(body.kind)) return Response.json({ error: '잘못된 기록입니다.' }, { status: 400 });
+      const brief = cleanBrief(body.brief);
+      const rec = await appendLog(workId, {
+        kind: body.kind, title: brief.title, summary: str(body.summary, 300), said: str(body.said, 1500),
+        changes: (Array.isArray(body.changes) ? body.changes : []).slice(0, 60).map((c: any) => ({ key: str(c?.key, 60), label: str(c?.label, 80), from: str(String(c?.from ?? ''), 300), to: str(String(c?.to ?? ''), 300) })),
+        added: strList(body.added, 24), removed: strList(body.removed, 24),
+        brief, register: cleanRegister(body.register), messages: cleanMessages(body.messages),
+        restored_seq: Number.isFinite(Number(body.restored_seq)) && body.kind === 'restore' ? Number(body.restored_seq) : null,
+      });
+      if (!rec) return Response.json({ error: '이 작업 기록에 쓸 수 없습니다.' }, { status: 403 });
+      return Response.json({ log: rec });
+    }
 
     if (action === 'chat') {
       const messages = cleanMessages(body.messages);
@@ -84,6 +113,7 @@ export default async function (req: Request) {
         change_note: str(body.change_note, 300), projection: brief.projection, brief: { ...brief, title }, register,
         messages: cleanMessages(body.messages), check_report: made.report, diff,
         dxf_file_uri: up.file_uri, dxf_file_name: name, dxf_size: size,
+        work_id: WORK_ID.test(str(body.work_id, 50)) ? str(body.work_id, 50) : null,
         project_id: project?.id || null, card_id: card?.id || null, client_visible: false,
         created_by_name: by, created_by_email: user.email || '',
       });
@@ -105,7 +135,16 @@ export default async function (req: Request) {
         await linkCardAttachments(svc, { tenantId: card.tenant_id, cardId: card.id, attachments: [{ name, url: up.file_uri, size }], uploaderName: by, clientVisible: false })
           .catch(() => warnings.push('태스크카드 파일에 붙이지 못했습니다.'));
       }
-      return Response.json({ drawing: rec, dxf: made.dxf, report: made.report, warnings });
+      // 작업 기록에도 '저장' 한 줄 (실패해도 저장은 유지)
+      let log = null;
+      if (rec.work_id) {
+        log = await appendLog(rec.work_id, {
+          kind: 'save', title, summary: `${revLabel(rev)} 저장${body.change_note ? ` · ${str(body.change_note, 200)}` : ''}`, said: '', changes: [], added: [], removed: [],
+          brief: { ...brief, title }, register, messages: cleanMessages(body.messages), drawing_id: rec.id, drawing_rev: rev,
+        }).catch(() => null);
+        if (!log) warnings.push('작업 기록에 저장 줄을 남기지 못했습니다.');
+      }
+      return Response.json({ drawing: rec, dxf: made.dxf, report: made.report, warnings, log });
     }
 
     // open
