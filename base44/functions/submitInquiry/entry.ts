@@ -5,6 +5,7 @@ import { uploadPrivateAttachments, linkCardAttachments } from '../../shared/priv
 import { emailLayout, p, facts, esc, heading, textToHtml, button } from '../../shared/emailLayout.ts';
 import { inquiryReceivedEmail } from '../../shared/inquiryEmail.ts';
 import { allowPublicMail } from '../../shared/publicMailGuard.ts';
+import { createInquiryEvent } from '../../shared/inquiryCalendar.ts';
 
 // 랜딩 페이지 공개 문의 접수 — 비로그인 호출. 사용자 토큰을 신뢰하지 않고 서버가 tenant_id 를 결정한다.
 const REQUIRED = ['company', 'contact_name', 'phone', 'email'];
@@ -153,6 +154,12 @@ export default async function (req) {
         body: inquiryReceivedEmail(lang, { company: lead.company, typeLabel, categories, quantity: lead.quantity, attachments: attachments.length, guideTitle: guide?.title }),
       });
     } catch (_e) { /* 미등록 주소 발송 실패 허용 */ }
+
+    // 내 구글 캘린더에 문의 당일 종일 상담 일정 — 실패해도 접수는 막지 않음
+    try {
+      const ev = await createInquiryEvent(svc, lead, typeLabel);
+      await svc.entities.ManufacturingLead.update(lead.id, { calendar_event_id: ev.id, calendar_event_url: ev.url });
+    } catch (e) { console.error('calendar event failed', e?.message); }
 
     return Response.json({ ok: true, lead_id: lead.id });
   } catch (error) {
