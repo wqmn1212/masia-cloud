@@ -46,7 +46,8 @@
         "inbound",
         "lead_magnet",
         "meta_lead",
-        "other"
+        "other",
+        "solene_outreach"
       ],
       "default": "cold_email"
     },

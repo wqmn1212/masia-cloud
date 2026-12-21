@@ -15,6 +15,17 @@ export function captureFirstTouch() {
   }
 }
 
+// 사이트 안에서 누른 링크(예: 가이드의 문의 버튼)의 UTM 을 남긴다. 이미 외부 UTM 으로 들어왔으면 그대로 둔다.
+export function rememberTouch(utm) {
+  try {
+    const cur = getFirstTouch();
+    if (cur.utm_source) return;
+    sessionStorage.setItem(KEY, JSON.stringify({ landing_path: cur.landing_path || window.location.pathname, ...utm }));
+  } catch {
+    // 무시
+  }
+}
+
 export function getFirstTouch() {
   try {
     const v = JSON.parse(sessionStorage.getItem(KEY) || '{}');
