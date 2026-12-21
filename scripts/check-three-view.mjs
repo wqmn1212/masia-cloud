@@ -102,7 +102,7 @@ eq(T.produce(ed.brief, ed.register).ok, true);
 // ── 화면 편집: 끌기 → 치수 (뷰 방향 · 1각법 반전 · 범위 · 원통)
 const sp = speaker; const b3 = sp.features[2]; // 버튼3 윗면 x80 y40 Ø8
 eq(T.editKeys(sp, 'btn3'), ['btn3.x', 'btn3.y', 'btn3.d', 'btn3.protrude'], '버튼 편집 키 = 치수표 키');
-eq(T.editKeys(sp, 'body'), ['width', 'depth', 'height', 'corner_r'], '몸통 편집 키');
+eq(T.editKeys(sp, 'body'), ['width', 'depth', 'height', 'corner_r', 'split_z', 'wall'], '몸통 편집 키');
 ok(T.editKeys(sp, 'usb').every((k) => T.requiredKeys(sp).includes(k)), '사각 부품 편집 키도 치수표에 있음');
 eq(T.moveFeature(sp, b3, 'TOP', 10.2, 5.1), [{ key: 'btn3.x', value: 90 }, { key: 'btn3.y', value: 45 }], '3각법 평면도: 오른쪽·위 = X+·Y+, 0.5 단위');
 eq(T.moveFeature(sp, b3, 'FRONT', -3, 50), [{ key: 'btn3.x', value: 77 }], '정면도에서는 윗면 버튼 X 만');
@@ -163,6 +163,65 @@ ok(T.intakePrompt({ messages: [{ role: 'user', text: 'x' }], brief: null, regist
   ok(T.changeLine(c2).startsWith('LED 추가 · USB-C 삭제'), '한 줄 요약');
   eq(T.describeChanges(null, sp).changes, [], '처음 상태는 바뀐 값 없음');
   eq(T.describeChanges(sp, { ...sp, projection: 'first' }).changes, [{ key: 'projection', label: '투상법', from: '3각법', to: '1각법' }], '투상법 변경');
+}
+
+// 2단계: 상·하판 · 벽 두께 · 묶기·풀기·합치기·나누기
+{
+  const regOf = (b) => T.requiredKeys(b).map((key) => ({ key, label: T.keyLabel(b, key), value: 1, status: 'supplied', source: 't', formula: '' }));
+  const sp2 = T.cleanBrief({ ...sp, split_z: 25, wall: 2 });
+  eq([sp2.split_z, sp2.wall], [25, 2], '상·하판 높이 · 벽 두께');
+  ok(T.requiredKeys(sp2).includes('split_z') && T.requiredKeys(sp2).includes('wall'), '치수표에 필요한 값');
+  ok(!T.requiredKeys(sp).includes('split_z'), '나누지 않으면 필요 없음');
+  eq(T.keyLabel(sp2, 'split_z'), '상·하판 나누는 높이', '이름표');
+  const spReg = T.requiredKeys(sp2).map((key) => ({ key, label: '', value: 1, status: 'supplied', source: 't', formula: '' }));
+  const made2 = T.produce(sp2, spReg);
+  ok(made2.ok, '상·하판 나눈 도면 검사 통과');
+  ok(made2.report.checks.find((c) => c.id === 'split').ok, '나누는 선 검사');
+  eq(made2.placed.filter((r) => r.tag === 'split').length, 2, '정면도·측면도에 나누는 선');
+  ok(T.produce(sp, regOf(sp)).report.checks.find((c) => c.id === 'split').detail.includes('해당 없음'), '통짜 몸통은 해당 없음');
+  ok(T.validateBrief({ ...sp2, split_z: 40 }, spReg).errors.some((e) => e.includes('상·하판')), '높이보다 높으면 오류');
+  ok(T.validateBrief({ ...sp2, split_z: 1 }, spReg).errors.some((e) => e.includes('벽 안쪽')), '바닥 벽 안이면 오류');
+  ok(T.validateBrief({ ...sp2, wall: 20 }, spReg).errors.some((e) => e.includes('벽 두께')), '벽이 너무 두꺼움');
+  eq(T.shellOf(sp2, b3), 'upper', '윗면 부품 = 상판');
+  eq(T.shellOf(sp2, usb), 'lower', '뒷면 Z10 = 하판');
+  eq(T.shellOf(sp, b3), 'body', '나누지 않으면 몸통');
+  // AI 가 빠뜨린 값은 앞 상태를 잇는다
+  const g = T.groupFeatures(sp2, ['btn1', 'btn2', 'btn3'], '버튼 줄');
+  const ci2 = T.cleanIntake({ ...sp, groups: undefined, split_z: undefined, wall: undefined, register: [] }, g);
+  eq([ci2.brief.split_z, ci2.brief.wall, ci2.brief.groups.length], [25, 2, 1], 'AI 응답에 없으면 앞 상태 유지');
+  // 묶기
+  eq(g.groups, [{ id: 'g1', name: '버튼 줄', members: ['btn1', 'btn2', 'btn3'] }], '묶기');
+  eq(T.groupOf(g, 'btn2').id, 'g1', '어느 묶음인지');
+  eq(T.groupFeatures(g, ['btn3', 'usb']).groups.map((x) => x.members), [['btn1', 'btn2'], ['btn3', 'usb']], '다른 묶음으로 옮기면 앞 묶음에서 빠짐');
+  eq(T.ungroup(g, 'g1').groups, [], '풀기');
+  eq(T.renameGroup(g, 'g1', '조작부').groups[0].name, '조작부', '묶음 이름');
+  eq(T.cleanBrief({ ...sp, groups: [{ id: 'z', members: ['btn1', 'nope'] }] }).groups, [], '부품 1개짜리 묶음은 버림');
+  ok(T.describeChanges(sp2, g).changes.some((c) => c.label === '묶음' && c.to.startsWith('버튼 줄')), '변경 기록: 묶음');
+  // 묶음 끌기: 같은 거리, 끝에 닿으면 함께 멈춤
+  const members = g.features.filter((f) => g.groups[0].members.includes(f.id));
+  eq(T.moveGroup(g, members, { x: 10, y: 3 }).filter((c) => c.key.endsWith('.x')).map((c) => c.value), [50, 70, 90], '묶음 X 함께 +10');
+  eq(T.moveGroup(g, members, { x: 100 }).filter((c) => c.key.endsWith('.x')).map((c) => c.value), [76, 96, 116], '오른쪽 끝(116)에 닿으면 함께 멈춤');
+  eq(T.moveGroup(g, [b3, usb], { x: 5 }), [], '다른 면이 섞이면 못 끎');
+  eq(T.viewDelta({ ...sp, projection: 'first' }, 'TOP', 2, 3), { x: 2, y: -3 }, '1각법 평면도 끌기 방향');
+  // 합치기
+  const rs = regOf(sp);
+  const m = T.mergeFeatures(sp, rs, ['btn1', 'btn2', 'btn3']);
+  ok(m.ok, '합치기');
+  const mf = m.brief.features.find((f) => f.id === 'btn1');
+  eq([m.brief.features.length, mf.kind, mf.x, mf.w, mf.h, mf.protrude], [2, 'rect', 60, 48, 8, 1.5], '세 버튼을 덮는 네모 하나 (36~84)');
+  ok(!m.register.some((r) => r.key.startsWith('btn2.')) && m.register.find((r) => r.key === 'btn1.w').formula.includes('범위'), '치수표: 없어진 부품 줄 정리 · 근거');
+  ok(T.produce(m.brief, m.register).ok, '합친 뒤 도면 검사 통과');
+  eq(T.mergeFeatures(sp, rs, ['btn1', 'usb']).ok, false, '다른 면은 못 합침');
+  // 나누기
+  const sv = T.splitFeature(sp, rs, 'usb', 'u');
+  ok(sv.ok, '나누기');
+  const [u1, u2] = sv.brief.features.filter((f) => f.id.startsWith('usb'));
+  eq([u1.name, u1.x, u1.w, u2.id, u2.name, u2.x, u2.w], ['USB-C 1', 57.75, 4.5, 'usb_2', 'USB-C 2', 62.25, 4.5], 'USB 가로로 둘');
+  ok(T.produce(sv.brief, sv.register).ok, '나눈 뒤 도면 검사 통과');
+  eq(sv.register.find((r) => r.key === 'usb.w').formula, 'USB-C 가로 9 ÷ 2', '나누기 근거');
+  eq(T.splitFeature(sp, rs, 'btn1', 'u').ok, false, '둥근 부품은 못 나눔');
+  const gs = T.splitFeature(T.groupFeatures(sp, ['usb', 'btn1']), rs, 'usb', 'v');
+  ok(gs.brief.groups[0].members.includes('usb_2'), '묶음 안 부품을 나누면 둘 다 묶음에');
 }
 
 // ── AI 응답 다듬기
