@@ -586,3 +586,19 @@ export function movableAxes(b: Brief, f: Feature, view: string): Axis[] {
   const d = FACE_DEF[f.face];
   return [va.uAxis, va.vAxis].filter((ax) => (ax === d.u || ax === d.v) && featureRange(b, f, ax)[0] < featureRange(b, f, ax)[1]);
 }
+
+// ── 3D 편집 도우미 ──
+// 면 정보: 법선 축 · 바깥 방향 · 면 위 두 축 · 면이 놓인 좌표 (윗면 = 높이, 앞면 = 0 …)
+export function faceInfo(b: Brief, face: Face) {
+  const d = FACE_DEF[face];
+  return { n: d.n, out: d.out, u: d.u, v: d.v, at: surfaceAt(b, face) };
+}
+// 3D 에서 끈 만큼(모델 좌표 x·y·z 변화) 부품을 붙은 면 위에서만 옮긴다 — 법선 방향 움직임은 버리고, step 단위로 맞추고, 범위 안으로 넣는다
+export function moveOnFace(b: Brief, start: Feature, delta: Partial<Record<Axis, number>>, step = 0.5) {
+  const d = FACE_DEF[start.face];
+  return [d.u, d.v].map((ax) => {
+    const [lo, hi] = featureRange(b, start, ax);
+    const snapped = Math.round((start[ax] + (delta[ax] || 0)) / step) * step;
+    return { key: `${start.id}.${ax}`, value: r2(Math.min(hi, Math.max(lo, snapped))) };
+  });
+}

@@ -128,6 +128,14 @@ const cyl = T.cleanBrief({ shape: 'cylinder', width: 90, height: 160, features: 
 eq(T.moveFeature(cyl, cyl.features[0], 'FRONT', 20, -10), [{ key: 'pw.x', value: 45 }, { key: 'pw.z', value: 110 }], '원통 옆면 부품은 가운데 고정, 높이만');
 eq(T.movableAxes(cyl, cyl.features[0], 'FRONT'), ['z']);
 
+// 3D 끌기: 붙은 면 위 축만 움직이고 법선 방향은 버린다
+eq(T.faceInfo(sp, 'top'), { n: 'z', out: 1, u: 'x', v: 'y', at: 35 }, '윗면 정보');
+eq(T.faceInfo(sp, 'front').at, 0, '앞면은 y=0');
+eq(T.moveOnFace(sp, b3, { x: 10.2, y: 5.1, z: 7 }), [{ key: 'btn3.x', value: 90 }, { key: 'btn3.y', value: 45 }], '3D 윗면 끌기 (Z 무시)');
+eq(T.moveOnFace(sp, b3, { x: 100, y: -100 }), [{ key: 'btn3.x', value: 116 }, { key: 'btn3.y', value: 4 }], '3D 끌기 범위 제한');
+eq(T.moveOnFace(sp, usb, { x: -50, y: 30, z: 2 }).map((c) => c.value), [12.5, 12], '뒷면 USB: X 는 둥근 모서리 앞까지, Y(법선) 무시, Z 이동');
+eq(T.moveOnFace(cyl, cyl.features[0], { x: 20, z: -10 }), [{ key: 'pw.x', value: 45 }, { key: 'pw.z', value: 110 }], '원통 앞면: X 고정');
+
 // ── AI 응답 다듬기
 const ci = T.cleanIntake({ reply: '알겠습니다', question: '모서리 R 은 몇 mm 인가요?', shape: 'cylinder', width: '90', height: 160, features: [{ id: 'a b!', face: 'side', x: 'x' }, { id: 'a b!' }],
   register: [{ key: 'width', value: 90, status: 'supplied' }, { key: 'height', value: 'NaN', status: 'weird' }] });

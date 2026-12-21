@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Send, Loader2, AlertTriangle, CheckCircle2, Save, Download, GitBranch, RotateCcw, MessageSquare, Ruler, FileText, PenLine, ScanEye, X } from 'lucide-react';
+import { Send, Loader2, AlertTriangle, CheckCircle2, Save, Download, GitBranch, RotateCcw, MessageSquare, Ruler, FileText, PenLine, ScanEye, X, Box } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,6 +9,7 @@ import { errorText } from '@/lib/prototypeApi';
 import DxfCanvas from '@/components/cad2d/DxfCanvas';
 import parseDxf from '@/components/cad2d/dxf';
 import ThreeViewEditor from './ThreeViewEditor';
+const ThreeView3D = React.lazy(() => import('./ThreeView3D')); // three.js 는 3D 탭을 열 때만 불러온다
 import { produce, setValue, editKeys, keyLabel } from '../../../base44/shared/threeView.ts';
 
 // 채팅 도면 — 제품 외형 3면도 (서버: chatDrawing · base44/shared/threeView.ts)
@@ -46,6 +47,13 @@ class EditorBoundary extends React.Component {
   render() { return this.state.failed ? <p className="rounded-lg border p-4 text-caption text-muted-foreground">이 치수로는 그림을 그릴 수 없습니다. 오른쪽 검사 내용을 보고 값을 고쳐 주세요.</p> : this.props.children; }
 }
 const EditorSafe = (props) => <EditorBoundary brief={props.brief}><ThreeViewEditor {...props} /></EditorBoundary>;
+const View3DSafe = (props) => (
+  <EditorBoundary brief={props.brief}>
+    <React.Suspense fallback={<p className="flex h-[460px] items-center justify-center gap-1.5 rounded-lg border text-caption text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />3D 화면을 여는 중…</p>}>
+      <ThreeView3D {...props} />
+    </React.Suspense>
+  </EditorBoundary>
+);
 
 export default function ThreeViewDrawing() {
   const [messages, setMessages] = useState([]);
@@ -244,13 +252,16 @@ export default function ThreeViewDrawing() {
           <div className="flex flex-wrap items-center gap-2">
             <p className="flex-1 text-body font-bold">3. 도면 · 검사 결과 <span className="ml-1 text-caption font-normal text-muted-foreground">{brief.projection === 'first' ? '1각법: 평면도는 정면도 아래, 왼쪽에서 본 측면도는 오른쪽' : '3각법: 평면도는 정면도 위, 오른쪽에서 본 측면도는 오른쪽'}</span></p>
             <div className="flex rounded-lg border p-0.5" role="tablist" aria-label="도면 보기 방식">
-              <Button size="sm" variant={viewMode === 'edit' ? 'secondary' : 'ghost'} onClick={() => setViewMode('edit')} role="tab" aria-selected={viewMode === 'edit'}><PenLine className="h-3.5 w-3.5" />편집</Button>
+              <Button size="sm" variant={viewMode === 'edit' ? 'secondary' : 'ghost'} onClick={() => setViewMode('edit')} role="tab" aria-selected={viewMode === 'edit'}><PenLine className="h-3.5 w-3.5" />3면도 편집</Button>
+              <Button size="sm" variant={viewMode === '3d' ? 'secondary' : 'ghost'} onClick={() => setViewMode('3d')} role="tab" aria-selected={viewMode === '3d'}><Box className="h-3.5 w-3.5" />3D</Button>
               <Button size="sm" variant={viewMode === 'dxf' ? 'secondary' : 'ghost'} onClick={() => setViewMode('dxf')} disabled={!made.ok} role="tab" aria-selected={viewMode === 'dxf'}><ScanEye className="h-3.5 w-3.5" />DXF 보기</Button>
             </div>
           </div>
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
             <div className="min-w-0">
-              {viewMode === 'edit' || !made.ok
+              {viewMode === '3d'
+                ? <View3DSafe brief={draft || brief} selected={selected} onSelect={setSelected} onDrag={onDrag} onDrop={onDrop} />
+                : viewMode === 'edit' || !made.ok
                 ? <EditorSafe brief={draft || brief} selected={selected} onSelect={setSelected} onDrag={onDrag} onDrop={onDrop} />
                 : <div className="min-h-[320px] rounded-lg border bg-white text-black">{drawing ? <DxfCanvas drawing={drawing} /> : <p className="p-4 text-caption">미리보기를 그리지 못했습니다. 파일은 정상일 수 있습니다.</p>}</div>}
             </div>
