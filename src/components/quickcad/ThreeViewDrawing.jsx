@@ -1,0 +1,279 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Send, Loader2, AlertTriangle, CheckCircle2, Eye, Save, Download, GitBranch, RotateCcw, MessageSquare, Ruler, FileText } from 'lucide-react';
+import { base44 } from '@/api/base44Client';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { toast } from '@/components/ui/use-toast';
+import { errorText } from '@/lib/prototypeApi';
+import DxfCanvas from '@/components/cad2d/DxfCanvas';
+import parseDxf from '@/components/cad2d/dxf';
+
+// 채팅 도면 — 제품 외형 3면도 (서버: chatDrawing · base44/shared/threeView.ts)
+// AI 는 치수표만 정리하고, 도면 좌표·검사·DXF 는 서버 코드가 만든다. 모르는 치수가 있으면 그리지 않는다.
+// 저장은 항상 새 번호(R01, R02…)로 쌓이고 앞 번호는 그대로 남는다.
+
+const EXAMPLES = [
+  '블루투스 스피커. 폭 120, 깊이 80, 높이 35 mm, 위에서 본 모서리 R8. 윗면 가운데 줄(앞에서 40)에 지름 8 버튼 3개를 X 40·60·80 에, 1.5 mm 돌출. 뒷면 가운데 바닥에서 10 높이에 USB-C 9×3.5 구멍 깊이 6',
+  '원통형 가습기 지름 90, 높이 160. 윗면 가운데 분무구 지름 20 깊이 5. 앞면 높이 120 에 전원 버튼 지름 10, 2 mm 돌출',
+];
+const STATUS = { supplied: ['받은 값', 'bg-success/10 text-success-text'], derived: ['계산', 'bg-primary/10 text-primary'], unknown: ['모름', 'bg-destructive/10 text-destructive'] };
+const FACE = { top: '윗면', bottom: '바닥면', front: '앞면', back: '뒷면', left: '왼쪽면', right: '오른쪽면' };
+const rev = (n) => `R${String(n || 1).padStart(2, '0')}`;
+const r2 = (v) => Math.round(v * 100) / 100;
+const call = async (payload) => (await base44.functions.invoke('chatDrawing', payload)).data;
+const detail = (e) => e?.response?.data?.errors || [];
+
+// 표에서 값을 고치면 형상 값과 치수표를 같이 바꾸고 '직접 입력'으로 남긴다 (서버 setValue 와 같은 규칙)
+function setValue(brief, register, key, value) {
+  const b = JSON.parse(JSON.stringify(brief));
+  const v = r2(value);
+  if (['width', 'depth', 'height', 'corner_r'].includes(key)) b[key] = v;
+  else { const [id, k] = key.split('.'); const f = b.features.find((x) => x.id === id); if (f) f[k] = v; }
+  if (b.shape === 'cylinder') b.depth = b.width;
+  const old = register.find((r) => r.key === key);
+  const label = old?.label || requiredRows(b).find(([k]) => k === key)?.[1] || key;
+  return { brief: b, register: [...register.filter((r) => r.key !== key), { key, label, value: v, status: 'supplied', source: '직접 입력', formula: '' }] };
+}
+
+// 그리는 데 꼭 필요한 값 (서버 threeView.ts requiredKeys · keyLabel 과 같다) — 치수표에 없으면 '모름' 줄로 보여 준다
+const FACE_AXES = { top: ['x', 'y'], bottom: ['x', 'y'], front: ['x', 'z'], back: ['x', 'z'], left: ['y', 'z'], right: ['y', 'z'] };
+const PART = { x: 'X 위치', y: 'Y 위치', z: 'Z 위치', d: '지름', w: '가로', h: '세로', protrude: '돌출(+)/깊이(−)' };
+function requiredRows(b) {
+  const rows = [['width', b.shape === 'cylinder' ? '지름' : '폭'], ['height', '높이']];
+  if (b.shape === 'box') rows.push(['depth', '깊이'], ['corner_r', '모서리 R']);
+  for (const f of b.features || []) for (const k of [...FACE_AXES[f.face], ...(f.kind === 'round' ? ['d'] : ['w', 'h']), 'protrude']) rows.push([`${f.id}.${k}`, `${f.name} ${PART[k]}`]);
+  return rows;
+}
+
+export default function ThreeViewDrawing() {
+  const [messages, setMessages] = useState([]);
+  const [text, setText] = useState('');
+  const [brief, setBrief] = useState(null);
+  const [register, setRegister] = useState([]);
+  const [question, setQuestion] = useState('');
+  const [unsupported, setUnsupported] = useState('');
+  const [errors, setErrors] = useState([]);
+  const [preview, setPreview] = useState(null);
+  const [busy, setBusy] = useState('');
+  const [base, setBase] = useState(null);
+  const [changeNote, setChangeNote] = useState('');
+  const [projectId, setProjectId] = useState('');
+  const [cardId, setCardId] = useState('');
+  const [projects, setProjects] = useState([]);
+  const [cards, setCards] = useState([]);
+  const [saved, setSaved] = useState([]);
+  const endRef = useRef(null);
+
+  const loadSaved = () => base44.entities.CadDrawing.list('-created_date', 30).then(setSaved).catch(() => setSaved([]));
+  useEffect(() => {
+    loadSaved();
+    base44.entities.ProtoProject.list('-updated_date', 60).then(setProjects).catch(() => {});
+    base44.entities.TaskCard.list('-updated_date', 80).then(setCards).catch(() => {});
+  }, []);
+  useEffect(() => { endRef.current?.scrollIntoView({ block: 'nearest' }); }, [messages.length]);
+
+  const drawing = useMemo(() => {
+    if (!preview?.dxf) return null;
+    try { return parseDxf(new TextEncoder().encode(preview.dxf)); } catch { return null; }
+  }, [preview]);
+  const rows = useMemo(() => {
+    if (!brief) return [];
+    const have = new Map(register.map((r) => [r.key, r]));
+    const need = requiredRows(brief).map(([key, label]) => have.get(key) || { key, label, value: null, status: 'unknown', source: '치수표에 없음', formula: '' });
+    const needKeys = new Set(need.map((r) => r.key));
+    return [...need, ...register.filter((r) => !needKeys.has(r.key))].sort((a, b) => Number(b.status === 'unknown') - Number(a.status === 'unknown'));
+  }, [brief, register]);
+  const unknownCount = rows.filter((r) => r.status === 'unknown').length;
+  const changed = () => { setPreview(null); setErrors([]); };
+
+  const send = async (msg) => {
+    const t = (msg ?? text).trim();
+    if (!t || busy) return;
+    const next = [...messages, { role: 'user', text: t }];
+    setMessages(next); setText(''); setBusy('chat'); changed();
+    try {
+      const res = await call({ action: 'chat', messages: next, brief, register });
+      setBrief(res.brief); setRegister(res.register); setQuestion(res.question); setUnsupported(res.unsupported); setErrors(res.errors || []);
+      const reply = [res.reply, res.question && `❓ ${res.question}`, res.unsupported && `⚠ 아직 못 그리는 부분: ${res.unsupported}`].filter(Boolean).join('\n');
+      setMessages([...next, { role: 'assistant', text: reply || '정리했습니다.' }]);
+    } catch (e) {
+      setMessages(next);
+      toast({ title: '정리하지 못했습니다', description: errorText(e), variant: 'destructive' });
+    } finally { setBusy(''); }
+  };
+
+  const edit = (key, value) => {
+    if (!brief || value === '' || !Number.isFinite(Number(value))) return;
+    const out = setValue(brief, register, key, Number(value));
+    setBrief(out.brief); setRegister(out.register); changed();
+  };
+  const setBriefField = (k, v) => { setBrief((b) => ({ ...b, [k]: v, ...(k === 'shape' && v === 'cylinder' ? { depth: b.width, corner_r: 0 } : {}) })); changed(); };
+
+  const runPreview = async () => {
+    setBusy('preview'); setErrors([]);
+    try { setPreview(await call({ action: 'preview', brief, register })); }
+    catch (e) { setPreview(null); setErrors(detail(e).length ? detail(e) : [errorText(e)]); }
+    finally { setBusy(''); }
+  };
+
+  const save = async () => {
+    setBusy('save');
+    try {
+      const res = await call({ action: 'save', brief, register, messages, title: brief.title, based_on_id: base?.id || null, change_note: changeNote, project_id: projectId || null, card_id: cardId || null });
+      toast({ title: `${rev(res.drawing.rev)} 저장했습니다`, description: res.warnings?.length ? res.warnings.join(' ') : res.drawing.dxf_file_name });
+      setPreview({ dxf: res.dxf, report: res.report });
+      setBase(res.drawing); setChangeNote('');
+      loadSaved();
+    } catch (e) { setErrors(detail(e).length ? detail(e) : [errorText(e)]); toast({ title: '저장하지 못했습니다', description: errorText(e), variant: 'destructive' }); }
+    finally { setBusy(''); }
+  };
+
+  const download = async (d) => {
+    try {
+      const { url } = await call({ action: 'open', id: d.id });
+      const blob = await (await fetch(url)).blob();
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = d.dxf_file_name || 'drawing.dxf'; a.click(); URL.revokeObjectURL(a.href);
+    } catch (e) { toast({ title: '파일을 열지 못했습니다', description: errorText(e), variant: 'destructive' }); }
+  };
+  const revise = (d) => {
+    setBase(d); setBrief(d.brief); setRegister(d.register || []); setMessages(d.messages || []);
+    setQuestion(''); setUnsupported(''); setErrors([]); setPreview(null); setChangeNote('');
+    setProjectId(d.project_id || ''); setCardId(d.card_id || '');
+    toast({ title: `${d.title} ${rev(d.rev)} 를 불러왔습니다`, description: '고친 뒤 저장하면 새 번호로 쌓입니다.' });
+  };
+  const reset = () => { setMessages([]); setBrief(null); setRegister([]); setQuestion(''); setUnsupported(''); setErrors([]); setPreview(null); setBase(null); setChangeNote(''); setProjectId(''); setCardId(''); };
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+        {/* 채팅 */}
+        <section className="flex min-h-[520px] flex-col rounded-xl border bg-card">
+          <div className="flex items-center gap-2 border-b px-4 py-3">
+            <MessageSquare className="h-4 w-4 text-primary" />
+            <p className="flex-1 text-body font-bold">1. 채팅으로 치수 정리</p>
+            {(messages.length > 0 || base) && <Button variant="ghost" size="sm" onClick={reset} disabled={!!busy}><RotateCcw className="h-4 w-4" />새 도면</Button>}
+          </div>
+          <div className="flex-1 space-y-2 overflow-y-auto px-4 py-3" aria-live="polite">
+            {!messages.length && (
+              <div className="space-y-2 text-caption text-muted-foreground">
+                <p>제품 크기 · 모서리 R · 버튼·포트 위치를 문장으로 적어 주세요. 모르는 치수는 AI 가 하나씩 묻고, <b>추측해서 채우지 않습니다</b>.</p>
+                <p>좌표 기준: 왼쪽·앞·바닥 모서리 = 0. X 폭(왼→오) · Y 깊이(앞→뒤) · Z 높이(아래→위).</p>
+                {EXAMPLES.map((ex) => <button key={ex} type="button" onClick={() => setText(ex)} className="block w-full rounded-lg border px-3 py-2 text-left text-micro hover:border-primary/50 hover:text-foreground">{ex}</button>)}
+              </div>
+            )}
+            {messages.map((m, i) => (
+              <div key={i} className={`max-w-[92%] whitespace-pre-wrap rounded-xl px-3 py-2 text-caption ${m.role === 'user' ? 'ml-auto bg-primary text-primary-foreground' : 'bg-muted'}`}>{m.text}</div>
+            ))}
+            {busy === 'chat' && <p className="flex items-center gap-1.5 text-caption text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" />치수표를 정리하는 중… (20~40초)</p>}
+            <div ref={endRef} />
+          </div>
+          <div className="space-y-2 border-t p-3">
+            {question && <p className="rounded-lg bg-warning/10 px-3 py-2 text-caption"><b>먼저 알려 주세요:</b> {question}</p>}
+            <div className="flex gap-2">
+              <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={1500} placeholder={brief ? '답하거나 고칠 내용을 적어 주세요 (예: 모서리 R 은 6)' : '예: 폭 120 깊이 80 높이 35 스피커…'} aria-label="채팅 입력"
+                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
+              <Button onClick={() => send()} disabled={!!busy || !text.trim()} className="self-end" aria-label="보내기">{busy === 'chat' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</Button>
+            </div>
+          </div>
+        </section>
+
+        {/* 치수표 */}
+        <section className="space-y-3 rounded-xl border bg-card p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Ruler className="h-4 w-4 text-primary" />
+            <p className="flex-1 text-body font-bold">2. 치수표 확인 {base && <span className="ml-1 text-caption font-normal text-muted-foreground">{base.title} {rev(base.rev)} 을 고치는 중 → 저장하면 새 번호</span>}</p>
+          </div>
+          {!brief ? <p className="text-caption text-muted-foreground">채팅을 보내면 여기에 치수표가 만들어집니다.</p> : (
+            <>
+              <div className="flex flex-wrap items-end gap-3 text-caption">
+                <label className="space-y-1"><span className="font-medium">도면 이름</span><Input value={brief.title} onChange={(e) => setBriefField('title', e.target.value)} maxLength={80} className="h-8 w-56" /></label>
+                <label className="space-y-1"><span className="font-medium">몸통</span>
+                  <select value={brief.shape} onChange={(e) => setBriefField('shape', e.target.value)} className="block h-8 rounded-md border bg-background px-2"><option value="box">사각 (모서리 R)</option><option value="cylinder">원통 (세운 형태)</option></select></label>
+                <label className="space-y-1"><span className="font-medium">투상법</span>
+                  <select value={brief.projection} onChange={(e) => setBriefField('projection', e.target.value)} className="block h-8 rounded-md border bg-background px-2"><option value="third">3각법 (KS · 국내)</option><option value="first">1각법 (GB · 중국 공장)</option></select></label>
+              </div>
+              {unsupported && <p className="flex items-start gap-1.5 rounded-lg bg-warning/10 px-3 py-2 text-caption"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />아직 못 그리는 부분: {unsupported} — 이 부분은 도면에 들어가지 않습니다.</p>}
+              <div className="max-h-[360px] overflow-auto rounded-lg border">
+                <table className="w-full text-caption">
+                  <thead className="sticky top-0 bg-muted/60 text-left"><tr><th className="px-2 py-1.5">항목</th><th className="px-2 py-1.5">값 (mm)</th><th className="px-2 py-1.5">구분</th><th className="px-2 py-1.5">근거 · 계산식</th></tr></thead>
+                  <tbody>
+                    {rows.map((r) => (
+                      <tr key={r.key} className={`border-t ${r.status === 'unknown' ? 'bg-destructive/5' : ''}`}>
+                        <td className="px-2 py-1"><span className="font-medium">{r.label || r.key}</span><span className="ml-1 text-micro text-muted-foreground">{r.key}</span></td>
+                        <td className="px-2 py-1"><Input key={`${r.key}-${r.value}`} type="number" step="0.1" defaultValue={r.status === 'unknown' ? '' : r.value ?? ''} placeholder="입력" onBlur={(e) => { const v = e.target.value; if (v !== '' && (Number(v) !== r.value || r.status === 'unknown')) edit(r.key, v); }} className="h-7 w-24 tabular-nums" aria-label={`${r.label || r.key} 값`} /></td>
+                        <td className="px-2 py-1"><span className={`rounded-full px-2 py-0.5 text-micro ${STATUS[r.status]?.[1] || ''}`}>{STATUS[r.status]?.[0] || r.status}</span></td>
+                        <td className="px-2 py-1 text-muted-foreground">{[r.source, r.formula].filter(Boolean).join(' · ')}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {brief.features?.length > 0 && (
+                <p className="text-micro text-muted-foreground">부품: {brief.features.map((f) => `${f.name}(${FACE[f.face]}, ${f.kind === 'round' ? `Ø${f.d}` : `${f.w}×${f.h}`}${f.protrude > 0 ? ` +${f.protrude}` : f.protrude < 0 ? ` 깊이 ${-f.protrude}` : ''})`).join(' · ')}</p>
+              )}
+              {errors.length > 0 && (
+                <ul className="space-y-0.5 rounded-lg bg-destructive/5 px-3 py-2 text-caption text-destructive">
+                  {errors.slice(0, 10).map((e) => <li key={e} className="flex items-start gap-1.5"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{e}</li>)}
+                </ul>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <Button onClick={runPreview} disabled={!!busy || unknownCount > 0}>{busy === 'preview' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Eye className="h-4 w-4" />}3면도 만들고 검사</Button>
+                {unknownCount > 0 && <span className="text-caption text-destructive">모르는 치수 {unknownCount}개를 먼저 채워 주세요</span>}
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+
+      {/* 미리보기 · 검사 · 저장 */}
+      {preview && (
+        <section className="space-y-3 rounded-xl border bg-card p-4">
+          <p className="text-body font-bold">3. 도면 · 검사 결과 <span className="ml-1 text-caption font-normal text-muted-foreground">{brief.projection === 'first' ? '1각법: 평면도는 정면도 아래, 왼쪽에서 본 측면도는 오른쪽' : '3각법: 평면도는 정면도 위, 오른쪽에서 본 측면도는 오른쪽'}</span></p>
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+            <div className="min-h-[320px] rounded-lg border bg-white text-black">{drawing ? <DxfCanvas drawing={drawing} /> : <p className="p-4 text-caption">미리보기를 그리지 못했습니다. 파일은 정상일 수 있습니다.</p>}</div>
+            <div className="space-y-2 text-caption">
+              <p className={`flex items-center gap-1.5 font-semibold ${preview.report.status === 'PASS' ? 'text-success-text' : 'text-destructive'}`}>
+                {preview.report.status === 'PASS' ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
+                코드 검사 {preview.report.status === 'PASS' ? '통과' : '보류'} · 선 {preview.report.counts.lines} · 원 {preview.report.counts.circles} · 호 {preview.report.counts.arcs}
+              </p>
+              <ul className="space-y-1">
+                {preview.report.checks.map((c) => <li key={c.id} className="flex items-start gap-1.5">{c.ok ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success-text" /> : <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />}<span><b>{c.label}</b> — {c.detail}</span></li>)}
+              </ul>
+              {preview.report.round_trip && <p className="text-muted-foreground">DXF 다시 읽기: 쓴 {preview.report.round_trip.written} = 읽은 {preview.report.round_trip.read} · {preview.report.round_trip.version} · 단위 mm</p>}
+              <p className="flex items-start gap-1.5 text-muted-foreground"><FileText className="mt-0.5 h-3.5 w-3.5 shrink-0" />검토용 외형도입니다. 치수선·공차·재질 표기는 없고, AutoCAD 에서 연 확인과 설계 판단은 담당자가 합니다.</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-end gap-2 rounded-lg border p-3">
+            <label className="space-y-1 text-caption"><span className="font-medium">시제품에 붙이기 (선택)</span>
+              <select value={projectId} onChange={(e) => setProjectId(e.target.value)} className="block h-9 w-56 rounded-md border bg-background px-2"><option value="">붙이지 않음</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
+            <label className="space-y-1 text-caption"><span className="font-medium">태스크카드에 붙이기 (선택)</span>
+              <select value={cardId} onChange={(e) => setCardId(e.target.value)} className="block h-9 w-56 rounded-md border bg-background px-2"><option value="">붙이지 않음</option>{cards.map((c) => <option key={c.id} value={c.id}>{[c.client_name, c.title].filter(Boolean).join(' · ')}</option>)}</select></label>
+            {base && <label className="space-y-1 text-caption"><span className="font-medium">바꾼 내용</span><Input value={changeNote} onChange={(e) => setChangeNote(e.target.value)} maxLength={300} className="h-9 w-64" placeholder="예: 버튼 3 을 10 mm 오른쪽으로" /></label>}
+            <Button onClick={save} disabled={!!busy || preview.report.status !== 'PASS'}>{busy === 'save' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{base ? `새 번호로 저장 (${base.title} 다음 번호)` : 'R01 로 저장'}</Button>
+            <span className="text-micro text-muted-foreground">고객 화면에는 보이지 않습니다. 앞 번호는 지우지 않고 남깁니다.</span>
+          </div>
+        </section>
+      )}
+
+      {/* 저장한 도면 */}
+      <section className="space-y-2 rounded-xl border bg-card p-4">
+        <p className="text-body font-bold">저장한 3면도 <span className="ml-1 text-caption font-normal text-muted-foreground">최근 30개</span></p>
+        {!saved.length ? <p className="text-caption text-muted-foreground">아직 없습니다.</p> : (
+          <ul className="divide-y text-caption">
+            {saved.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center gap-2 py-2">
+                <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-micro">{rev(d.rev)}</span>
+                <span className="min-w-0 flex-1 truncate font-medium">{d.title}</span>
+                <span className="text-muted-foreground">{d.projection === 'first' ? '1각법' : '3각법'} · {d.check_report?.counts?.total ?? '-'}개 · {(d.created_date || '').slice(0, 10)} · {d.created_by_name}</span>
+                {d.change_note && <span className="w-full text-micro text-muted-foreground">바꾼 내용: {d.change_note}{d.diff?.values?.length ? ` (값 ${d.diff.values.length}개 · 도형 +${d.diff.added} −${d.diff.removed})` : ''}</span>}
+                <Button variant="outline" size="sm" onClick={() => download(d)}><Download className="h-3.5 w-3.5" />DXF</Button>
+                <Button variant="outline" size="sm" onClick={() => revise(d)} disabled={!!busy}><GitBranch className="h-3.5 w-3.5" />고쳐서 새 번호</Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

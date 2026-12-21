@@ -1,0 +1,169 @@
+{
+  "name": "CadDrawing",
+  "type": "object",
+  "description": "채팅 도면 (1단계: 제품 외형 3면도). chatDrawing 함수만 만든다 (화면은 읽기만). 수정은 덮어쓰지 않고 새 번호(R02…)로 쌓는다",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "팀 ID (데이터 격리 키)"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "three_view"
+      ],
+      "default": "three_view",
+      "description": "도면 종류"
+    },
+    "title": {
+      "type": "string",
+      "description": "도면 이름"
+    },
+    "rev": {
+      "type": "number",
+      "description": "수정 번호 1, 2, 3… (화면 표시는 R01, R02)"
+    },
+    "root_id": {
+      "type": "string",
+      "description": "첫 번호(R01) 기록 ID — 같은 도면의 수정본 묶음"
+    },
+    "based_on_id": {
+      "type": "string",
+      "description": "바로 앞 번호 기록 ID (R01 이면 빈 값)"
+    },
+    "change_note": {
+      "type": "string",
+      "description": "이번 번호에서 바꾼 내용"
+    },
+    "projection": {
+      "type": "string",
+      "enum": [
+        "third",
+        "first"
+      ],
+      "description": "third = 3각법(KS), first = 1각법(GB)"
+    },
+    "brief": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "형상 값 {shape, width, depth, height, corner_r, projection, features[]} — 좌표는 이것에서 코드로 다시 만든다"
+    },
+    "register": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "description": "치수표 [{key,label,value,status(supplied|derived|unknown),source,formula}]"
+    },
+    "messages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "description": "채팅 기록 [{role,text}] (최근 40개)"
+    },
+    "check_report": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "코드 검사 결과 {status, checks[], counts, round_trip, offsets, gap}"
+    },
+    "diff": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "앞 번호와 차이 {values:[{key,from,to}], added, removed, kept}"
+    },
+    "dxf_file_uri": {
+      "type": "string",
+      "description": "비공개 DXF 파일 uri (열 때는 chatDrawing open 으로 10분 주소)"
+    },
+    "dxf_file_name": {
+      "type": "string",
+      "description": "DXF 파일 이름"
+    },
+    "dxf_size": {
+      "type": "number",
+      "description": "바이트"
+    },
+    "project_id": {
+      "type": "string",
+      "description": "연결한 시제품 ID (선택)"
+    },
+    "project_file_id": {
+      "type": "string",
+      "description": "시제품 파일 목록에 붙인 파일 ID"
+    },
+    "card_id": {
+      "type": "string",
+      "description": "연결한 태스크카드 ID (선택)"
+    },
+    "client_visible": {
+      "type": "boolean",
+      "default": false,
+      "description": "고객 포털 노출 (1단계는 항상 false)"
+    },
+    "created_by_name": {
+      "type": "string",
+      "description": "만든 사람"
+    },
+    "created_by_email": {
+      "type": "string",
+      "description": "만든 사람 이메일"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "title",
+    "rev",
+    "brief",
+    "dxf_file_uri"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "data.account_tier": "master"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.account_tier": "master"
+          }
+        },
+        {
+          "$and": [
+            {
+              "data.tenant_id": "{{user.data.tenant_id}}"
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "data.account_tier": "service"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.account_tier": "sub"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "data.account_tier": "master"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "data.account_tier": "master"
+      }
+    }
+  }
+}

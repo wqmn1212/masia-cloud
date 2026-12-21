@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Wand2, ImagePlus, PenLine, Sparkles, Loader2, X, AlertTriangle, Ruler, Info, Save, RotateCcw, ListChecks } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
@@ -14,13 +14,40 @@ import { designFrom, moldDesignOf, checkProgram, imageInput, BASIS_LABEL, QUICK_
 import SketchPad from '@/components/quickcad/SketchPad';
 import DimOverlay from '@/components/quickcad/DimOverlay';
 import MoldDesignStep from '@/components/prototype/develop/MoldDesignStep';
+import ThreeViewDrawing from '@/components/quickcad/ThreeViewDrawing';
 
 const MAX_IMAGES = 4;
 const EXAMPLES = ['길이 100, 폭 60, 두께 22 mm 충전식 손난로. 위·아래 케이스, 윗면 버튼 1개, 끝에 USB-C', '지름 90, 높이 160 원통형 가습기. 윗뚜껑에 분무구, 앞에 버튼 2개', '폭 120 깊이 80 높이 35 둥근 사각 블루투스 스피커, 윗면 버튼 3개'];
 const stamp = () => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`; };
 
-// 바로 설계 (미팅용): 사진·손그림·문장 → AI 가 형태·치수를 잡고 → 사진 위 치수선으로 잰 값 확인 → 3D·STEP·금형 점검 → 새 시제품으로 저장
+// 바로 설계 탭: 3D 설계(사진·손그림·문장 → STEP) / 3면도 도면(채팅 → DXF)
 export default function QuickCad() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'three-view' ? 'three-view' : '3d';
+  const tabs = [['3d', '3D 설계 (STEP)'], ['three-view', '3면도 도면 (DXF)']];
+  return (
+    <div className="mx-auto max-w-[1500px] space-y-4 p-4 md:p-6">
+      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="바로 설계 종류">
+        {tabs.map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setParams(k === '3d' ? {} : { tab: k }, { replace: true })}
+            className={`rounded-full border px-4 py-1.5 text-label ${tab === k ? 'border-foreground bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'}`}>{l}</button>
+        ))}
+      </div>
+      {tab === '3d' ? <QuickCad3D /> : (
+        <>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">3면도 도면</h1>
+            <p className="text-caption text-muted-foreground">채팅으로 치수를 정리하면 정면도 · 평면도 · 측면도를 만들어 코드로 검사하고, AutoCAD 에서 여는 DXF 로 저장합니다</p>
+          </div>
+          <ThreeViewDrawing />
+        </>
+      )}
+    </div>
+  );
+}
+
+// 바로 설계 (미팅용): 사진·손그림·문장 → AI 가 형태·치수를 잡고 → 사진 위 치수선으로 잰 값 확인 → 3D·STEP·금형 점검 → 새 시제품으로 저장
+function QuickCad3D() {
   const { user } = useAuth();
   const nav = useNavigate();
   const [images, setImages] = useState([]);
@@ -115,7 +142,7 @@ export default function QuickCad() {
   const tplOptions = [...(checked.program ? [['program', `${result?.title || ''} (${PROGRAM_LABEL})`]] : []), ...QUICK_TEMPLATE_KEYS.map((k) => [k, TEMPLATES[k].label])];
 
   return (
-    <div className="mx-auto max-w-[1500px] space-y-5 p-4 md:p-6">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10"><Wand2 className="h-5 w-5 text-primary" /></div>
         <div className="min-w-0 flex-1">
