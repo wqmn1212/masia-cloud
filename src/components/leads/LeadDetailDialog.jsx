@@ -56,6 +56,11 @@ export default function LeadDetailDialog({ lead, open, onClose, onSave, saving }
           <Field label="연락처">{lead.phone}</Field>
           <Field label="이메일"><a href={`mailto:${lead.email}`} className="text-primary hover:underline">{lead.email}</a></Field>
           <Field label="언어 / 유입">{lead.lang?.toUpperCase()} · {lead.source}</Field>
+          {lead.utm_source === 'guide' && (
+            <Field label="보고 온 가이드 글">
+              <a href={`/guides/${lead.utm_campaign}`} target="_blank" rel="noreferrer" className="text-primary hover:underline">/guides/{lead.utm_campaign}</a>
+            </Field>
+          )}
           <Field label="발주 예정 수량">{lead.quantity}</Field>
           <Field label="희망 단가">{lead.target_price}</Field>
           <Field label="관심 플랜">

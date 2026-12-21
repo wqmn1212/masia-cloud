@@ -14,6 +14,7 @@ export default function LeadRow({ lead, onClick }) {
       </TableCell>
       <TableCell className="font-medium">
         {lead.company}
+        {lead.utm_source === 'guide' && <Badge className="ml-2 border-0 bg-primary/10 text-primary hover:bg-primary/10 text-micro">가이드: {lead.utm_campaign}</Badge>}
         {lead.source === 'sketch_tool' && <Badge className="ml-2 border-0 bg-primary/10 text-primary hover:bg-primary/10 text-micro">스케치 시안{lead.sketch_trial?.inquired_at ? ' · 견적 문의' : ''}</Badge>}
       </TableCell>
       <TableCell>{lead.contact_name}</TableCell>
