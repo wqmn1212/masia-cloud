@@ -99,6 +99,35 @@ const d = T.rowDiff(T.place(speaker, T.buildViews(speaker)), T.place(ed.brief, T
 ok(d.added > 0 && d.added === d.removed && d.kept > 0, `버튼 3 관련 도형만 바뀜 ${JSON.stringify(d)}`);
 eq(T.produce(ed.brief, ed.register).ok, true);
 
+// ── 화면 편집: 끌기 → 치수 (뷰 방향 · 1각법 반전 · 범위 · 원통)
+const sp = speaker; const b3 = sp.features[2]; // 버튼3 윗면 x80 y40 Ø8
+eq(T.editKeys(sp, 'btn3'), ['btn3.x', 'btn3.y', 'btn3.d', 'btn3.protrude'], '버튼 편집 키 = 치수표 키');
+eq(T.editKeys(sp, 'body'), ['width', 'depth', 'height', 'corner_r'], '몸통 편집 키');
+ok(T.editKeys(sp, 'usb').every((k) => T.requiredKeys(sp).includes(k)), '사각 부품 편집 키도 치수표에 있음');
+eq(T.moveFeature(sp, b3, 'TOP', 10.2, 5.1), [{ key: 'btn3.x', value: 90 }, { key: 'btn3.y', value: 45 }], '3각법 평면도: 오른쪽·위 = X+·Y+, 0.5 단위');
+eq(T.moveFeature(sp, b3, 'FRONT', -3, 50), [{ key: 'btn3.x', value: 77 }], '정면도에서는 윗면 버튼 X 만');
+eq(T.moveFeature(sp, b3, 'SIDE', 7, 0), [{ key: 'btn3.y', value: 47 }], '3각법 측면도: 오른쪽 = Y+');
+eq(T.moveFeature(sp, b3, 'TOP', 500, -500), [{ key: 'btn3.x', value: 116 }, { key: 'btn3.y', value: 4 }], '면 밖으로는 못 나감 (반지름 4 만큼 안)');
+eq(T.movableAxes(sp, b3, 'FRONT'), ['x'], '정면도에서 움직일 수 있는 축');
+const usb = sp.features[3];
+eq(T.featureRange(sp, usb, 'x'), [12.5, 107.5], '둥근 모서리 옆면: R8 + 반폭 4.5 안쪽');
+const fa1 = { ...sp, projection: 'first' };
+eq(T.moveFeature(fa1, b3, 'TOP', 0, 5), [{ key: 'btn3.x', value: 80 }, { key: 'btn3.y', value: 35 }], '1각법 평면도: 위로 끌면 Y−');
+eq(T.moveFeature(fa1, b3, 'SIDE', 5, 0), [{ key: 'btn3.y', value: 35 }], '1각법 측면도: 오른쪽 = Y−');
+// 끌어서 옮긴 만큼 도면 위 원도 같은 방향·거리로 움직이는지 (뷰 정의와 일치)
+for (const pb of [sp, fa1]) {
+  const ch = T.moveFeature(pb, b3, 'TOP', -10, 6);
+  let nb = pb, nr = reg(pb);
+  for (const c of ch) ({ brief: nb, register: nr } = T.setValue(nb, nr, c.key, c.value, '', '화면에서 수정'));
+  const at = (bb) => T.place(bb, T.buildViews(bb)).find((r) => r.view === 'TOP' && r.tag === 'btn3' && r.t === 'C').p;
+  eq([0, Math.round((at(nb)[0] - at(pb)[0]) * 100) / 100, Math.round((at(nb)[1] - at(pb)[1]) * 100) / 100], [0, -10, 6], `${pb.projection}: 끈 만큼 도면 위에서 움직임`);
+  eq(nr.find((r) => r.key === 'btn3.x').source, '화면에서 수정', '근거 = 화면에서 수정');
+  eq(T.produce(nb, nr).ok, true, '옮긴 뒤에도 검사 통과');
+}
+const cyl = T.cleanBrief({ shape: 'cylinder', width: 90, height: 160, features: [{ id: 'pw', name: '전원', face: 'front', kind: 'round', x: 45, z: 120, d: 10, protrude: 2 }] });
+eq(T.moveFeature(cyl, cyl.features[0], 'FRONT', 20, -10), [{ key: 'pw.x', value: 45 }, { key: 'pw.z', value: 110 }], '원통 옆면 부품은 가운데 고정, 높이만');
+eq(T.movableAxes(cyl, cyl.features[0], 'FRONT'), ['z']);
+
 // ── AI 응답 다듬기
 const ci = T.cleanIntake({ reply: '알겠습니다', question: '모서리 R 은 몇 mm 인가요?', shape: 'cylinder', width: '90', height: 160, features: [{ id: 'a b!', face: 'side', x: 'x' }, { id: 'a b!' }],
   register: [{ key: 'width', value: 90, status: 'supplied' }, { key: 'height', value: 'NaN', status: 'weird' }] });

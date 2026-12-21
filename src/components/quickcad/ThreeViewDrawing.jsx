@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Send, Loader2, AlertTriangle, CheckCircle2, Eye, Save, Download, GitBranch, RotateCcw, MessageSquare, Ruler, FileText } from 'lucide-react';
+import { Send, Loader2, AlertTriangle, CheckCircle2, Save, Download, GitBranch, RotateCcw, MessageSquare, Ruler, FileText, PenLine, ScanEye, X } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,9 +8,12 @@ import { toast } from '@/components/ui/use-toast';
 import { errorText } from '@/lib/prototypeApi';
 import DxfCanvas from '@/components/cad2d/DxfCanvas';
 import parseDxf from '@/components/cad2d/dxf';
+import ThreeViewEditor from './ThreeViewEditor';
+import { produce, setValue, editKeys, keyLabel } from '../../../base44/shared/threeView.ts';
 
 // 채팅 도면 — 제품 외형 3면도 (서버: chatDrawing · base44/shared/threeView.ts)
-// AI 는 치수표만 정리하고, 도면 좌표·검사·DXF 는 서버 코드가 만든다. 모르는 치수가 있으면 그리지 않는다.
+// AI 는 치수표만 정리하고, 도면 좌표·검사·DXF 는 코드가 만든다. 모르는 치수가 있으면 그리지 않는다.
+// 미리보기·검사는 서버와 같은 코드(threeView.ts)를 화면에서 바로 돌린다 — 값을 고치거나 부품을 끌면 즉시 다시 그린다. 저장 때 서버가 한 번 더 검사한다.
 // 저장은 항상 새 번호(R01, R02…)로 쌓이고 앞 번호는 그대로 남는다.
 
 const EXAMPLES = [
@@ -20,21 +23,10 @@ const EXAMPLES = [
 const STATUS = { supplied: ['받은 값', 'bg-success/10 text-success-text'], derived: ['계산', 'bg-primary/10 text-primary'], unknown: ['모름', 'bg-destructive/10 text-destructive'] };
 const FACE = { top: '윗면', bottom: '바닥면', front: '앞면', back: '뒷면', left: '왼쪽면', right: '오른쪽면' };
 const rev = (n) => `R${String(n || 1).padStart(2, '0')}`;
-const r2 = (v) => Math.round(v * 100) / 100;
 const call = async (payload) => (await base44.functions.invoke('chatDrawing', payload)).data;
 const detail = (e) => e?.response?.data?.errors || [];
-
-// 표에서 값을 고치면 형상 값과 치수표를 같이 바꾸고 '직접 입력'으로 남긴다 (서버 setValue 와 같은 규칙)
-function setValue(brief, register, key, value) {
-  const b = JSON.parse(JSON.stringify(brief));
-  const v = r2(value);
-  if (['width', 'depth', 'height', 'corner_r'].includes(key)) b[key] = v;
-  else { const [id, k] = key.split('.'); const f = b.features.find((x) => x.id === id); if (f) f[k] = v; }
-  if (b.shape === 'cylinder') b.depth = b.width;
-  const old = register.find((r) => r.key === key);
-  const label = old?.label || requiredRows(b).find(([k]) => k === key)?.[1] || key;
-  return { brief: b, register: [...register.filter((r) => r.key !== key), { key, label, value: v, status: 'supplied', source: '직접 입력', formula: '' }] };
-}
+const SCREEN = '화면에서 수정';
+const applyChanges = (b, changes) => ({ ...b, features: b.features.map((f) => { const own = changes.filter((c) => c.key.startsWith(`${f.id}.`)); return own.length ? { ...f, ...Object.fromEntries(own.map((c) => [c.key.split('.')[1], c.value])) } : f; }) });
 
 // 그리는 데 꼭 필요한 값 (서버 threeView.ts requiredKeys · keyLabel 과 같다) — 치수표에 없으면 '모름' 줄로 보여 준다
 const FACE_AXES = { top: ['x', 'y'], bottom: ['x', 'y'], front: ['x', 'z'], back: ['x', 'z'], left: ['y', 'z'], right: ['y', 'z'] };
@@ -46,6 +38,15 @@ function requiredRows(b) {
   return rows;
 }
 
+// 편집 화면이 그리다 실패해도(치수가 아직 맞지 않을 때) 페이지 전체가 멈추지 않게
+class EditorBoundary extends React.Component {
+  constructor(props) { super(props); this.state = { failed: false }; }
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidUpdate(prev) { if (prev.brief !== this.props.brief && this.state.failed) this.setState({ failed: false }); }
+  render() { return this.state.failed ? <p className="rounded-lg border p-4 text-caption text-muted-foreground">이 치수로는 그림을 그릴 수 없습니다. 오른쪽 검사 내용을 보고 값을 고쳐 주세요.</p> : this.props.children; }
+}
+const EditorSafe = (props) => <EditorBoundary brief={props.brief}><ThreeViewEditor {...props} /></EditorBoundary>;
+
 export default function ThreeViewDrawing() {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState('');
@@ -54,7 +55,9 @@ export default function ThreeViewDrawing() {
   const [question, setQuestion] = useState('');
   const [unsupported, setUnsupported] = useState('');
   const [errors, setErrors] = useState([]);
-  const [preview, setPreview] = useState(null);
+  const [draft, setDraft] = useState(null); // 끄는 동안의 형상 (놓으면 치수표에 반영)
+  const [selected, setSelected] = useState('');
+  const [viewMode, setViewMode] = useState('edit');
   const [busy, setBusy] = useState('');
   const [base, setBase] = useState(null);
   const [changeNote, setChangeNote] = useState('');
@@ -73,10 +76,6 @@ export default function ThreeViewDrawing() {
   }, []);
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'nearest' }); }, [messages.length]);
 
-  const drawing = useMemo(() => {
-    if (!preview?.dxf) return null;
-    try { return parseDxf(new TextEncoder().encode(preview.dxf)); } catch { return null; }
-  }, [preview]);
   const rows = useMemo(() => {
     if (!brief) return [];
     const have = new Map(register.map((r) => [r.key, r]));
@@ -85,7 +84,20 @@ export default function ThreeViewDrawing() {
     return [...need, ...register.filter((r) => !needKeys.has(r.key))].sort((a, b) => Number(b.status === 'unknown') - Number(a.status === 'unknown'));
   }, [brief, register]);
   const unknownCount = rows.filter((r) => r.status === 'unknown').length;
-  const changed = () => { setPreview(null); setErrors([]); };
+  const changed = () => setErrors([]);
+
+  // 화면에서 바로 만드는 3면도 · 검사 · DXF (서버와 같은 코드)
+  const made = useMemo(() => {
+    if (!brief || unknownCount > 0) return null;
+    try { return produce(brief, register); } catch (e) { return { ok: false, errors: [String(e?.message || e)] }; }
+  }, [brief, register, unknownCount]);
+  const drawing = useMemo(() => {
+    if (!made?.ok || viewMode !== 'dxf') return null;
+    try { return parseDxf(new TextEncoder().encode(made.dxf)); } catch { return null; }
+  }, [made, viewMode]);
+  const selKeys = useMemo(() => (brief && selected ? editKeys(brief, selected) : []), [brief, selected]);
+  const selName = selected === 'body' ? '몸통' : brief?.features?.find((f) => f.id === selected)?.name || selected;
+  useEffect(() => { if (selected && brief && !selKeys.length) setSelected(''); }, [selected, brief, selKeys.length]);
 
   const send = async (msg) => {
     const t = (msg ?? text).trim();
@@ -108,21 +120,22 @@ export default function ThreeViewDrawing() {
     const out = setValue(brief, register, key, Number(value));
     setBrief(out.brief); setRegister(out.register); changed();
   };
-  const setBriefField = (k, v) => { setBrief((b) => ({ ...b, [k]: v, ...(k === 'shape' && v === 'cylinder' ? { depth: b.width, corner_r: 0 } : {}) })); changed(); };
-
-  const runPreview = async () => {
-    setBusy('preview'); setErrors([]);
-    try { setPreview(await call({ action: 'preview', brief, register })); }
-    catch (e) { setPreview(null); setErrors(detail(e).length ? detail(e) : [errorText(e)]); }
-    finally { setBusy(''); }
+  // 도면 화면에서 고친 값 — 치수표에 '화면에서 수정'으로 남긴다
+  const editOnScreen = (changes) => {
+    if (!changes.length) return;
+    let b = brief, reg = register;
+    for (const c of changes) ({ brief: b, register: reg } = setValue(b, reg, c.key, c.value, '', SCREEN));
+    setBrief(b); setRegister(reg); changed();
   };
+  const onDrag = (_id, changes) => setDraft(applyChanges(brief, changes));
+  const onDrop = (_id, changes) => { setDraft(null); editOnScreen(changes); };
+  const setBriefField = (k, v) => { setBrief((b) => ({ ...b, [k]: v, ...(k === 'shape' && v === 'cylinder' ? { depth: b.width, corner_r: 0 } : {}) })); changed(); };
 
   const save = async () => {
     setBusy('save');
     try {
       const res = await call({ action: 'save', brief, register, messages, title: brief.title, based_on_id: base?.id || null, change_note: changeNote, project_id: projectId || null, card_id: cardId || null });
       toast({ title: `${rev(res.drawing.rev)} 저장했습니다`, description: res.warnings?.length ? res.warnings.join(' ') : res.drawing.dxf_file_name });
-      setPreview({ dxf: res.dxf, report: res.report });
       setBase(res.drawing); setChangeNote('');
       loadSaved();
     } catch (e) { setErrors(detail(e).length ? detail(e) : [errorText(e)]); toast({ title: '저장하지 못했습니다', description: errorText(e), variant: 'destructive' }); }
@@ -138,11 +151,11 @@ export default function ThreeViewDrawing() {
   };
   const revise = (d) => {
     setBase(d); setBrief(d.brief); setRegister(d.register || []); setMessages(d.messages || []);
-    setQuestion(''); setUnsupported(''); setErrors([]); setPreview(null); setChangeNote('');
+    setQuestion(''); setUnsupported(''); setErrors([]); setDraft(null); setSelected(''); setChangeNote('');
     setProjectId(d.project_id || ''); setCardId(d.card_id || '');
     toast({ title: `${d.title} ${rev(d.rev)} 를 불러왔습니다`, description: '고친 뒤 저장하면 새 번호로 쌓입니다.' });
   };
-  const reset = () => { setMessages([]); setBrief(null); setRegister([]); setQuestion(''); setUnsupported(''); setErrors([]); setPreview(null); setBase(null); setChangeNote(''); setProjectId(''); setCardId(''); };
+  const reset = () => { setMessages([]); setBrief(null); setRegister([]); setQuestion(''); setUnsupported(''); setErrors([]); setDraft(null); setSelected(''); setBase(null); setChangeNote(''); setProjectId(''); setCardId(''); };
 
   return (
     <div className="space-y-4">
@@ -199,7 +212,7 @@ export default function ThreeViewDrawing() {
                   <thead className="sticky top-0 z-10 bg-muted text-left"><tr><th className="px-2 py-1.5">항목</th><th className="px-2 py-1.5">값 (mm)</th><th className="px-2 py-1.5">구분</th><th className="px-2 py-1.5">근거 · 계산식</th></tr></thead>
                   <tbody>
                     {rows.map((r) => (
-                      <tr key={r.key} className={`border-t ${r.status === 'unknown' ? 'bg-destructive/5' : ''}`}>
+                      <tr key={r.key} className={`border-t ${r.status === 'unknown' ? 'bg-destructive/5' : selKeys.includes(r.key) ? 'bg-primary/10' : ''}`}>
                         <td className="px-2 py-1"><span className="font-medium">{r.label || r.key}</span><span className="ml-1 text-micro text-muted-foreground">{r.key}</span></td>
                         <td className="px-2 py-1"><Input key={`${r.key}-${r.value}`} type="number" step="0.1" defaultValue={r.status === 'unknown' ? '' : r.value ?? ''} placeholder="입력" onBlur={(e) => { const v = e.target.value; if (v !== '' && (Number(v) !== r.value || r.status === 'unknown')) edit(r.key, v); }} className="h-7 w-24 tabular-nums" aria-label={`${r.label || r.key} 값`} /></td>
                         <td className="px-2 py-1"><span className={`rounded-full px-2 py-0.5 text-micro ${STATUS[r.status]?.[1] || ''}`}>{STATUS[r.status]?.[0] || r.status}</span></td>
@@ -217,30 +230,67 @@ export default function ThreeViewDrawing() {
                   {errors.slice(0, 10).map((e) => <li key={e} className="flex items-start gap-1.5"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{e}</li>)}
                 </ul>
               )}
-              <div className="flex flex-wrap items-center gap-2">
-                <Button onClick={runPreview} disabled={!!busy || unknownCount > 0}>{busy === 'preview' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Eye className="h-4 w-4" />}3면도 만들고 검사</Button>
-                {unknownCount > 0 && <span className="text-caption text-destructive">모르는 치수 {unknownCount}개를 먼저 채워 주세요</span>}
-              </div>
+              {unknownCount > 0
+                ? <p className="text-caption text-destructive">모르는 치수 {unknownCount}개를 채우면 아래에 3면도가 바로 그려집니다</p>
+                : <p className="text-caption text-muted-foreground">값을 고치면 아래 3면도와 검사가 바로 다시 그려집니다.</p>}
             </>
           )}
         </section>
       </div>
 
-      {/* 미리보기 · 검사 · 저장 */}
-      {preview && (
+      {/* 3면도 편집 · 검사 · 저장 */}
+      {made && (
         <section className="space-y-3 rounded-xl border bg-card p-4">
-          <p className="text-body font-bold">3. 도면 · 검사 결과 <span className="ml-1 text-caption font-normal text-muted-foreground">{brief.projection === 'first' ? '1각법: 평면도는 정면도 아래, 왼쪽에서 본 측면도는 오른쪽' : '3각법: 평면도는 정면도 위, 오른쪽에서 본 측면도는 오른쪽'}</span></p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="flex-1 text-body font-bold">3. 도면 · 검사 결과 <span className="ml-1 text-caption font-normal text-muted-foreground">{brief.projection === 'first' ? '1각법: 평면도는 정면도 아래, 왼쪽에서 본 측면도는 오른쪽' : '3각법: 평면도는 정면도 위, 오른쪽에서 본 측면도는 오른쪽'}</span></p>
+            <div className="flex rounded-lg border p-0.5" role="tablist" aria-label="도면 보기 방식">
+              <Button size="sm" variant={viewMode === 'edit' ? 'secondary' : 'ghost'} onClick={() => setViewMode('edit')} role="tab" aria-selected={viewMode === 'edit'}><PenLine className="h-3.5 w-3.5" />편집</Button>
+              <Button size="sm" variant={viewMode === 'dxf' ? 'secondary' : 'ghost'} onClick={() => setViewMode('dxf')} disabled={!made.ok} role="tab" aria-selected={viewMode === 'dxf'}><ScanEye className="h-3.5 w-3.5" />DXF 보기</Button>
+            </div>
+          </div>
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-            <div className="min-h-[320px] rounded-lg border bg-white text-black">{drawing ? <DxfCanvas drawing={drawing} /> : <p className="p-4 text-caption">미리보기를 그리지 못했습니다. 파일은 정상일 수 있습니다.</p>}</div>
-            <div className="space-y-2 text-caption">
-              <p className={`flex items-center gap-1.5 font-semibold ${preview.report.status === 'PASS' ? 'text-success-text' : 'text-destructive'}`}>
-                {preview.report.status === 'PASS' ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
-                코드 검사 {preview.report.status === 'PASS' ? '통과' : '보류'} · 선 {preview.report.counts.lines} · 원 {preview.report.counts.circles} · 호 {preview.report.counts.arcs}
-              </p>
-              <ul className="space-y-1">
-                {preview.report.checks.map((c) => <li key={c.id} className="flex items-start gap-1.5">{c.ok ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success-text" /> : <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />}<span><b>{c.label}</b> — {c.detail}</span></li>)}
-              </ul>
-              {preview.report.round_trip && <p className="text-muted-foreground">DXF 다시 읽기: 쓴 {preview.report.round_trip.written} = 읽은 {preview.report.round_trip.read} · {preview.report.round_trip.version} · 단위 mm</p>}
+            <div className="min-w-0">
+              {viewMode === 'edit' || !made.ok
+                ? <EditorSafe brief={draft || brief} selected={selected} onSelect={setSelected} onDrag={onDrag} onDrop={onDrop} />
+                : <div className="min-h-[320px] rounded-lg border bg-white text-black">{drawing ? <DxfCanvas drawing={drawing} /> : <p className="p-4 text-caption">미리보기를 그리지 못했습니다. 파일은 정상일 수 있습니다.</p>}</div>}
+            </div>
+            <div className="space-y-3 text-caption">
+              {selected && selKeys.length > 0 && (
+                <div className="space-y-2 rounded-lg border border-primary/40 bg-primary/5 p-3">
+                  <div className="flex items-center gap-2">
+                    <p className="flex-1 font-semibold">고른 것: {selName}</p>
+                    <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => setSelected('')} aria-label="고르기 풀기"><X className="h-3.5 w-3.5" /></Button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {selKeys.map((k) => {
+                      const val = k.includes('.') ? brief.features.find((f) => f.id === k.split('.')[0])?.[k.split('.')[1]] : brief[k];
+                      return (
+                        <label key={k} className="space-y-0.5"><span className="text-micro text-muted-foreground">{keyLabel(brief, k).replace(`${selName} `, '')}</span>
+                          <Input key={`${k}-${val}`} type="number" step="0.5" defaultValue={val ?? ''} className="h-7 tabular-nums" aria-label={`${keyLabel(brief, k)} 화면 값`}
+                            onBlur={(e) => { const v = e.target.value; if (v !== '' && Number.isFinite(Number(v)) && Number(v) !== val) editOnScreen([{ key: k, value: Number(v) }]); }}
+                            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>
+                      );
+                    })}
+                  </div>
+                  <p className="text-micro text-muted-foreground">고친 값은 치수표에 ‘{SCREEN}’으로 남습니다.</p>
+                </div>
+              )}
+              {!made.ok ? (
+                <ul className="space-y-0.5 rounded-lg bg-destructive/5 px-3 py-2 text-destructive">
+                  <li className="font-semibold">검사 보류 — 저장할 수 없습니다</li>
+                  {(made.errors || []).slice(0, 10).map((e) => <li key={e} className="flex items-start gap-1.5"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{e}</li>)}
+                </ul>
+              ) : (
+                <>
+                  <p className="flex items-center gap-1.5 font-semibold text-success-text">
+                    <CheckCircle2 className="h-4 w-4" />코드 검사 통과 · 선 {made.report.counts.lines} · 원 {made.report.counts.circles} · 호 {made.report.counts.arcs}
+                  </p>
+                  <ul className="space-y-1">
+                    {made.report.checks.map((c) => <li key={c.id} className="flex items-start gap-1.5">{c.ok ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success-text" /> : <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />}<span><b>{c.label}</b> — {c.detail}</span></li>)}
+                  </ul>
+                  {made.report.round_trip && <p className="text-muted-foreground">DXF 다시 읽기: 쓴 {made.report.round_trip.written} = 읽은 {made.report.round_trip.read} · {made.report.round_trip.version} · 단위 mm</p>}
+                </>
+              )}
               <p className="flex items-start gap-1.5 text-muted-foreground"><FileText className="mt-0.5 h-3.5 w-3.5 shrink-0" />검토용 외형도입니다. 치수선·공차·재질 표기는 없고, AutoCAD 에서 연 확인과 설계 판단은 담당자가 합니다.</p>
             </div>
           </div>
@@ -250,8 +300,8 @@ export default function ThreeViewDrawing() {
             <label className="space-y-1 text-caption"><span className="font-medium">태스크카드에 붙이기 (선택)</span>
               <select value={cardId} onChange={(e) => setCardId(e.target.value)} className="block h-9 w-56 rounded-md border bg-background px-2"><option value="">붙이지 않음</option>{cards.map((c) => <option key={c.id} value={c.id}>{[c.client_name, c.title].filter(Boolean).join(' · ')}</option>)}</select></label>
             {base && <label className="space-y-1 text-caption"><span className="font-medium">바꾼 내용</span><Input value={changeNote} onChange={(e) => setChangeNote(e.target.value)} maxLength={300} className="h-9 w-64" placeholder="예: 버튼 3 을 10 mm 오른쪽으로" /></label>}
-            <Button onClick={save} disabled={!!busy || preview.report.status !== 'PASS'}>{busy === 'save' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{base ? `새 번호로 저장 (${base.title} 다음 번호)` : 'R01 로 저장'}</Button>
-            <span className="text-micro text-muted-foreground">고객 화면에는 보이지 않습니다. 앞 번호는 지우지 않고 남깁니다.</span>
+            <Button onClick={save} disabled={!!busy || !made.ok}>{busy === 'save' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{base ? `새 번호로 저장 (${base.title} 다음 번호)` : 'R01 로 저장'}</Button>
+            <span className="text-micro text-muted-foreground">고객 화면에는 보이지 않습니다. 앞 번호는 지우지 않고 남깁니다. 저장할 때 서버가 한 번 더 검사합니다.</span>
           </div>
         </section>
       )}

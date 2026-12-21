@@ -525,7 +525,7 @@ export function keyLabel(b: Brief, key: string) {
 }
 
 // 사람이 표에서 값을 고치면: brief 값과 치수표를 함께 바꾸고 '직접 입력'으로 남긴다
-export function setValue(b: Brief, register: RegItem[], key: string, value: number, label = '') {
+export function setValue(b: Brief, register: RegItem[], key: string, value: number, label = '', source = '직접 입력') {
   const nb: Brief = JSON.parse(JSON.stringify(b));
   const v = r2(value);
   if (['width', 'depth', 'height', 'corner_r'].includes(key)) (nb as any)[key] = v;
@@ -533,6 +533,56 @@ export function setValue(b: Brief, register: RegItem[], key: string, value: numb
   if (nb.shape === 'cylinder') nb.depth = nb.width;
   const reg = register.filter((r) => r.key !== key);
   const old = register.find((r) => r.key === key);
-  reg.push({ key, label: old?.label || label || key, value: v, status: 'supplied', source: '직접 입력', formula: '' });
+  reg.push({ key, label: old?.label || label || keyLabel(nb, key), value: v, status: 'supplied', source, formula: '' });
   return { brief: nb, register: reg };
+}
+
+// ── 화면 편집 도우미: 도면에서 선·원을 골라 고치고, 부품을 끌어 옮긴다 ──
+// 뷰 축: 뷰 안 u·v 가 어느 3D 축이고 방향이 뒤집혔는지 (1각법 평면도는 Y, 1각법 측면도는 Y 가 반대)
+export function viewAxes(b: Brief) {
+  const defs = viewDefs(b);
+  const out: Record<string, { axis: Axis; uAxis: Axis; vAxis: Axis; su: 1 | -1; sv: 1 | -1 }> = {};
+  for (const k of VIEWS) out[k] = { axis: defs[k].axis, uAxis: defs[k].uAxis, vAxis: defs[k].vAxis, su: defs[k].flipU ? -1 : 1, sv: defs[k].flipV ? -1 : 1 };
+  return out;
+}
+export const faceAxes = (face: Face) => ({ n: FACE_DEF[face].n, u: FACE_DEF[face].u, v: FACE_DEF[face].v });
+
+// 부품 중심이 놓일 수 있는 범위 (validateBrief 와 같은 규칙: 면 안, 둥근 모서리 옆면은 평평한 구간, 원통 옆면은 한가운데)
+export function featureRange(b: Brief, f: Feature, ax: Axis): [number, number] {
+  const d = FACE_DEF[f.face];
+  const size = sizeOf(b);
+  if (b.shape === 'cylinder' && d.n !== 'z' && ax === d.u) return [r2(b.width / 2), r2(b.width / 2)];
+  let lo = 0, hi = size[ax];
+  if (b.shape === 'box' && b.corner_r > 0 && ax !== 'z' && d.n !== 'z') { lo = b.corner_r; hi = size[ax] - b.corner_r; }
+  const h = half(f, ax);
+  return lo + h <= hi - h ? [r2(lo + h), r2(hi - h)] : [r2((lo + hi) / 2), r2((lo + hi) / 2)];
+}
+
+// 도면에서 고른 것(태그)의 치수표 키: 'body' = 몸통, 그 밖에는 부품 ID
+export function editKeys(b: Brief, tag: string): string[] {
+  if (tag === 'body') return b.shape === 'box' ? ['width', 'depth', 'height', 'corner_r'] : ['width', 'height'];
+  const f = b.features.find((x) => x.id === tag);
+  if (!f) return [];
+  const d = FACE_DEF[f.face];
+  return [`${f.id}.${d.u}`, `${f.id}.${d.v}`, ...(f.kind === 'round' ? [`${f.id}.d`] : [`${f.id}.w`, `${f.id}.h`]), `${f.id}.protrude`];
+}
+
+// 뷰 안에서 (du, dv) mm 끌었을 때 부품 위치: 그 뷰에 보이는 면 위 축만 움직이고, step 단위로 맞추고, 범위 안으로 넣는다
+export function moveFeature(b: Brief, start: Feature, view: string, du: number, dv: number, step = 0.5) {
+  const va = viewAxes(b)[view];
+  const d = FACE_DEF[start.face];
+  const changes: { key: string; value: number }[] = [];
+  for (const [ax, delta] of [[va.uAxis, du * va.su], [va.vAxis, dv * va.sv]] as [Axis, number][]) {
+    if (ax !== d.u && ax !== d.v) continue;
+    const [lo, hi] = featureRange(b, start, ax);
+    const snapped = Math.round((start[ax] + delta) / step) * step;
+    changes.push({ key: `${start.id}.${ax}`, value: r2(Math.min(hi, Math.max(lo, snapped))) });
+  }
+  return changes;
+}
+// 그 뷰에서 끌어 움직일 수 있는 축 (없으면 끌 수 없음: 예) 윗면 버튼을 측면도에서는 Y 만)
+export function movableAxes(b: Brief, f: Feature, view: string): Axis[] {
+  const va = viewAxes(b)[view];
+  const d = FACE_DEF[f.face];
+  return [va.uAxis, va.vAxis].filter((ax) => (ax === d.u || ax === d.v) && featureRange(b, f, ax)[0] < featureRange(b, f, ax)[1]);
 }
