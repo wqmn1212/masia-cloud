@@ -2,14 +2,12 @@ import React from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Crown, Minus, Plus } from 'lucide-react';
-
-const BASE_ACTIVITY_FEE = 50000;
+import { Crown, Plus } from 'lucide-react';
+import { MONTHLY_FEE_RMB, sharePercentOf, splitProfit } from '@/lib/settlementRule';
 
 export default function Step3HQShare({ data, onChange, totalMarginRmb }) {
-  const adjustment = Number(data.adjustment_rmb) || 0;
-  const netMargin = totalMarginRmb - BASE_ACTIVITY_FEE + adjustment;
-  const hqShare = netMargin / 2;
+  const percent = sharePercentOf(data);
+  const { hq: hqShare, branch } = splitProfit(totalMarginRmb, { percent, adjustment: data.adjustment_rmb });
 
   const handleChange = (field, value) => {
     onChange({ ...data, [field]: value });
@@ -19,25 +17,18 @@ export default function Step3HQShare({ data, onChange, totalMarginRmb }) {
     <div className="space-y-4">
       <div className="flex items-center gap-2 mb-3">
         <span className="w-6 h-6 rounded-full bg-primary text-primary-foreground text-caption font-bold flex items-center justify-center">3</span>
-        <h3 className="font-semibold text-body">에이전트 → 본사 50:50 분배 단계</h3>
+        <h3 className="font-semibold text-body">본사·지사 수익 배분</h3>
       </div>
 
       <div className="space-y-2">
         <div className="flex justify-between items-center py-2 border-b border-border text-body">
-          <span className="text-muted-foreground">총 마진 풀</span>
+          <span className="text-muted-foreground">수익</span>
           <span className="font-mono font-semibold">¥{totalMarginRmb.toLocaleString()}</span>
         </div>
-        <div className="flex justify-between items-center py-2 border-b border-border text-body">
-          <span className="text-muted-foreground flex items-center gap-1.5">
-            <Minus className="w-3 h-3 text-destructive" /> 에이전트 고정비 차감
-          </span>
-          <span className="font-mono font-semibold text-destructive">− ¥{BASE_ACTIVITY_FEE.toLocaleString()}</span>
-        </div>
-
         <div className="space-y-2 py-2 border-b border-border">
           <div className="flex items-center justify-between">
             <span className="text-body text-muted-foreground flex items-center gap-1.5">
-              <Plus className="w-3 h-3 text-primary" /> 정산 조율 (±)
+              <Plus className="w-3 h-3 text-primary" /> 정산 조율 (본사 몫 ±)
             </span>
             <div className="flex items-center gap-1">
               <Input
@@ -55,16 +46,16 @@ export default function Step3HQShare({ data, onChange, totalMarginRmb }) {
             <Input
               value={data.adjustment_note || ''}
               onChange={(e) => handleChange('adjustment_note', e.target.value)}
-              placeholder="예: 3월 활동비용 5,000위엔 절감 후 조율"
+              placeholder="예: 지난달 이월 금액 조율"
               className="h-7 text-caption"
             />
           </div>
         </div>
 
         <div className="flex justify-between items-center py-2 border-b border-border text-body">
-          <span className="text-muted-foreground">순 마진</span>
-          <span className={`font-mono font-semibold ${netMargin >= 0 ? '' : 'text-destructive'}`}>
-            ¥{netMargin.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+          <span className="text-muted-foreground">지사 몫</span>
+          <span className={`font-mono font-semibold ${branch >= 0 ? '' : 'text-destructive'}`}>
+            ¥{branch.toLocaleString(undefined, { minimumFractionDigits: 2 })}
           </span>
         </div>
       </div>
@@ -72,12 +63,12 @@ export default function Step3HQShare({ data, onChange, totalMarginRmb }) {
       <div className="p-4 rounded-xl bg-primary text-primary-foreground">
         <div className="flex items-center gap-2 mb-2">
           <Crown className="w-5 h-5" />
-          <span className="text-body font-bold">본사 최종 수령액 (50%)</span>
+          <span className="text-body font-bold">본사 몫 ({percent}%)</span>
         </div>
         <p className={`text-3xl font-extrabold font-mono ${hqShare < 0 ? 'text-destructive' : ''}`}>
           ¥{hqShare.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </p>
-        <p className="text-caption text-primary-foreground/60 mt-1">= (총마진 − 고정비 ± 조율) ÷ 2</p>
+        <p className="text-caption text-primary-foreground/60 mt-1">= 수익 × {percent}% ± 조율. 월 고정비 ¥{MONTHLY_FEE_RMB.toLocaleString()}은 건별로 빼지 않고 매달 따로 지급합니다.</p>
       </div>
 
       <div>
