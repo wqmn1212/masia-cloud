@@ -71,6 +71,7 @@ const JoinInvite = lazy(() => import('@/pages/JoinInvite'));
 const ServiceGuide = lazy(() => import('@/pages/ServiceGuide'));
 const ClientGuide = lazy(() => import('@/pages/ClientGuide'));
 const Marketing = lazy(() => import('@/pages/Marketing'));
+const MarketingPerformance = lazy(() => import('@/pages/MarketingPerformance'));
 const ChinaHolidays = lazy(() => import('@/pages/ChinaHolidays'));
 const MyWork = lazy(() => import('@/pages/MyWork'));
 const UserGuide = lazy(() => import('@/pages/UserGuide'));
@@ -202,6 +203,7 @@ const AuthenticatedApp = () => {
         <Route path="/sales" element={<SalesPipeline />} />
         <Route path="/outreach" element={<Outreach />} />
         <Route path="/marketing" element={<Marketing />} />
+        <Route path="/marketing-performance" element={<MarketingPerformance />} />
         <Route path="/china-holidays" element={<ChinaHolidays />} />
         <Route path="/portfolio-admin" element={<PortfolioAdmin />} />
         <Route path="/factories" element={<Factories />} />

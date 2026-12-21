@@ -38,6 +38,7 @@ const STAFF_GROUPS = [
       { path: '/agreements', icon: Handshake, labelKey: 'nav.agreements' },
       { path: '/portfolio-admin', icon: Images, labelKey: 'nav.portfolio' },
       { path: '/marketing', icon: Megaphone, labelKey: 'nav.marketing' },
+      { path: '/marketing-performance', icon: BarChart3, labelKey: 'nav.marketingPerf', tiers: ['master'] },
     ],
   },
   {
