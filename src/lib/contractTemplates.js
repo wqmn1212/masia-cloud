@@ -70,7 +70,7 @@ const MACHINE_SUPPLY = {
   defaults: () => ({
     buyer_name: '', buyer_name_en: '', buyer_rep: '', buyer_address: '', buyer_address_en: '',
     seller_name: 'DONGGUAN AEGIS TRADE CO., LTD', seller_name_zh: '东莞市艾吉斯商贸有限公司', seller_rep: 'LEEY',
-    seller_address: 'Room 914, Building 3, Huihua Commercial Center, 29 Yingbin Avenue, Tangxia Town, Dongguan City, GuangDong province, CHINA',
+    seller_address: 'Room 914, Building 3, Zhuoyue Huatang Shiguang, No. 21 Yingbin Avenue, Tangxia Town, Dongguan City, Guangdong Province, China, 523710',
     items: '', currency: 'USD', amount: '', advance_pct: 30, advance_days: 10, incoterms: 'CIF', inspect_days: 7, cure_days: 14,
   }),
   build: (f, { contractDate } = {}) => {
