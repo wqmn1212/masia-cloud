@@ -17,6 +17,9 @@ import About from '@/pages/About';
 import Pricing from '@/pages/Pricing';
 import Cloud from '@/pages/Cloud';
 import JoinSetPassword from '@/pages/JoinSetPassword';
+import Guides from '@/pages/Guides';
+import GuideDetail from '@/pages/GuideDetail';
+import OptOut from '@/pages/OptOut';
 
 // 공개 페이지(랜딩·소개·요금·포트폴리오)만 첫 파일에 넣고, 로그인 후 화면은 열 때 따로 불러온다.
 const AppLayout = lazy(() => import('@/components/layout/AppLayout'));
@@ -106,6 +109,18 @@ const AuthenticatedApp = () => {
   if (location.pathname === '/about') return <About />;
   if (location.pathname === '/pricing') return <Pricing />;
   if (location.pathname === '/cloud') return <Cloud />;
+  // 영업 메일 수신거부 — 로그인 없이 토큰 링크로 연다
+  if (location.pathname === '/optout') return <OptOut />;
+  // 공개 제조 가이드 (SEO)
+  if (location.pathname === '/guides' || location.pathname.startsWith('/guides/')) {
+    return (
+      <Routes>
+        <Route path="/guides" element={<Guides />} />
+        <Route path="/guides/:slug" element={<GuideDetail />} />
+        <Route path="*" element={<PageNotFound />} />
+      </Routes>
+    );
+  }
   // 공장 업로드 링크 — 공장 담당자가 계정 없이 링크 + PIN으로 연다
   if (location.pathname.startsWith('/f/')) return <Suspense fallback={<Spinner />}><FactoryUpload /></Suspense>;
   // 공장 금형 제작 증빙 제출 — 로그인 없이 링크·PIN 으로 연다

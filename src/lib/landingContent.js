@@ -50,6 +50,7 @@ export const nav = [
   { href: '/portfolio', label: ['포트폴리오', 'Portfolio', '案例'] },
   { href: '/cloud', label: ['AEGIS Cloud', 'AEGIS Cloud', 'AEGIS Cloud'] },
   { href: '/pricing', label: ['비용', 'Pricing', '费用'] },
+  { href: '/guides', label: ['제조 가이드', 'Guides', '制造指南'] },
 ];
 
 export const header = {
