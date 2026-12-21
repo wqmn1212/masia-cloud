@@ -1,0 +1,110 @@
+// 채팅 도면 (제품 외형 3면도) 검산: 치수표 검사 · 3면도 좌표 · 코드 검사 · 일부러 넣은 오류 잡기 · DXF 쓰기/다시 읽기 · 수정본 차이
+// 실행: npm run check:three-view
+import assert from 'node:assert/strict';
+import * as T from '../base44/shared/threeView.ts';
+
+let n = 0;
+const ok = (c, m) => { assert.ok(c, m); n++; };
+const eq = (a, b, m) => { assert.deepEqual(a, b, m); n++; };
+
+const reg = (b) => T.requiredKeys(b).map((key) => ({ key, label: key, value: 1, status: 'supplied', source: '시험', formula: '' }));
+
+// ── 예시 1: 스피커 120×80×35, R8, 윗면 버튼 3개 Ø8 (돌출 1.5), 뒷면 USB-C 9×3.5 (깊이 6)
+const speaker = T.cleanBrief({
+  title: '블루투스 스피커', shape: 'box', width: 120, depth: 80, height: 35, corner_r: 8,
+  features: [
+    ...[40, 60, 80].map((x, i) => ({ id: `btn${i + 1}`, name: `버튼${i + 1}`, face: 'top', kind: 'round', x, y: 40, d: 8, protrude: 1.5 })),
+    { id: 'usb', name: 'USB-C', face: 'back', kind: 'rect', x: 60, z: 10, w: 9, h: 3.5, protrude: -6 },
+  ],
+});
+const r1 = reg(speaker);
+eq(T.validateBrief(speaker, r1), { ok: true, errors: [] }, '스피커 값 정상');
+const rows = T.buildViews(speaker);
+const rep = T.checkViews(speaker, rows);
+eq(rep.status, 'PASS', `검사 통과: ${JSON.stringify(rep.checks.filter((c) => !c.ok))}`);
+eq([rep.counts.lines, rep.counts.circles, rep.counts.arcs], [rows.filter((r) => r.t === 'L').length, 3, 4]);
+// 정면도: 몸통 4 + 접선 2 + 버튼 돌출 3×3 + USB 숨은선(뒷면 → 정면에서 반대쪽 면) 4
+eq(rows.filter((r) => r.view === 'FRONT').length, 4 + 2 + 9 + 4, '정면도 선 수');
+ok(rows.filter((r) => r.view === 'FRONT' && r.tag === 'usb').every((r) => r.layer === 'HIDN'), '뒷면 USB 는 정면도에서 숨은선');
+ok(rows.filter((r) => r.view === 'SIDE' && r.tag === 'usb').every((r) => r.layer === 'HIDN'), '파인 USB 는 측면도에서 숨은선');
+ok(rows.filter((r) => r.view === 'TOP' && r.tag === 'btn2').some((r) => r.t === 'C' && r.p[0] === 60 && r.p[1] === 40 && r.p[2] === 4), '평면도 버튼 원 위치');
+
+// ── 일부러 넣은 오류: 개수는 같아도 잡는다
+const broken = JSON.parse(JSON.stringify(rows));
+const tan = broken.find((r) => r.view === 'SIDE' && r.tag === 'tan');
+tan.p[0] = 9; tan.p[2] = 9; // 측면도 접선 8 → 9
+const rb = T.checkViews(speaker, broken);
+eq([rb.status, rb.counts.total], ['HOLD', rep.counts.total], '접선 1 mm 어긋남 → 보류, 개수는 같음');
+ok(rb.checks.find((c) => c.id === 'round' && !c.ok), '둥근 모서리 검사가 잡음');
+const broken2 = JSON.parse(JSON.stringify(rows));
+broken2.find((r) => r.view === 'TOP' && r.tag === 'btn3' && r.t === 'C').p[0] = 81;
+const rb2 = T.checkViews(speaker, broken2);
+ok(rb2.checks.find((c) => c.id === 'feat_pos' && !c.ok) && rb2.checks.find((c) => c.id === 'align' && !c.ok), '버튼 1 mm 이동 → 위치·정렬 검사가 잡음');
+const broken3 = rows.filter((r) => !(r.view === 'SIDE' && r.tag === 'btn1'));
+ok(T.checkViews(speaker, broken3).checks.find((c) => c.id === 'feat_views' && !c.ok), '측면도에서 버튼이 빠지면 잡음');
+const broken4 = JSON.parse(JSON.stringify(rows)); broken4.find((r) => r.view === 'FRONT' && r.tag === 'usb').layer = 'OUTL';
+ok(T.checkViews(speaker, broken4).checks.find((c) => c.id === 'hidden' && !c.ok), '숨은선을 외형선으로 그리면 잡음');
+const broken5 = JSON.parse(JSON.stringify(rows)); broken5.find((r) => r.view === 'TOP' && r.tag === 'body' && r.t === 'L').p[0] = 7;
+ok(T.checkViews(speaker, broken5).checks.find((c) => c.id === 'closed' && !c.ok), '외형선이 끊기면 잡음');
+
+// ── 배치 · DXF · 다시 읽기
+const out = T.produce(speaker, r1);
+ok(out.ok, '스피커 DXF 생성');
+eq(out.report.offsets, { FRONT: [0, 0], TOP: [0, 35 + 32], SIDE: [120 + 32, 0] }, '3각법 배치: 평면도 위, 측면도 오른쪽 (간격 30+돌출 2)');
+const rt = T.roundTrip(out.placed, out.dxf);
+eq([rt.ok, rt.written, rt.read, rt.insunits, rt.version], [true, out.placed.length, out.placed.length, true, true], 'DXF 다시 읽어 전체 일치 · mm · R2000');
+ok(!out.dxf.includes('@@') && out.dxf.includes('\r\n'), '틀 자리 모두 채움 · CRLF');
+const body = out.dxf.slice(out.dxf.indexOf('ENDSEC'));
+const handles = [...body.matchAll(/\r\n  5\r\n([0-9A-F]+)\r\n/g)].map((m) => m[1]);
+eq(new Set(handles).size, handles.length, '핸들 중복 없음');
+const seed = parseInt(out.dxf.match(/\$HANDSEED\r\n  5\r\n([0-9A-F]+)/)[1], 16);
+ok(handles.every((h) => parseInt(h, 16) < seed), 'HANDSEED 가 모든 핸들보다 큼');
+const tampered = out.dxf.replace(/\r\n 10\r\n40\.0\r\n 20\r\n107\.0\r\n/, '\r\n 10\r\n41.0\r\n 20\r\n107.0\r\n');
+ok(tampered !== out.dxf && !T.roundTrip(out.placed, tampered).ok, '저장 파일의 좌표 하나가 바뀌면 다시 읽기에서 잡음');
+
+// ── 1각법: 평면도 아래, 왼쪽 측면도 오른쪽, 깊이 뒤집힘
+const first = { ...speaker, projection: 'first' };
+const of = T.produce(first, r1);
+ok(of.ok, `1각법 통과 ${JSON.stringify(of.errors || [])}`);
+eq(of.report.offsets.TOP, [0, -(32 + 80)], '1각법 평면도는 정면도 아래');
+ok(T.buildViews(first).filter((r) => r.view === 'SIDE' && r.tag === 'usb').every((r) => r.layer === 'HIDN'), '1각법 측면도(왼쪽에서 봄)도 뒤쪽 파인 곳은 숨은선');
+
+// ── 원통: 가습기 Ø90×160, 윗면 분무구 Ø20 (깊이 5), 앞면 버튼 Ø10 (돌출 2)
+const hum = T.cleanBrief({ shape: 'cylinder', width: 90, depth: 50, height: 160, corner_r: 5, features: [
+  { id: 'mist', name: '분무구', face: 'top', kind: 'round', x: 45, y: 45, d: 20, protrude: -5 },
+  { id: 'btn', name: '전원', face: 'front', kind: 'round', x: 45, z: 120, d: 10, protrude: 2 },
+] });
+eq([hum.depth, hum.corner_r], [90, 0], '원통은 깊이 = 지름, 모서리 R 없음');
+const ho = T.produce(hum, reg(hum));
+ok(ho.ok, `원통 통과 ${JSON.stringify(ho.errors || [])}`);
+eq(ho.rows.filter((r) => r.view === 'TOP' && r.tag === 'body').map((r) => r.t), ['C'], '원통 평면도 몸통은 원 하나');
+const offCentre = T.cleanBrief({ ...hum, features: [{ id: 'b', name: '버튼', face: 'front', kind: 'round', x: 30, z: 100, d: 10, protrude: 1 }] });
+ok(T.validateBrief(offCentre, reg(offCentre)).errors.some((e) => e.includes('한가운데')), '원통 옆면 부품은 가운데만');
+
+// ── 치수표 검사: 모르는 값 · 빠진 값 · 면 밖
+const unk = r1.map((r) => (r.key === 'corner_r' ? { ...r, status: 'unknown', value: null } : r));
+const vu = T.validateBrief(speaker, unk);
+ok(!vu.ok && vu.errors.some((e) => e.includes('모르는 치수')), '모르는 값이 있으면 그리지 않음');
+ok(!T.produce(speaker, unk).ok, 'produce 도 막음');
+ok(T.validateBrief(speaker, r1.filter((r) => r.key !== 'usb.z')).errors.some((e) => e.includes('usb.z')), '치수표에 없는 값');
+const outside = T.cleanBrief({ ...speaker, features: [{ id: 'p', name: '포트', face: 'front', kind: 'rect', x: 5, z: 10, w: 9, h: 3.5, protrude: -5 }] });
+ok(T.validateBrief(outside, reg(outside)).errors.some((e) => e.includes('면 범위')), '둥근 모서리 안으로 들어간 앞면 포트');
+ok(T.validateBrief({ ...speaker, corner_r: 50 }, r1).errors.some((e) => e.includes('모서리 R')), 'R 이 너무 큼');
+
+// ── 사람이 표에서 고치기 · 수정본 차이 (R02: 버튼 3 을 10 mm 오른쪽으로)
+const ed = T.setValue(speaker, r1, 'btn3.x', 90);
+eq([ed.brief.features[2].x, ed.register.find((r) => r.key === 'btn3.x').source], [90, '직접 입력']);
+eq(T.briefDiff(speaker, ed.brief), [{ key: 'btn3.x', from: '80', to: '90' }], '바뀐 값만');
+const d = T.rowDiff(T.place(speaker, T.buildViews(speaker)), T.place(ed.brief, T.buildViews(ed.brief)));
+ok(d.added > 0 && d.added === d.removed && d.kept > 0, `버튼 3 관련 도형만 바뀜 ${JSON.stringify(d)}`);
+eq(T.produce(ed.brief, ed.register).ok, true);
+
+// ── AI 응답 다듬기
+const ci = T.cleanIntake({ reply: '알겠습니다', question: '모서리 R 은 몇 mm 인가요?', shape: 'cylinder', width: '90', height: 160, features: [{ id: 'a b!', face: 'side', x: 'x' }, { id: 'a b!' }],
+  register: [{ key: 'width', value: 90, status: 'supplied' }, { key: 'height', value: 'NaN', status: 'weird' }] });
+eq([ci.brief.width, ci.brief.depth, ci.brief.features.map((f) => f.id), ci.brief.features[0].face], [90, 90, ['ab', 'ab_'], 'top'], '숫자 문자열·이상한 ID·없는 면 정리');
+eq(ci.register.find((r) => r.key === 'height'), { key: 'height', label: '', value: null, status: 'unknown', source: '', formula: '' }, '이상한 상태는 모름');
+ok(ci.register.some((r) => r.key === 'depth' && r.status === 'derived'), '원통 깊이는 계산값으로 추가');
+ok(T.intakePrompt({ messages: [{ role: 'user', text: '폭 120' }], brief: null, register: [] }).includes('NEVER guess'), '추측 금지 지시');
+
+console.log(`check-three-view: ${n}개 통과`);
