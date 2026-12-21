@@ -20,6 +20,7 @@ import JoinSetPassword from '@/pages/JoinSetPassword';
 import Guides from '@/pages/Guides';
 import GuideDetail from '@/pages/GuideDetail';
 import OptOut from '@/pages/OptOut';
+import Unsubscribe from '@/pages/Unsubscribe';
 
 // 공개 페이지(랜딩·소개·요금·포트폴리오)만 첫 파일에 넣고, 로그인 후 화면은 열 때 따로 불러온다.
 const AppLayout = lazy(() => import('@/components/layout/AppLayout'));
@@ -111,6 +112,8 @@ const AuthenticatedApp = () => {
   if (location.pathname === '/cloud') return <Cloud />;
   // 영업 메일 수신거부 — 로그인 없이 토큰 링크로 연다
   if (location.pathname === '/optout') return <OptOut />;
+  // 메일 수신거부 — 로그인 없이 링크의 토큰으로 연다
+  if (location.pathname === '/unsubscribe') return <Unsubscribe />;
   // 공개 제조 가이드 (SEO)
   if (location.pathname === '/guides' || location.pathname.startsWith('/guides/')) {
     return (
