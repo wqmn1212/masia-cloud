@@ -1,0 +1,162 @@
+{
+  "name": "CadWorkLog",
+  "type": "object",
+  "description": "채팅 3면도 작업 기록 — 채팅·화면·표에서 바꿀 때마다 한 줄씩 쌓는다. chatDrawing 함수만 만들고 고치거나 지우지 않는다. 어느 줄이든 그 시점 상태(brief·치수표·채팅)를 그대로 불러올 수 있다",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "팀 ID (데이터 격리 키)"
+    },
+    "work_id": {
+      "type": "string",
+      "description": "작업 묶음 ID (새 도면을 시작할 때 화면이 만든다)"
+    },
+    "seq": {
+      "type": "number",
+      "description": "작업 안 순서 1, 2, 3…"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "start",
+        "chat",
+        "screen",
+        "table",
+        "part",
+        "setting",
+        "restore",
+        "save"
+      ],
+      "description": "start 시작·불러옴 / chat 채팅 / screen 도면 화면 / table 치수표 / part 부품 이름·종류·기능 / setting 도면 이름·몸통·투상법 / restore 앞 기록으로 되돌림 / save 번호 저장"
+    },
+    "title": {
+      "type": "string",
+      "description": "그때 도면 이름"
+    },
+    "summary": {
+      "type": "string",
+      "description": "한 줄 요약 (무엇을 바꿨는지)"
+    },
+    "said": {
+      "type": "string",
+      "description": "채팅이면 사람이 한 말"
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "description": "바뀐 값 [{key,label,from,to}]"
+    },
+    "added": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "추가된 부품 이름"
+    },
+    "removed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "삭제된 부품 이름"
+    },
+    "brief": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "그 시점 형상 값 (불러오기용)"
+    },
+    "register": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "description": "그 시점 치수표"
+    },
+    "messages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "description": "그 시점 채팅 (최근 40개)"
+    },
+    "restored_seq": {
+      "type": "number",
+      "description": "restore 이면 되돌아간 기록 번호"
+    },
+    "drawing_id": {
+      "type": "string",
+      "description": "save 이면 저장한 CadDrawing ID"
+    },
+    "drawing_rev": {
+      "type": "number",
+      "description": "save 이면 저장한 번호"
+    },
+    "created_by_name": {
+      "type": "string",
+      "description": "바꾼 사람"
+    },
+    "created_by_email": {
+      "type": "string",
+      "description": "바꾼 사람 이메일"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "work_id",
+    "seq",
+    "kind",
+    "brief"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "data.account_tier": "master"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.account_tier": "master"
+          }
+        },
+        {
+          "$and": [
+            {
+              "data.tenant_id": "{{user.data.tenant_id}}"
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "data.account_tier": "service"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.account_tier": "sub"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "data.account_tier": "master"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "data.account_tier": "master"
+      }
+    }
+  }
+}

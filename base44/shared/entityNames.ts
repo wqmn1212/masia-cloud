@@ -6,6 +6,7 @@ export const ENTITY_NAMES: string[] = [
   'AdminAuditLog',
   'BomItem',
   'CadDrawing',
+  'CadWorkLog',
   'CardAttachment',
   'CardChat',
   'CardFolder',

@@ -10,6 +10,11 @@ import { faceInfo, moveOnFace, featureRange } from '../../../base44/shared/three
 // 좌표: 모델 X(폭)·Y(깊이, 앞→뒤)·Z(높이) → three (X − W/2, Z, D/2 − Y). 앞면이 화면 쪽(+Z)을 본다.
 
 const COLOR = { body: 0xd9dde4, feature: 0xf08c4a, pocket: 0x2b2f36, sel: 0x4dabf7, edge: 0x3b4250, selEdge: 0x1c7ed6 };
+// 부품 종류별 색 (물리 버튼 주황 · 터치 버튼 청록 테 · LED 빛나는 반투명 · 창 짙은 유리 · 받침 짙은 회색 · 로고 연한 선)
+const TYPE_LOOK = {
+  button: { color: 0xf08c4a }, touch: { color: 0x22b8cf, emissive: 0x0b4f5a }, led: { color: 0xfff3bf, emissive: 0xffd43b, opacity: 0.85 },
+  port: { color: 0x2b2f36 }, hole: { color: 0x2b2f36 }, window: { color: 0x1f2a36, metalness: 0.3, roughness: 0.15 }, foot: { color: 0x495057 }, mark: { color: 0xadb5bd }, other: { color: COLOR.feature },
+};
 const AXIS3 = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 0, -1), z: new THREE.Vector3(0, 1, 0) };
 const toThree = (b, p) => new THREE.Vector3(p.x - b.width / 2, p.z, b.depth / 2 - p.y);
 const toModel = (b, v) => ({ x: v.x + b.width / 2, y: b.depth / 2 - v.z, z: v.y });
@@ -32,11 +37,19 @@ function bodyGeometry(b) {
 function featureMesh(b, f, selected) {
   const fi = faceInfo(b, f.face);
   const pocket = f.protrude < 0;
-  const t = pocket ? 0.15 : Math.max(f.protrude, 0.3);
+  const flush = f.protrude === 0;
+  const t = pocket || flush ? 0.15 : f.protrude;
+  const led = f.type === 'led' && f.kind === 'round' && !pocket;
   const ext = { x: 0, y: 0, z: 0 };
   ext[fi.n] = t;
   let geo;
-  if (f.kind === 'round') {
+  if (led) {
+    // LED: 면에서 볼록한 렌즈 (돌출이 없으면 낮은 렌즈)
+    const hgt = Math.max(t, f.d * 0.15);
+    geo = new THREE.SphereGeometry(f.d / 2, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, hgt / (f.d / 2), 1).translate(0, -t / 2, 0);
+    // 렌즈 꼭대기(+Y)를 그 면의 바깥 방향으로 돌린다
+    geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), AXIS3[fi.n].clone().multiplyScalar(fi.out)));
+  } else if (f.kind === 'round') {
     geo = new THREE.CylinderGeometry(f.d / 2, f.d / 2, t, 40);
     if (fi.n === 'x') geo.rotateZ(Math.PI / 2);
     if (fi.n === 'y') geo.rotateX(Math.PI / 2);
@@ -47,7 +60,11 @@ function featureMesh(b, f, selected) {
   const c = { x: f.x, y: f.y, z: f.z };
   c[fi.n] = fi.at + fi.out * (t / 2 + (pocket ? 0.02 : 0));
   const on = selected === f.id;
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: on ? COLOR.sel : pocket ? COLOR.pocket : COLOR.feature, roughness: 0.55, metalness: 0.05 }));
+  const look = pocket ? { color: COLOR.pocket } : TYPE_LOOK[f.type] || TYPE_LOOK.other;
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    color: on ? COLOR.sel : look.color, emissive: on ? 0x000000 : look.emissive || 0x000000, emissiveIntensity: 0.6,
+    roughness: look.roughness ?? 0.55, metalness: look.metalness ?? 0.05, transparent: !!look.opacity, opacity: look.opacity ?? 1,
+  }));
   mesh.position.copy(toThree(b, c));
   mesh.userData = { tag: f.id, feature: f };
   mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), new THREE.LineBasicMaterial({ color: on ? COLOR.selEdge : COLOR.edge })));

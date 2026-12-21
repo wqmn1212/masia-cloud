@@ -136,6 +136,35 @@ eq(T.moveOnFace(sp, b3, { x: 100, y: -100 }), [{ key: 'btn3.x', value: 116 }, { 
 eq(T.moveOnFace(sp, usb, { x: -50, y: 30, z: 2 }).map((c) => c.value), [12.5, 12], '뒷면 USB: X 는 둥근 모서리 앞까지, Y(법선) 무시, Z 이동');
 eq(T.moveOnFace(cyl, cyl.features[0], { x: 20, z: -10 }), [{ key: 'pw.x', value: 45 }, { key: 'pw.z', value: 110 }], '원통 앞면: X 고정');
 
+// 부품 종류·기능·이름 (1단계)
+eq(T.cleanFeature({ id: 'led1', type: 'led', note: ' 충전 중 빨간불 ' }, 0).type, 'led', '종류 유지');
+eq(T.cleanFeature({ id: 'x', type: 'laser' }, 0).type, 'other', '모르는 종류 → 기타');
+eq(T.cleanFeature({ id: 'x', note: ' 충전 중 빨간불 ' }, 0).note, '충전 중 빨간불', '기능 설명 다듬기');
+ok(T.INTAKE_SCHEMA.properties.features.items.properties.type.enum.includes('touch'), 'AI 양식에 종류');
+ok(T.intakePrompt({ messages: [{ role: 'user', text: 'x' }], brief: null, register: [] }).includes('"touch"'), 'AI 안내에 터치 버튼');
+{
+  const regSp = T.cleanIntake({ ...sp, register: [{ key: 'btn3.x', label: '버튼3 X 위치', value: 80, status: 'supplied', source: 's' }, { key: 'btn3.protrude', label: '버튼3 돌출(+)/깊이(−)', value: 1.5, status: 'supplied', source: 's' }] }).register;
+  const r1 = T.setFeatureMeta(sp, regSp, 'btn3', { name: '전원 버튼' });
+  eq(r1.brief.features[2].name, '전원 버튼', '이름 바꾸기');
+  eq(r1.register.find((r) => r.key === 'btn3.x').label, '전원 버튼 X 위치', '치수표 이름표도 새 이름');
+  eq(sp.features[2].name, '버튼3', '원본은 그대로');
+  const r2 = T.setFeatureMeta(r1.brief, r1.register, 'btn3', { type: 'touch', note: '길게 누르면 켜짐' });
+  eq([r2.brief.features[2].type, r2.brief.features[2].protrude, r2.brief.features[2].note], ['touch', 0, '길게 누르면 켜짐'], '터치 버튼으로: 높이 0');
+  ok(r2.register.find((r) => r.key === 'btn3.protrude').source.includes('터치'), '높이 0 근거 기록');
+  const r3 = T.setFeatureMeta(sp, regSp, 'btn3', { type: 'rocket' });
+  eq(r3.brief.features[2].type, sp.features[2].type, '잘못된 종류는 무시');
+  const c = T.describeChanges(sp, r2.brief);
+  ok(c.changes.some((x) => x.label === '전원 버튼 종류' && x.to === '터치 버튼'), '변경 기록: 종류');
+  ok(c.changes.some((x) => x.label === '전원 버튼 이름' && x.from === '버튼3'), '변경 기록: 이름');
+  ok(c.changes.some((x) => x.key === 'btn3.protrude' && x.to === '0'), '변경 기록: 높이');
+  const withLed = { ...sp, features: [...sp.features.slice(0, 3), { ...sp.features[0], id: 'led1', name: 'LED', type: 'led' }] };
+  const c2 = T.describeChanges(sp, withLed);
+  eq([c2.added, c2.removed], [['LED'], ['USB-C']], '부품 추가·삭제');
+  ok(T.changeLine(c2).startsWith('LED 추가 · USB-C 삭제'), '한 줄 요약');
+  eq(T.describeChanges(null, sp).changes, [], '처음 상태는 바뀐 값 없음');
+  eq(T.describeChanges(sp, { ...sp, projection: 'first' }).changes, [{ key: 'projection', label: '투상법', from: '3각법', to: '1각법' }], '투상법 변경');
+}
+
 // ── AI 응답 다듬기
 const ci = T.cleanIntake({ reply: '알겠습니다', question: '모서리 R 은 몇 mm 인가요?', shape: 'cylinder', width: '90', height: 160, features: [{ id: 'a b!', face: 'side', x: 'x' }, { id: 'a b!' }],
   register: [{ key: 'width', value: 90, status: 'supplied' }, { key: 'height', value: 'NaN', status: 'weird' }] });

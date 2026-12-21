@@ -23,7 +23,11 @@ export const TOL = 0.01;
 
 type Face = typeof FACES[number];
 type Axis = 'x' | 'y' | 'z';
-export type Feature = { id: string; name: string; face: Face; kind: 'round' | 'rect'; x: number; y: number; z: number; d: number; w: number; h: number; protrude: number };
+// 부품 종류: 모양(kind)과 따로, 무엇인지(type)와 하는 일(note)을 남긴다 — 3D 모양·색과 기록에 쓴다
+export const PART_TYPES = ['button', 'touch', 'led', 'port', 'hole', 'window', 'foot', 'mark', 'other'] as const;
+export type PartType = typeof PART_TYPES[number];
+export const PART_TYPE_LABEL: Record<string, string> = { button: '물리 버튼', touch: '터치 버튼', led: 'LED', port: '포트·단자', hole: '구멍·통풍구', window: '창·디스플레이', foot: '받침', mark: '로고·표시', other: '기타' };
+export type Feature = { id: string; name: string; type: PartType; note: string; face: Face; kind: 'round' | 'rect'; x: number; y: number; z: number; d: number; w: number; h: number; protrude: number };
 export type Brief = { title: string; shape: 'box' | 'cylinder'; width: number; depth: number; height: number; corner_r: number; projection: 'third' | 'first'; features: Feature[] };
 export type RegItem = { key: string; label: string; value: number | null; status: 'supplied' | 'derived' | 'unknown'; source: string; formula: string };
 export type Row = { t: 'L' | 'C' | 'A'; layer: string; view: string; tag: string; p: number[]; share?: string[] };
@@ -73,7 +77,8 @@ export function offsets(b: Brief): Record<string, [number, number]> {
 export function cleanFeature(f: any, i: number): Feature {
   const face = (FACES as readonly string[]).includes(f?.face) ? f.face : 'top';
   return {
-    id: str(f?.id, 30).replace(/[^\w-]/g, '') || `f${i + 1}`, name: str(f?.name, 60) || `부품 ${i + 1}`, face,
+    id: str(f?.id, 30).replace(/[^\w-]/g, '') || `f${i + 1}`, name: str(f?.name, 60) || `부품 ${i + 1}`,
+    type: (PART_TYPES as readonly string[]).includes(f?.type) ? f.type : 'other', note: str(f?.note, 300), face,
     kind: f?.kind === 'rect' ? 'rect' : 'round',
     x: numOr(f?.x), y: numOr(f?.y), z: numOr(f?.z), d: numOr(f?.d), w: numOr(f?.w), h: numOr(f?.h), protrude: numOr(f?.protrude),
   };
@@ -423,7 +428,7 @@ export function roundTrip(placed: Row[], text: string) {
 export function briefDiff(a: Brief, b: Brief) {
   const flat = (x: Brief) => {
     const m: Record<string, string> = { shape: x.shape, width: String(x.width), depth: String(x.depth), height: String(x.height), corner_r: String(x.corner_r), projection: x.projection };
-    for (const f of x.features) for (const k of ['name', 'face', 'kind', 'x', 'y', 'z', 'd', 'w', 'h', 'protrude'] as const) m[`${f.id}.${k}`] = String(f[k]);
+    for (const f of x.features) for (const k of ['name', 'type', 'note', 'face', 'kind', 'x', 'y', 'z', 'd', 'w', 'h', 'protrude'] as const) m[`${f.id}.${k}`] = String(f[k]);
     return m;
   };
   const fa = flat(a), fb = flat(b);
@@ -460,7 +465,8 @@ export const INTAKE_SCHEMA = {
     shape: { type: 'string', enum: ['box', 'cylinder'] },
     width: num, depth: num, height: num, corner_r: num,
     features: { type: 'array', items: { type: 'object', properties: {
-      id: { type: 'string' }, name: { type: 'string' }, face: { type: 'string', enum: [...FACES] }, kind: { type: 'string', enum: ['round', 'rect'] },
+      id: { type: 'string' }, name: { type: 'string' }, type: { type: 'string', enum: [...PART_TYPES] }, note: { type: 'string' },
+      face: { type: 'string', enum: [...FACES] }, kind: { type: 'string', enum: ['round', 'rect'] },
       x: num, y: num, z: num, d: num, w: num, h: num, protrude: num,
     } } },
     register: { type: 'array', items: { type: 'object', properties: {
@@ -481,7 +487,11 @@ Features (buttons, ports, holes, feet, logos…) sit on one face: top, bottom, f
 - kind "round": d = diameter. kind "rect": w = length along the face's first axis (top/bottom/front/back: X; left/right: Y), h = along the second axis (top/bottom: Y; front/back/left/right: Z).
 - protrude: + height sticking out (buttons, feet), 0 = outline only (flush mark), − depth of a hole or recess.
 - On a cylinder, side features must be centred (front/back: x = width/2; left/right: y = depth/2).
-Feature ids: short ascii like "btn1", "usb", "foot1". Keep ids stable between turns.
+Feature ids: short ascii like "btn1", "usb", "foot1", "led1". Keep ids stable between turns. Keep each feature's name exactly as it is in the current values (the user may have renamed it) unless the user asks to rename it.
+Feature type (what the part is): "button" physical push button, "touch" touch/capacitive button (flush), "led" LED or light window, "port" connector/USB/charging port, "hole" hole/vent/speaker grille, "window" display/lens/window, "foot" foot/stand, "mark" logo/printed mark, "other".
+Feature note: one short Korean sentence on what the part does, from the user's words (e.g. "충전 중 빨간불, 완료되면 초록불", "길게 누르면 전원 켜짐"). Empty if the user said nothing about it. Never invent behaviour.
+Adding a part by words (e.g. "LED 하나 추가해줘"): add a new feature with the right type and name; its unknown position/size/protrude go into the register as "unknown" and you ask for the most important one.
+Changing a part's type (e.g. "물리 버튼을 터치 버튼으로"): keep its id, position and size, change type; a touch button is flush, so set protrude 0 with status "derived" and formula "터치 버튼은 면과 같은 높이" unless the user gave another value.
 
 Register: one entry per value the drawing needs, keyed exactly: "width", "depth", "height", "corner_r" (box only), and for each feature "<id>.<axis>" for its two position axes, "<id>.d" or "<id>.w" + "<id>.h", and "<id>.protrude".
 - status "supplied": the user stated it. source = short quote of where it came from.
@@ -490,7 +500,7 @@ Register: one entry per value the drawing needs, keyed exactly: "width", "depth"
   Common things that are often unknown: corner radius, protrusion heights, exact positions. Ask instead of assuming.
 question: the SINGLE most consequential missing measurement, as one short Korean question (empty string if nothing is unknown).
 reply: 1–3 short Korean sentences to the user: what you understood/changed and what you need next. Plain words, no jargon.
-unsupported: if the request needs something we cannot draw yet (free-form curves, slopes, chamfers, internal parts, dimensions lines, text, sections, more than ${MAX_FEATURES} features), describe briefly in Korean; else "".
+unsupported: if the request needs something we cannot draw yet (free-form curves, slopes, chamfers, internal parts, dimensions lines, text, sections, more than ${MAX_FEATURES} features), describe briefly in Korean; else "". Electronics behaviour (LED colours, timers, modes) is not drawn but IS kept in the part note — do not list it as unsupported.
 If the user asks to change something, start from the current values and change only what was asked.
 
 Current values (may be empty):
@@ -601,4 +611,56 @@ export function moveOnFace(b: Brief, start: Feature, delta: Partial<Record<Axis,
     const snapped = Math.round((start[ax] + (delta[ax] || 0)) / step) * step;
     return { key: `${start.id}.${ax}`, value: r2(Math.min(hi, Math.max(lo, snapped))) };
   });
+}
+
+// ── 부품 이름·종류·기능 바꾸기 (치수표 이름표도 같이) ──
+export function setFeatureMeta(b: Brief, register: RegItem[], id: string, patch: { name?: string; type?: string; note?: string }, source = '직접 입력') {
+  let nb: Brief = JSON.parse(JSON.stringify(b));
+  let reg = register.map((r) => ({ ...r }));
+  const f = nb.features.find((x) => x.id === id);
+  if (!f) return { brief: b, register };
+  const was = { ...f };
+  if (patch.name != null && str(patch.name, 60)) f.name = str(patch.name, 60);
+  if (patch.type != null && (PART_TYPES as readonly string[]).includes(patch.type)) f.type = patch.type as PartType;
+  if (patch.note != null) f.note = str(patch.note, 300);
+  // 이름이 바뀌면 치수표 이름표도 새 이름으로
+  if (f.name !== was.name) reg = reg.map((r) => (r.key.startsWith(`${id}.`) && (!r.label || r.label.startsWith(was.name)) ? { ...r, label: keyLabel(nb, r.key) } : r));
+  // 물리 버튼 → 터치 버튼: 솟은 높이는 의미가 없어 면과 같은 높이(0)로
+  if (f.type === 'touch' && was.type !== 'touch' && f.protrude > 0) ({ brief: nb, register: reg } = setValue(nb, reg, `${id}.protrude`, 0, '', '부품 종류 변경 · 터치 버튼은 면과 같은 높이'));
+  return { brief: nb, register: reg };
+}
+
+// ── 변경 기록: 두 상태의 차이를 사람이 읽을 수 있게 ──
+const FIELD_LABEL: Record<string, string> = { name: '이름', type: '종류', note: '기능', face: '면', kind: '모양' };
+const SETTING_LABEL: Record<string, string> = { shape: '몸통 모양', projection: '투상법', title: '도면 이름' };
+const showVal = (k: string, v: any) => (v == null ? '' : k.endsWith('.type') ? PART_TYPE_LABEL[v] || v : k.endsWith('.face') ? FACE_LABEL[v] || v : k === 'projection' ? (v === 'first' ? '1각법' : '3각법') : k === 'shape' ? (v === 'cylinder' ? '원통' : '사각') : String(v));
+export function describeChanges(prev: Brief | null, next: Brief) {
+  const before = prev ? cleanBrief(prev) : null;
+  const after = cleanBrief(next);
+  const ids0 = new Map((before?.features || []).map((f) => [f.id, f]));
+  const ids1 = new Map(after.features.map((f) => [f.id, f]));
+  const added = after.features.filter((f) => !ids0.has(f.id)).map((f) => f.name);
+  const removed = (before?.features || []).filter((f) => !ids1.has(f.id)).map((f) => f.name);
+  const changes: { key: string; label: string; from: string; to: string }[] = [];
+  if (before) {
+    for (const k of ['title', 'shape', 'projection'] as const) if (before[k] !== after[k]) changes.push({ key: k, label: SETTING_LABEL[k], from: showVal(k, before[k]), to: showVal(k, after[k]) });
+    for (const d of briefDiff(before, after)) {
+      const [id, field] = d.key.split('.');
+      if (field && (!ids0.has(id) || !ids1.has(id))) continue; // 추가·삭제된 부품은 따로
+      if (d.key === 'projection' || d.key === 'shape') continue;
+      const name = ids1.get(id)?.name || id;
+      const label = field ? (FIELD_LABEL[field] ? `${name} ${FIELD_LABEL[field]}` : keyLabel(after, d.key)) : keyLabel(after, d.key);
+      changes.push({ key: d.key, label, from: showVal(d.key, d.from), to: showVal(d.key, d.to) });
+    }
+  }
+  return { changes, added, removed };
+}
+// 한 줄 요약 (기록 목록용)
+export function changeLine(c: ReturnType<typeof describeChanges>) {
+  const parts = [
+    ...c.added.map((n) => `${n} 추가`), ...c.removed.map((n) => `${n} 삭제`),
+    ...c.changes.slice(0, 4).map((x) => `${x.label} ${x.from || '없음'}→${x.to || '없음'}`),
+  ];
+  if (c.changes.length > 4) parts.push(`외 ${c.changes.length - 4}개`);
+  return parts.join(' · ');
 }

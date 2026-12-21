@@ -10,12 +10,14 @@ import DxfCanvas from '@/components/cad2d/DxfCanvas';
 import parseDxf from '@/components/cad2d/dxf';
 import ThreeViewEditor from './ThreeViewEditor';
 const ThreeView3D = React.lazy(() => import('./ThreeView3D')); // three.js 는 3D 탭을 열 때만 불러온다
-import { produce, setValue, editKeys, keyLabel } from '../../../base44/shared/threeView.ts';
+import WorkHistory from './WorkHistory';
+import { produce, setValue, editKeys, keyLabel, setFeatureMeta, describeChanges, changeLine, PART_TYPES, PART_TYPE_LABEL } from '../../../base44/shared/threeView.ts';
 
 // 채팅 도면 — 제품 외형 3면도 (서버: chatDrawing · base44/shared/threeView.ts)
 // AI 는 치수표만 정리하고, 도면 좌표·검사·DXF 는 코드가 만든다. 모르는 치수가 있으면 그리지 않는다.
 // 미리보기·검사는 서버와 같은 코드(threeView.ts)를 화면에서 바로 돌린다 — 값을 고치거나 부품을 끌면 즉시 다시 그린다. 저장 때 서버가 한 번 더 검사한다.
 // 저장은 항상 새 번호(R01, R02…)로 쌓이고 앞 번호는 그대로 남는다.
+// 바꿀 때마다(채팅·도면 화면·치수표·부품 이름·종류·기능) 작업 기록(CadWorkLog)에 그 시점 상태를 통째로 남긴다 — 언제든 불러오거나 되돌린다.
 
 const EXAMPLES = [
   '블루투스 스피커. 폭 120, 깊이 80, 높이 35 mm, 위에서 본 모서리 R8. 윗면 가운데 줄(앞에서 40)에 지름 8 버튼 3개를 X 40·60·80 에, 1.5 mm 돌출. 뒷면 가운데 바닥에서 10 높이에 USB-C 9×3.5 구멍 깊이 6',
@@ -27,6 +29,7 @@ const rev = (n) => `R${String(n || 1).padStart(2, '0')}`;
 const call = async (payload) => (await base44.functions.invoke('chatDrawing', payload)).data;
 const detail = (e) => e?.response?.data?.errors || [];
 const SCREEN = '화면에서 수정';
+const newWorkId = () => `w_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 const applyChanges = (b, changes) => ({ ...b, features: b.features.map((f) => { const own = changes.filter((c) => c.key.startsWith(`${f.id}.`)); return own.length ? { ...f, ...Object.fromEntries(own.map((c) => [c.key.split('.')[1], c.value])) } : f; }) });
 
 // 그리는 데 꼭 필요한 값 (서버 threeView.ts requiredKeys · keyLabel 과 같다) — 치수표에 없으면 '모름' 줄로 보여 준다
@@ -75,10 +78,38 @@ export default function ThreeViewDrawing() {
   const [cards, setCards] = useState([]);
   const [saved, setSaved] = useState([]);
   const endRef = useRef(null);
+  // 작업 기록
+  const [logs, setLogs] = useState([]);
+  const [works, setWorks] = useState([]);
+  const [logState, setLogState] = useState('');
+  const workRef = useRef('');
+  const lastLogged = useRef(null); // 마지막으로 기록한 형상 — 다음 기록은 여기서 바뀐 것만
+  const queue = useRef(Promise.resolve());
 
   const loadSaved = () => base44.entities.CadDrawing.list('-created_date', 30).then(setSaved).catch(() => setSaved([]));
+  const loadWorks = () => base44.entities.CadWorkLog.list('-created_date', 300).then((rows) => {
+    const latest = new Map();
+    for (const r of rows || []) if (!latest.has(r.work_id)) latest.set(r.work_id, r);
+    setWorks([...latest.values()].slice(0, 30));
+  }).catch(() => setWorks([]));
+
+  // 기록 한 줄: 바뀐 게 없으면 남기지 않는다 (시작·되돌림·채팅은 항상). 순서대로 보낸다.
+  const record = (kind, next, reg, msgs, { said = '', summary = '', restored_seq = null, force = false } = {}) => {
+    if (!next) return;
+    const diff = describeChanges(lastLogged.current, next);
+    if (!force && !diff.changes.length && !diff.added.length && !diff.removed.length) return;
+    if (!workRef.current) workRef.current = newWorkId();
+    lastLogged.current = next;
+    const payload = { action: 'log', work_id: workRef.current, kind, said, summary: summary || changeLine(diff) || (kind === 'chat' ? '바뀐 값 없음' : ''), ...diff, brief: next, register: reg, messages: msgs, restored_seq };
+    setLogState('saving');
+    queue.current = queue.current
+      .then(() => call(payload))
+      .then((res) => { if (res?.log) setLogs((l) => [...l.filter((x) => x.id !== res.log.id), res.log]); setLogState((s) => (s === 'failed' ? s : '')); })
+      .catch(() => setLogState('failed'));
+  };
+
   useEffect(() => {
-    loadSaved();
+    loadSaved(); loadWorks();
     base44.entities.ProtoProject.list('-updated_date', 60).then(setProjects).catch(() => {});
     base44.entities.TaskCard.list('-updated_date', 80).then(setCards).catch(() => {});
   }, []);
@@ -104,7 +135,8 @@ export default function ThreeViewDrawing() {
     try { return parseDxf(new TextEncoder().encode(made.dxf)); } catch { return null; }
   }, [made, viewMode]);
   const selKeys = useMemo(() => (brief && selected ? editKeys(brief, selected) : []), [brief, selected]);
-  const selName = selected === 'body' ? '몸통' : brief?.features?.find((f) => f.id === selected)?.name || selected;
+  const selFeature = selected && selected !== 'body' ? brief?.features?.find((f) => f.id === selected) || null : null;
+  const selName = selected === 'body' ? '몸통' : selFeature?.name || selected;
   useEffect(() => { if (selected && brief && !selKeys.length) setSelected(''); }, [selected, brief, selKeys.length]);
 
   const send = async (msg) => {
@@ -116,7 +148,9 @@ export default function ThreeViewDrawing() {
       const res = await call({ action: 'chat', messages: next, brief, register });
       setBrief(res.brief); setRegister(res.register); setQuestion(res.question); setUnsupported(res.unsupported); setErrors(res.errors || []);
       const reply = [res.reply, res.question && `❓ ${res.question}`, res.unsupported && `⚠ 아직 못 그리는 부분: ${res.unsupported}`].filter(Boolean).join('\n');
-      setMessages([...next, { role: 'assistant', text: reply || '정리했습니다.' }]);
+      const all = [...next, { role: 'assistant', text: reply || '정리했습니다.' }];
+      setMessages(all);
+      record('chat', res.brief, res.register, all, { said: t, force: true });
     } catch (e) {
       setMessages(next);
       toast({ title: '정리하지 못했습니다', description: errorText(e), variant: 'destructive' });
@@ -127,6 +161,7 @@ export default function ThreeViewDrawing() {
     if (!brief || value === '' || !Number.isFinite(Number(value))) return;
     const out = setValue(brief, register, key, Number(value));
     setBrief(out.brief); setRegister(out.register); changed();
+    record('table', out.brief, out.register, messages);
   };
   // 도면 화면에서 고친 값 — 치수표에 '화면에서 수정'으로 남긴다
   const editOnScreen = (changes) => {
@@ -134,15 +169,33 @@ export default function ThreeViewDrawing() {
     let b = brief, reg = register;
     for (const c of changes) ({ brief: b, register: reg } = setValue(b, reg, c.key, c.value, '', SCREEN));
     setBrief(b); setRegister(reg); changed();
+    record('screen', b, reg, messages);
+  };
+  // 부품 이름·종류·기능
+  const editPart = (id, patch) => {
+    const out = setFeatureMeta(brief, register, id, patch, SCREEN);
+    setBrief(out.brief); setRegister(out.register); changed();
+    record('part', out.brief, out.register, messages);
   };
   const onDrag = (_id, changes) => setDraft(applyChanges(brief, changes));
   const onDrop = (_id, changes) => { setDraft(null); editOnScreen(changes); };
-  const setBriefField = (k, v) => { setBrief((b) => ({ ...b, [k]: v, ...(k === 'shape' && v === 'cylinder' ? { depth: b.width, corner_r: 0 } : {}) })); changed(); };
+  // 도면 이름은 입력 중엔 기록하지 않고 칸을 벗어날 때 한 번 (몸통·투상법은 바로)
+  const setBriefField = (k, v) => {
+    const nb = { ...brief, [k]: v, ...(k === 'shape' && v === 'cylinder' ? { depth: brief.width, corner_r: 0 } : {}) };
+    setBrief(nb); changed();
+    if (k !== 'title') record('setting', nb, register, messages);
+  };
 
   const save = async () => {
     setBusy('save');
     try {
-      const res = await call({ action: 'save', brief, register, messages, title: brief.title, based_on_id: base?.id || null, change_note: changeNote, project_id: projectId || null, card_id: cardId || null });
+      record('setting', brief, register, messages); // 아직 안 남긴 이름 변경 등
+      await queue.current;
+      if (!workRef.current) { workRef.current = newWorkId(); }
+      const res = await call({ action: 'save', brief, register, messages, title: brief.title, based_on_id: base?.id || null, change_note: changeNote, project_id: projectId || null, card_id: cardId || null, work_id: workRef.current });
+      if (res.log) setLogs((l) => [...l, res.log]);
+      lastLogged.current = brief;
+      loadWorks();
       toast({ title: `${rev(res.drawing.rev)} 저장했습니다`, description: res.warnings?.length ? res.warnings.join(' ') : res.drawing.dxf_file_name });
       setBase(res.drawing); setChangeNote('');
       loadSaved();
@@ -157,13 +210,42 @@ export default function ThreeViewDrawing() {
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = d.dxf_file_name || 'drawing.dxf'; a.click(); URL.revokeObjectURL(a.href);
     } catch (e) { toast({ title: '파일을 열지 못했습니다', description: errorText(e), variant: 'destructive' }); }
   };
-  const revise = (d) => {
-    setBase(d); setBrief(d.brief); setRegister(d.register || []); setMessages(d.messages || []);
-    setQuestion(''); setUnsupported(''); setErrors([]); setDraft(null); setSelected(''); setChangeNote('');
+  const showState = (b, reg, msgs) => {
+    setBrief(b); setRegister(reg || []); setMessages(msgs || []);
+    setQuestion(''); setUnsupported(''); setErrors([]); setDraft(null); setSelected('');
+  };
+  const fetchLogs = (wid) => base44.entities.CadWorkLog.filter({ work_id: wid }, 'seq', 500).catch(() => []);
+  const revise = async (d) => {
+    await queue.current;
+    // 저장한 번호를 불러오면 그 번호를 만든 작업 기록에 이어서 쌓는다 (없으면 새 작업)
+    const prior = d.work_id ? await fetchLogs(d.work_id) : [];
+    workRef.current = d.work_id || newWorkId();
+    setLogs(prior); lastLogged.current = null;
+    setBase(d); showState(d.brief, d.register, d.messages); setChangeNote('');
     setProjectId(d.project_id || ''); setCardId(d.card_id || '');
+    record('start', d.brief, d.register || [], d.messages || [], { summary: `${d.title} ${rev(d.rev)} 를 불러와 이어서 고침`, force: true });
     toast({ title: `${d.title} ${rev(d.rev)} 를 불러왔습니다`, description: '고친 뒤 저장하면 새 번호로 쌓입니다.' });
   };
-  const reset = () => { setMessages([]); setBrief(null); setRegister([]); setQuestion(''); setUnsupported(''); setErrors([]); setDraft(null); setSelected(''); setBase(null); setChangeNote(''); setProjectId(''); setCardId(''); };
+  const openWork = async (wid) => {
+    await queue.current;
+    const list = await fetchLogs(wid);
+    const last = list[list.length - 1];
+    if (!last) { toast({ title: '기록을 찾지 못했습니다', variant: 'destructive' }); return; }
+    workRef.current = wid; setLogs(list); lastLogged.current = last.brief;
+    const lastSave = [...list].reverse().find((l) => l.kind === 'save' && l.drawing_id);
+    setBase(lastSave ? saved.find((x) => x.id === lastSave.drawing_id) || { id: lastSave.drawing_id, title: lastSave.title, rev: lastSave.drawing_rev } : null);
+    showState(last.brief, last.register, last.messages); setChangeNote('');
+    toast({ title: `${last.title} 작업을 열었습니다`, description: `기록 ${list.length}줄 · 마지막: ${last.summary || ''}` });
+  };
+  const restore = (log) => {
+    showState(log.brief, log.register, log.messages);
+    record('restore', log.brief, log.register || [], log.messages || [], { summary: `#${log.seq} 시점으로 되돌림 (그 뒤 기록은 그대로 남음)`, restored_seq: log.seq, force: true });
+    toast({ title: `#${log.seq} 시점으로 되돌렸습니다`, description: '되돌린 것도 기록에 남습니다.' });
+  };
+  const reset = () => {
+    showState(null, [], []); setBase(null); setChangeNote(''); setProjectId(''); setCardId('');
+    workRef.current = ''; lastLogged.current = null; setLogs([]); setLogState(''); loadWorks();
+  };
 
   return (
     <div className="space-y-4">
@@ -208,7 +290,7 @@ export default function ThreeViewDrawing() {
           {!brief ? <p className="text-caption text-muted-foreground">채팅을 보내면 여기에 치수표가 만들어집니다.</p> : (
             <>
               <div className="flex flex-wrap items-end gap-3 text-caption">
-                <label className="space-y-1"><span className="font-medium">도면 이름</span><Input value={brief.title} onChange={(e) => setBriefField('title', e.target.value)} maxLength={80} className="h-8 w-56" /></label>
+                <label className="space-y-1"><span className="font-medium">도면 이름</span><Input value={brief.title} onChange={(e) => setBriefField('title', e.target.value)} onBlur={() => record('setting', brief, register, messages)} maxLength={80} className="h-8 w-56" /></label>
                 <label className="space-y-1"><span className="font-medium">몸통</span>
                   <select value={brief.shape} onChange={(e) => setBriefField('shape', e.target.value)} className="block h-8 rounded-md border bg-background px-2"><option value="box">사각 (모서리 R)</option><option value="cylinder">원통 (세운 형태)</option></select></label>
                 <label className="space-y-1"><span className="font-medium">투상법</span>
@@ -231,7 +313,7 @@ export default function ThreeViewDrawing() {
                 </table>
               </div>
               {brief.features?.length > 0 && (
-                <p className="text-micro text-muted-foreground">부품: {brief.features.map((f) => `${f.name}(${FACE[f.face]}, ${f.kind === 'round' ? `Ø${f.d}` : `${f.w}×${f.h}`}${f.protrude > 0 ? ` +${f.protrude}` : f.protrude < 0 ? ` 깊이 ${-f.protrude}` : ''})`).join(' · ')}</p>
+                <p className="text-micro text-muted-foreground">부품: {brief.features.map((f) => `${f.name}(${f.type && f.type !== 'other' ? `${PART_TYPE_LABEL[f.type]}, ` : ''}${FACE[f.face]}, ${f.kind === 'round' ? `Ø${f.d}` : `${f.w}×${f.h}`}${f.protrude > 0 ? ` +${f.protrude}` : f.protrude < 0 ? ` 깊이 ${-f.protrude}` : ''})`).join(' · ')}</p>
               )}
               {errors.length > 0 && (
                 <ul className="space-y-0.5 rounded-lg bg-destructive/5 px-3 py-2 text-caption text-destructive">
@@ -272,6 +354,24 @@ export default function ThreeViewDrawing() {
                     <p className="flex-1 font-semibold">고른 것: {selName}</p>
                     <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => setSelected('')} aria-label="고르기 풀기"><X className="h-3.5 w-3.5" /></Button>
                   </div>
+                  {selFeature && (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className="space-y-0.5"><span className="text-micro text-muted-foreground">부품 이름</span>
+                          <Input key={`n-${selFeature.id}-${selFeature.name}`} defaultValue={selFeature.name} maxLength={60} className="h-7" aria-label="부품 이름"
+                            onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== selFeature.name) editPart(selFeature.id, { name: v }); }}
+                            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>
+                        <label className="space-y-0.5"><span className="text-micro text-muted-foreground">종류</span>
+                          <select value={selFeature.type || 'other'} onChange={(e) => editPart(selFeature.id, { type: e.target.value })} className="block h-7 w-full rounded-md border bg-background px-2" aria-label="부품 종류">
+                            {PART_TYPES.map((t) => <option key={t} value={t}>{PART_TYPE_LABEL[t]}</option>)}
+                          </select></label>
+                      </div>
+                      <label className="block space-y-0.5"><span className="text-micro text-muted-foreground">기능 (하는 일)</span>
+                        <Textarea key={`t-${selFeature.id}-${selFeature.note}`} defaultValue={selFeature.note || ''} rows={2} maxLength={300} placeholder="예: 충전 중 빨간불, 완료되면 초록불" className="min-h-0 text-caption" aria-label="부품 기능"
+                          onBlur={(e) => { const v = e.target.value.trim(); if (v !== (selFeature.note || '')) editPart(selFeature.id, { note: v }); }} /></label>
+                      {selFeature.type === 'touch' && <p className="text-micro text-muted-foreground">터치 버튼으로 바꾸면 돌출은 0(면과 같은 높이)으로 맞춥니다.</p>}
+                    </div>
+                  )}
                   <div className="grid grid-cols-2 gap-2">
                     {selKeys.map((k) => {
                       const val = k.includes('.') ? brief.features.find((f) => f.id === k.split('.')[0])?.[k.split('.')[1]] : brief[k];
@@ -316,6 +416,9 @@ export default function ThreeViewDrawing() {
           </div>
         </section>
       )}
+
+      {/* 작업 기록 */}
+      <WorkHistory logs={logs} works={works} workId={workRef.current} onRestore={restore} onOpenWork={openWork} state={logState} busy={!!busy} />
 
       {/* 저장한 도면 */}
       <section className="space-y-2 rounded-xl border bg-card p-4">
