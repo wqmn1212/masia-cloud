@@ -2,6 +2,9 @@
 // 그림 파일은 이 탭 안에서 blob: 주소로 다루고(되돌리기 기록이 가볍다), 저장할 때만 data: 로 바꾼다.
 import * as fabric from 'fabric';
 
+// fabric 7 은 기준점 기본값이 가운데다. 저장 파일과 좌표 계산은 왼쪽 위 기준이라 되돌려 둔다
+fabric.BaseFabricObject.ownDefaults.originX = 'left'; fabric.BaseFabricObject.ownDefaults.originY = 'top';
+
 export const MAX_SIDE = 4096;
 fabric.config.configure({ textureSize: MAX_SIDE });
 fabric.FabricObject.customProperties = ['name', 'uid', 'nodeEdit', 'selectable', 'evented'];
