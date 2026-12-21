@@ -61,11 +61,6 @@ export default function LeadDetailDialog({ lead, open, onClose, onSave, saving }
               <a href={`/guides/${lead.utm_campaign}`} target="_blank" rel="noreferrer" className="text-primary hover:underline">/guides/{lead.utm_campaign}</a>
             </Field>
           )}
-          {lead.calendar_event_url && (
-            <Field label="상담 일정">
-              <a href={lead.calendar_event_url} target="_blank" rel="noreferrer" className="text-primary hover:underline">구글 캘린더에서 보기</a>
-            </Field>
-          )}
           <Field label="발주 예정 수량">{lead.quantity}</Field>
           <Field label="희망 단가">{lead.target_price}</Field>
           <Field label="관심 플랜">
