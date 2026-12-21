@@ -71,7 +71,7 @@ export default async function (req: Request) {
       const brief = body.brief ? cleanBrief(body.brief) : null;
       const register = cleanRegister(body.register);
       const ai = await svc.integrations.Core.InvokeLLM({ prompt: intakePrompt({ messages, brief, register }), response_json_schema: INTAKE_SCHEMA, model: MODEL });
-      const out = cleanIntake(ai);
+      const out = cleanIntake(ai, brief); // 묶음·상하판·벽 두께는 AI 가 빠뜨리면 앞 상태를 잇는다
       return Response.json({ ...out, errors: validateBrief(out.brief, out.register).errors });
     }
 

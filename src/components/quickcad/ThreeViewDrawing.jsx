@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Send, Loader2, AlertTriangle, CheckCircle2, Save, Download, GitBranch, RotateCcw, MessageSquare, Ruler, FileText, PenLine, ScanEye, X, Box } from 'lucide-react';
+import { Send, Loader2, AlertTriangle, CheckCircle2, Save, Download, GitBranch, RotateCcw, MessageSquare, Ruler, FileText, PenLine, ScanEye, X, Box, Group as GroupIcon, Combine, SplitSquareHorizontal, SplitSquareVertical, Ungroup } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,7 +11,7 @@ import parseDxf from '@/components/cad2d/dxf';
 import ThreeViewEditor from './ThreeViewEditor';
 const ThreeView3D = React.lazy(() => import('./ThreeView3D')); // three.js 는 3D 탭을 열 때만 불러온다
 import WorkHistory from './WorkHistory';
-import { produce, setValue, editKeys, keyLabel, setFeatureMeta, describeChanges, changeLine, PART_TYPES, PART_TYPE_LABEL } from '../../../base44/shared/threeView.ts';
+import { produce, setValue, editKeys, keyLabel, setFeatureMeta, describeChanges, changeLine, PART_TYPES, PART_TYPE_LABEL, groupOf, groupFeatures, ungroup, renameGroup, mergeFeatures, splitFeature } from '../../../base44/shared/threeView.ts';
 
 // 채팅 도면 — 제품 외형 3면도 (서버: chatDrawing · base44/shared/threeView.ts)
 // AI 는 치수표만 정리하고, 도면 좌표·검사·DXF 는 코드가 만든다. 모르는 치수가 있으면 그리지 않는다.
@@ -38,6 +38,8 @@ const PART = { x: 'X 위치', y: 'Y 위치', z: 'Z 위치', d: '지름', w: '가
 function requiredRows(b) {
   const rows = [['width', b.shape === 'cylinder' ? '지름' : '폭'], ['height', '높이']];
   if (b.shape === 'box') rows.push(['depth', '깊이'], ['corner_r', '모서리 R']);
+  if (b.split_z > 0) rows.push(['split_z', '상·하판 나누는 높이']);
+  if (b.wall > 0) rows.push(['wall', '벽 두께']);
   for (const f of b.features || []) for (const k of [...FACE_AXES[f.face], ...(f.kind === 'round' ? ['d'] : ['w', 'h']), 'protrude']) rows.push([`${f.id}.${k}`, `${f.name} ${PART[k]}`]);
   return rows;
 }
@@ -68,6 +70,8 @@ export default function ThreeViewDrawing() {
   const [errors, setErrors] = useState([]);
   const [draft, setDraft] = useState(null); // 끄는 동안의 형상 (놓으면 치수표에 반영)
   const [selected, setSelected] = useState('');
+  const [picked, setPicked] = useState([]); // Shift·Ctrl 로 여러 개 고른 부품
+  const [groupName, setGroupName] = useState('');
   const [viewMode, setViewMode] = useState('edit');
   const [busy, setBusy] = useState('');
   const [base, setBase] = useState(null);
@@ -138,6 +142,22 @@ export default function ThreeViewDrawing() {
   const selFeature = selected && selected !== 'body' ? brief?.features?.find((f) => f.id === selected) || null : null;
   const selName = selected === 'body' ? '몸통' : selFeature?.name || selected;
   useEffect(() => { if (selected && brief && !selKeys.length) setSelected(''); }, [selected, brief, selKeys.length]);
+  const selGroup = selFeature ? groupOf(brief, selFeature.id) : null;
+  const pickedFeatures = useMemo(() => (brief ? picked.map((id) => brief.features.find((f) => f.id === id)).filter(Boolean) : []), [brief, picked]);
+  const highlight = useMemo(() => [...new Set([...picked, ...(selGroup?.members || [])])], [picked, selGroup]);
+  // 고르기: 그냥 클릭 = 하나만, Shift·Ctrl 클릭 = 여러 개에 더하거나 빼기 (부품만)
+  const select = (tag, additive = false) => {
+    const isPart = tag && tag !== 'body';
+    if (additive && !isPart) return; // Shift 로 몸통·빈 곳을 눌러도 고른 부품은 그대로
+    if (!additive) { setSelected(tag); setPicked(isPart ? [tag] : []); return; }
+    setPicked((p) => {
+      const base = p.length ? p : selected && selected !== 'body' ? [selected] : [];
+      const next = base.includes(tag) ? base.filter((x) => x !== tag) : [...base, tag];
+      setSelected(next[next.length - 1] || '');
+      return next;
+    });
+  };
+  const clearPick = () => { setSelected(''); setPicked([]); };
 
   const send = async (msg) => {
     const t = (msg ?? text).trim();
@@ -177,6 +197,30 @@ export default function ThreeViewDrawing() {
     setBrief(out.brief); setRegister(out.register); changed();
     record('part', out.brief, out.register, messages);
   };
+  // 묶기·합치기·나누기 — 모두 작업 기록에 남는다
+  const applyPart = (nb, reg, summary) => { setBrief(nb); setRegister(reg); changed(); record('part', nb, reg, messages, { summary }); };
+  const doGroup = () => {
+    const nb = groupFeatures(brief, picked, groupName.trim());
+    const g = groupOf(nb, picked[0]);
+    applyPart(nb, register, `묶음 만들기: ${g?.name || ''} (${pickedFeatures.map((f) => f.name).join(', ')})`);
+    setGroupName('');
+    const last = picked[picked.length - 1];
+    setSelected(last); setPicked([last]); // 묶음 정보(이름 바꾸기·풀기)가 보이게
+  };
+  const doMerge = () => {
+    const out = mergeFeatures(brief, register, picked);
+    if (!out.ok) { toast({ title: '합칠 수 없습니다', description: out.error, variant: 'destructive' }); return; }
+    applyPart(out.brief, out.register, `부품 합치기: ${pickedFeatures.map((f) => f.name).join(' + ')}`);
+    setSelected(picked[0]); setPicked([picked[0]]);
+  };
+  const doSplit = (along) => {
+    const out = splitFeature(brief, register, selFeature.id, along);
+    if (!out.ok) { toast({ title: '나눌 수 없습니다', description: out.error, variant: 'destructive' }); return; }
+    applyPart(out.brief, out.register, `부품 나누기: ${selFeature.name} → 둘`);
+    setPicked([selFeature.id]);
+  };
+  const doUngroup = () => applyPart(ungroup(brief, selGroup.id), register, `묶음 풀기: ${selGroup.name}`);
+  const doRenameGroup = (v) => applyPart(renameGroup(brief, selGroup.id, v), register, `묶음 이름: ${selGroup.name} → ${v}`);
   const onDrag = (_id, changes) => setDraft(applyChanges(brief, changes));
   const onDrop = (_id, changes) => { setDraft(null); editOnScreen(changes); };
   // 도면 이름은 입력 중엔 기록하지 않고 칸을 벗어날 때 한 번 (몸통·투상법은 바로)
@@ -212,7 +256,7 @@ export default function ThreeViewDrawing() {
   };
   const showState = (b, reg, msgs) => {
     setBrief(b); setRegister(reg || []); setMessages(msgs || []);
-    setQuestion(''); setUnsupported(''); setErrors([]); setDraft(null); setSelected('');
+    setQuestion(''); setUnsupported(''); setErrors([]); setDraft(null); setSelected(''); setPicked([]);
   };
   const fetchLogs = (wid) => base44.entities.CadWorkLog.filter({ work_id: wid }, 'seq', 500).catch(() => []);
   const revise = async (d) => {
@@ -342,17 +386,31 @@ export default function ThreeViewDrawing() {
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
             <div className="min-w-0">
               {viewMode === '3d'
-                ? <View3DSafe brief={draft || brief} selected={selected} onSelect={setSelected} onDrag={onDrag} onDrop={onDrop} />
+                ? <View3DSafe brief={draft || brief} selected={selected} highlight={highlight} onSelect={select} onDrag={onDrag} onDrop={onDrop} />
                 : viewMode === 'edit' || !made.ok
-                ? <EditorSafe brief={draft || brief} selected={selected} onSelect={setSelected} onDrag={onDrag} onDrop={onDrop} />
+                ? <EditorSafe brief={draft || brief} selected={selected} highlight={highlight} onSelect={select} onDrag={onDrag} onDrop={onDrop} />
                 : <div className="min-h-[320px] rounded-lg border bg-white text-black">{drawing ? <DxfCanvas drawing={drawing} /> : <p className="p-4 text-caption">미리보기를 그리지 못했습니다. 파일은 정상일 수 있습니다.</p>}</div>}
             </div>
             <div className="space-y-3 text-caption">
-              {selected && selKeys.length > 0 && (
+              {pickedFeatures.length >= 2 && (
+                <div className="space-y-2 rounded-lg border border-primary/40 bg-primary/5 p-3">
+                  <div className="flex items-center gap-2">
+                    <p className="flex-1 font-semibold">여러 개 고름: {pickedFeatures.map((f) => f.name).join(', ')}</p>
+                    <Button size="icon" variant="ghost" className="h-6 w-6" onClick={clearPick} aria-label="고르기 풀기"><X className="h-3.5 w-3.5" /></Button>
+                  </div>
+                  <div className="flex gap-2">
+                    <Input value={groupName} onChange={(e) => setGroupName(e.target.value)} maxLength={60} placeholder="묶음 이름 (예: 조작 버튼)" className="h-7" aria-label="묶음 이름" />
+                    <Button size="sm" variant="outline" onClick={doGroup}><GroupIcon className="h-3.5 w-3.5" />묶기</Button>
+                  </div>
+                  <Button size="sm" variant="outline" className="w-full" onClick={doMerge}><Combine className="h-3.5 w-3.5" />한 부품으로 합치기</Button>
+                  <p className="text-micro text-muted-foreground">묶기 = 각 부품은 그대로 두고 함께 움직임 · 합치기 = 같은 면의 부품을 감싸는 네모 하나로 바꿈</p>
+                </div>
+              )}
+              {pickedFeatures.length < 2 && selected && selKeys.length > 0 && (
                 <div className="space-y-2 rounded-lg border border-primary/40 bg-primary/5 p-3">
                   <div className="flex items-center gap-2">
                     <p className="flex-1 font-semibold">고른 것: {selName}</p>
-                    <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => setSelected('')} aria-label="고르기 풀기"><X className="h-3.5 w-3.5" /></Button>
+                    <Button size="icon" variant="ghost" className="h-6 w-6" onClick={clearPick} aria-label="고르기 풀기"><X className="h-3.5 w-3.5" /></Button>
                   </div>
                   {selFeature && (
                     <div className="space-y-2">
@@ -370,6 +428,21 @@ export default function ThreeViewDrawing() {
                         <Textarea key={`t-${selFeature.id}-${selFeature.note}`} defaultValue={selFeature.note || ''} rows={2} maxLength={300} placeholder="예: 충전 중 빨간불, 완료되면 초록불" className="min-h-0 text-caption" aria-label="부품 기능"
                           onBlur={(e) => { const v = e.target.value.trim(); if (v !== (selFeature.note || '')) editPart(selFeature.id, { note: v }); }} /></label>
                       {selFeature.type === 'touch' && <p className="text-micro text-muted-foreground">터치 버튼으로 바꾸면 돌출은 0(면과 같은 높이)으로 맞춥니다.</p>}
+                      {selGroup && (
+                        <div className="flex items-end gap-2 rounded-md border bg-background p-2">
+                          <label className="flex-1 space-y-0.5"><span className="text-micro text-muted-foreground">묶음 ({selGroup.members.length}개 · 끌면 함께 움직임)</span>
+                            <Input key={`g-${selGroup.id}-${selGroup.name}`} defaultValue={selGroup.name} maxLength={60} className="h-7" aria-label="묶음 이름 바꾸기"
+                              onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== selGroup.name) doRenameGroup(v); }}
+                              onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>
+                          <Button size="sm" variant="ghost" onClick={doUngroup}><Ungroup className="h-3.5 w-3.5" />묶음 풀기</Button>
+                        </div>
+                      )}
+                      {selFeature.kind === 'rect' && (
+                        <div className="grid grid-cols-2 gap-2">
+                          <Button size="sm" variant="outline" onClick={() => doSplit('u')}><SplitSquareHorizontal className="h-3.5 w-3.5" />가로로 둘로 나누기</Button>
+                          <Button size="sm" variant="outline" onClick={() => doSplit('v')}><SplitSquareVertical className="h-3.5 w-3.5" />세로로 둘로 나누기</Button>
+                        </div>
+                      )}
                     </div>
                   )}
                   <div className="grid grid-cols-2 gap-2">
@@ -383,7 +456,7 @@ export default function ThreeViewDrawing() {
                       );
                     })}
                   </div>
-                  <p className="text-micro text-muted-foreground">고친 값은 치수표에 ‘{SCREEN}’으로 남습니다.</p>
+                  <p className="text-micro text-muted-foreground">고친 값은 치수표에 ‘{SCREEN}’으로 남습니다.{selected === 'body' ? ' 상·하판 높이·벽 두께는 0 = 없음.' : ' Shift·Ctrl + 클릭으로 여러 개를 고르면 묶거나 합칠 수 있습니다.'}</p>
                 </div>
               )}
               {!made.ok ? (
