@@ -2,18 +2,26 @@ import React from 'react';
 import { Search, Menu, LogOut, Home } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { clearPersistedQueries } from '@/lib/query-client';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/lib/LanguageContext';
-import { useSearch } from '@/lib/SearchContext';
 import NotificationBell from '@/components/notifications/NotificationBell';
+
+const GlobalSearch = React.lazy(() => import('./GlobalSearch'));
+const isMac = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || '');
 
 export default function TopBar({ onMenuClick, user }) {
   const { lang, setLang, t } = useLanguage();
-  const { query, setQuery } = useSearch();
+  const [searchOpen, setSearchOpen] = React.useState(false);
   const [translationPaused, setTranslationPaused] = React.useState(false);
   const tier = user?.account_tier;
-  const isClient = tier === 'client';
+  const isStaff = ['master', 'service', 'sub'].includes(tier);
+  // Ctrl+K · ⌘K 로 어디서나 통합 검색을 연다 (직원만)
+  React.useEffect(() => {
+    if (!isStaff) return undefined;
+    const onKey = (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearchOpen((v) => !v); } };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isStaff]);
   const displayName = user?.full_name || user?.email || '';
   const initial = (displayName[0] || '?').toUpperCase();
   const tierLabel = tier === 'sub' && user?.team_role_name && lang !== 'zh'
@@ -30,16 +38,13 @@ export default function TopBar({ onMenuClick, user }) {
         <Button variant="ghost" size="icon" className="md:hidden shrink-0" onClick={onMenuClick}>
           <Menu className="w-5 h-5" />
         </Button>
-        {isClient ? <div className="flex-1" /> : (
-          <div className="relative w-full max-w-xs md:w-80 md:max-w-none">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t('topbar.search')}
-              className="pl-10 bg-secondary/50 border-0 focus-visible:ring-1"
-            />
-          </div>
+        {!isStaff ? <div className="flex-1" /> : (
+          <button type="button" onClick={() => setSearchOpen(true)} aria-label={t('topbar.search')} aria-keyshortcuts="Control+K Meta+K"
+            className="flex h-9 w-9 items-center justify-center gap-2 rounded-md bg-secondary/50 text-body text-muted-foreground transition-colors hover:bg-secondary md:w-80 md:justify-start md:px-3">
+            <Search className="h-4 w-4 shrink-0" />
+            <span className="hidden flex-1 truncate text-left md:block">{t('topbar.search')}</span>
+            <kbd className="hidden rounded border bg-card px-1.5 text-micro md:block">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
+          </button>
         )}
       </div>
       <div className="flex items-center gap-1 md:gap-3 shrink-0">
@@ -67,6 +72,7 @@ export default function TopBar({ onMenuClick, user }) {
           </Button>
         </div>
       </div>
+      {isStaff && searchOpen && <React.Suspense fallback={null}><GlobalSearch user={user} open={searchOpen} onOpenChange={setSearchOpen} /></React.Suspense>}
     </header>
   );
 }

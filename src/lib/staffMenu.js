@@ -5,7 +5,7 @@ import { canAccessPath } from '@/lib/menuPermissions';
 const tab = (path, labelKey, tiers) => ({ path, labelKey, tiers });
 export const STAFF_MENU = [
   { key: 'daily', labelKey: 'nav.g.daily', pinned: true, items: [
-    { key: 'today', labelKey: 'nav.m.today', tabs: [tab('/dashboard', 'nav.dashboard'), tab('/my-work', 'nav.myWork'), tab('/admin-inbox', 'nav.adminInbox', ['master', 'service'])] },
+    { key: 'today', labelKey: 'nav.m.today', tabs: [tab('/my-work', 'nav.myWork'), tab('/dashboard', 'nav.dashboard'), tab('/admin-inbox', 'nav.adminInbox', ['master', 'service'])] },
     { key: 'board', labelKey: 'nav.m.board', tabs: [tab('/task-board', 'nav.taskboard'), tab('/process-board', 'nav.processBoard'), tab('/groups', 'nav.groups')] },
     { key: 'assistant', labelKey: 'nav.assistant', tabs: [tab('/assistant', 'nav.assistant')] },
   ] },

@@ -18,17 +18,15 @@ export function MemberMock({ zh }) {
 }
 
 export function MyWorkMock({ zh }) {
+  const rows = [
+    [1, ['늦은 일', '已逾期'], ['LED 마스크 OEM', 'LED面罩OEM'], ['양산 · 4일 지남', '量产 · 已逾期4天'], 'text-destructive'],
+    [2, ['오늘 할 일 · 확인할 것', '今天要做 · 待确认'], ['타정기 5구', '5冲压片机'], ['견적 승인 요청 · 왕리', '报价待审批 · 王丽'], 'text-primary'],
+    [3, ['곧 다가오는 일', '即将到期'], ['무선 충전 패드', '无线充电板'], ['샘플 확인 · 2일 남음', '确认样品 · 剩2天'], ''],
+    [4, ['답을 기다리는 일', '等待回复'], ['포장기', '包装机'], ['공장 견적서 4일째 미회신', '工厂报价单4天未回复'], 'text-warning-text'],
+  ];
   return (
-    <Frame title={L(zh, '내 업무', '我的工作')} badge={L(zh, '예시 화면', '示例画面')}>
-      <Mark n={1}><div className="p-2 space-y-1">
-        <div className="text-[10px] font-semibold text-destructive">{L(zh, '기한 지남 · 지연', '已逾期 · 延误')}</div>
-        <div className="flex flex-wrap items-center gap-2"><span className="font-medium">LED 마스크 OEM</span>
-          <Mark n={2} inline><Badge tone="red">+4{L(zh, '일', '天')}</Badge></Mark>
-          <Mark n={3} inline><span className="text-muted-foreground">{L(zh, '양산', '量产')}</span></Mark>
-          <Mark n={4} inline><span>{L(zh, '기한', '期限')} 10-14</span></Mark>
-        </div>
-      </div></Mark>
-      <div className="mt-2 p-2 text-muted-foreground">{L(zh, '그 밖의 진행 카드', '其他进行中卡片')} · 무선 충전 패드</div>
+    <Frame title={L(zh, '오늘 할 일', '今日待办')} badge={L(zh, '예시 화면', '示例画面')}>
+      <div className="space-y-1.5">{rows.map(([n, h, a, b, c]) => <Mark key={n} n={n}><div className="p-1"><div className={`text-[10px] font-semibold ${c}`}>{L(zh, ...h)}</div><div><span className="font-medium">{L(zh, ...a)}</span> <span className="text-muted-foreground">{L(zh, ...b)}</span></div></div></Mark>)}</div>
     </Frame>
   );
 }

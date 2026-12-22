@@ -1,14 +1,15 @@
-import React, { useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlarmClock, AlertTriangle, ArrowUpRight, CheckCircle2, ClipboardCheck, Columns3, FileCheck2, FileSignature, UserRoundPlus, Landmark, Loader2, PackageX, RefreshCw, Wallet, Calculator, Factory, CalendarClock } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useLanguage } from '@/lib/LanguageContext';
 import { REMITTANCE_FOR_STAGE } from '@/components/files/documentTypes';
-import { paymentQueue, overdueQueue, claimQueue, signatureQueue, inboxCounts, daysSince, OPEN_CLAIM } from '@/lib/adminInbox';
+import { signatureQueue, inboxCounts, daysSince, OPEN_CLAIM } from '@/lib/adminInbox';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useAdminInbox, useFactorySubmissions, useReorderPlans } from '@/components/mywork/useAdminInbox';
 import PayeeAccountsPanel from '@/components/payments/PayeeAccountsPanel';
 import QuoteApprovalSection from '@/components/quotation/QuoteApprovalSection';
 import UnassignedCardsSection from '@/components/leads/UnassignedCardsSection';
@@ -18,27 +19,6 @@ const STAGE = { DOWN_PAYMENT: ['선금', '首款'], INTERIM_PAYMENT: ['중도금
 const CLAIM = { SUBMITTED: ['접수', '受理'], REVIEWING: ['확인 중', '确认中'], FACTORY_CONFIRMED: ['공장 확인', '工厂确认'] };
 const won = (n) => (n == null ? '' : `${Math.round(Number(n)).toLocaleString('ko-KR')}원`);
 const cardLink = (id, tab) => `/task-board?card=${id}${tab ? `&tab=${encodeURIComponent(tab)}` : ''}`;
-
-function useInbox() {
-  const status = useQuery({ queryKey: ['admin-inbox', 'status'], queryFn: async () => (await base44.functions.invoke('assistantStatus', { topic: 'all' })).data });
-  const accounts = useQuery({ queryKey: ['admin-inbox', 'accounts'], queryFn: () => base44.entities.FactoryAccount.filter({ status: 'PENDING' }, '-proposed_at', 50) });
-  const payments = useQuery({
-    queryKey: ['admin-inbox', 'payments'],
-    queryFn: async () => {
-      const stages = await base44.entities.PaymentStage.filter({ approval_status: 'PENDING' }, '-updated_date', 200);
-      const receipts = (await Promise.all(Object.values(REMITTANCE_FOR_STAGE).map((t) => base44.entities.CardAttachment.filter({ document_type: t }, '-created_date', 300)))).flat();
-      return { queue: paymentQueue(stages, receipts), overdue: overdueQueue(stages) };
-    },
-  });
-  const claims = useQuery({ queryKey: ['admin-inbox', 'claims'], queryFn: async () => claimQueue(await base44.entities.QualityClaim.filter({}, '-submitted_at', 200)) });
-  const cardIds = useMemo(() => [...new Set([...(payments.data?.queue || []), ...(payments.data?.overdue || []), ...(claims.data || [])].map((r) => r.card_id).filter(Boolean))], [payments.data, claims.data]);
-  const cards = useQuery({
-    queryKey: ['admin-inbox', 'cards', cardIds],
-    enabled: cardIds.length > 0,
-    queryFn: async () => Object.fromEntries((await Promise.all(cardIds.map((id) => base44.entities.TaskCard.get(id).catch(() => null)))).filter(Boolean).map((c) => [c.id, c])),
-  });
-  return { status, accounts, payments, claims, cards: cards.data || {} };
-}
 
 function Section({ id, icon: Icon, title, desc, count, loading, error, children, empty }) {
   return (
@@ -79,18 +59,12 @@ export default function AdminInbox() {
   const L = (pair) => (zh ? pair[1] : pair[0]);
   const qc = useQueryClient();
   const { data: user } = useQuery({ queryKey: ['current-user'], queryFn: () => base44.auth.me() });
-  const { status, accounts, payments, claims, cards } = useInbox();
-  const quotes = useQuery({
-    queryKey: ['admin-inbox', 'quotes'],
-    enabled: ['master', 'service'].includes(user?.account_tier),
-    queryFn: async () => (await base44.functions.invoke('quoteApproval', { action: 'queue' })).data,
-  });
+  const { status, accounts, payments, claims, cards, quotes, unassigned } = useAdminInbox(user);
   const quoteCount = (quotes.data?.review?.length || 0) + (quotes.data?.unsent?.length || 0);
-  const unassigned = useQuery({
-    queryKey: ['admin-inbox', 'unassigned'],
-    enabled: ['master', 'service'].includes(user?.account_tier),
-    queryFn: async () => (await base44.functions.invoke('inquiryIntake', { action: 'unassigned' })).data,
-  });
+  // '오늘 할 일'이나 알림에서 #inbox-… 으로 오면 그 구역으로 내려간다 (목록이 채워진 뒤 한 번 더)
+  const { hash } = useLocation();
+  const ready = !status.isLoading && !quotes.isLoading && !unassigned.isLoading && !payments.isLoading;
+  useEffect(() => { if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }); }, [hash, ready]);
   const extraCount = { quotes: quoteCount, unassigned: unassigned.data?.cards?.length || 0 };
   const s = status.data || {};
   const sigs = signatureQueue(s.signatures);
@@ -228,17 +202,8 @@ export default function AdminInbox() {
 // 공장 업로드 링크 제출 확인 대기와 고객 재주문 시점 (4단계). 위쪽 숫자 칸에는 넣지 않고 참고 목록으로 둔다
 function FactoryAndReorderSections({ L, cardTitle }) {
   const kstToday = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
-  const until = new Date(Date.now() + (9 + 14 * 24) * 3600000).toISOString().slice(0, 10);
-  const factory = useQuery({ queryKey: ['admin-inbox', 'factory-requests'], queryFn: async () => (await base44.entities.FactoryRequest.filter({ status: 'OPEN' }, '-last_submitted_at', 100)).filter((r) => (r.items || []).some((i) => i.status === 'SUBMITTED')) });
-  const plans = useQuery({
-    queryKey: ['admin-inbox', 'reorder-plans'],
-    queryFn: async () => {
-      const rows = (await base44.entities.ProductPlan.filter({}, 'order_by', 200)).filter((p) => p.order_by && p.order_by <= until);
-      const names = {};
-      for (const id of [...new Set(rows.map((p) => p.company_id))]) names[id] = (await base44.entities.Company.get(id).catch(() => null))?.company_name || '';
-      return rows.map((p) => ({ ...p, company_name: names[p.company_id] }));
-    },
-  });
+  const factory = useFactorySubmissions(true);
+  const plans = useReorderPlans(true);
   const factoryRows = factory.data || [];
   const planRows = plans.data || [];
   return (
