@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
-import { leadRows, cardFileRows, uploadRows, moldRows, bomRows, circuitRows, projectRows, conceptRows, filterArchive, refsOf, isPublicRef } from '../../shared/designArchive.ts';
+import { leadRows, cardFileRows, uploadRows, moldRows, bomRows, circuitRows, projectRows, conceptRows, threeViewRows, privateDrawingRows, filterArchive, refsOf, isPublicRef } from '../../shared/designArchive.ts';
 
 // 설계 자료실 — 이지스로 들어온 도면·시안·시뮬레이터 자료를 관리자가 한곳에서 본다.
 // list         : 대표(master)는 모든 팀, 팀 관리자(service)는 자기 팀 자료 목록
@@ -9,12 +9,14 @@ const LIMIT = 300;
 const str = (v, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : undefined);
 
-async function collect(svc, tenantId) {
+async function collect(svc, tenantId, userId) {
   const q = tenantId ? { tenant_id: tenantId } : null;
   const get = (name, n = LIMIT) => (q ? svc.entities[name].filter(q, '-created_date', n) : svc.entities[name].list('-created_date', n)).catch(() => []);
-  const [leads, attachments, uploads, molds, boms, circuits, projects, concepts] = await Promise.all([
+  const [leads, attachments, uploads, molds, boms, circuits, projects, concepts, drawings, mine] = await Promise.all([
     get('ManufacturingLead'), get('CardAttachment', 1000), get('DesignUpload'), get('MoldReview'), get('BomItem', 1500),
-    get('CircuitDesign'), get('ProtoProject'), get('ProtoConcept'),
+    get('CircuitDesign'), get('ProtoProject'), get('ProtoConcept'), get('CadDrawing'),
+    // 2D CAD 도면함은 본인 도면만 (남의 비공개 도면은 대표에게도 보이지 않는다)
+    userId ? svc.entities.PrivateDrawing.filter({ owner_id: userId, ...(q || {}) }, '-created_date', LIMIT).catch(() => []) : [],
   ]);
   const cardIds = [...new Set(attachments.map((a) => a.card_id).filter(Boolean))];
   const cards = {};
@@ -24,7 +26,7 @@ async function collect(svc, tenantId) {
   }
   return [
     ...leads.flatMap(leadRows), ...cardFileRows(attachments, cards), ...uploadRows(uploads), ...moldRows(molds),
-    ...bomRows(boms), ...circuitRows(circuits), ...projects.flatMap(projectRows), ...conceptRows(concepts),
+    ...bomRows(boms), ...circuitRows(circuits), ...projects.flatMap(projectRows), ...conceptRows(concepts), ...threeViewRows(drawings), ...privateDrawingRows(mine),
   ].filter((r) => !tenantId || r.tenant_id === tenantId);
 }
 
@@ -70,7 +72,7 @@ export default async function (req) {
     if (!['master', 'service'].includes(user.account_tier)) return Response.json({ error: '대표·팀 관리자만 볼 수 있습니다.' }, { status: 403 });
     const scope = user.account_tier === 'master' ? (str(body.tenant_id, 80) || '') : user.tenant_id;
     if (!scope && user.account_tier !== 'master') return Response.json({ error: 'Forbidden' }, { status: 403 });
-    const rows = await collect(svc, scope);
+    const rows = await collect(svc, scope, user.id);
 
     if (action === 'sign') {
       const ref = str(body.ref, 800);

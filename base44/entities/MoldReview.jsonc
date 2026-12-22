@@ -10,6 +10,10 @@
       "type": "string",
       "description": "\uc5f0\uacb0\ub41c TaskCard (\uc120\ud0dd)"
     },
+    "project_id": {
+      "type": "string",
+      "description": "\uc5f0\uacb0\ub41c \uc2dc\uc81c\ud488(ProtoProject)"
+    },
     "source_file_name": {
       "type": "string",
       "description": "\uc6d0\ubcf8 \ud30c\uc77c\uba85 (STEP \u00b7 STL)"

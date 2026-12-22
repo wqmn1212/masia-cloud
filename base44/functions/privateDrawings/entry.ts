@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.67';
 import { accessProject, authUser, reply, statusOf, uploadFromBrowser } from '../../shared/toolingAccess.ts';
+import { linkCardAttachments } from '../../shared/privateAttachments.ts';
 
 const id = (s) => typeof s === 'string' && /^[a-z\d-]{8,64}$/i.test(s);
 const meta = ({ file_uri, owner_id, tenant_id, ...rest }) => rest;
@@ -17,6 +18,34 @@ export default async function(req) {
     if (p.action === 'file') {
       const row = await owned(p.id);
       return row ? Response.json({ file_uri: row.file_uri }) : reply('도면을 찾을 수 없습니다.', 404);
+    }
+    // 도면함에서 바로 보내기: 내 도면을 시제품 파일·업무 카드 첨부로 잇는다 (도면함 원본은 그대로, 고객에게는 보이지 않게)
+    if (p.action === 'send') {
+      const row = await owned(p.id);
+      if (!row) return reply('도면을 찾을 수 없습니다.', 404);
+      if (!p.target_project && !p.target_card) return reply('보낼 시제품이나 업무 카드를 고르세요.', 400);
+      const project = p.target_project ? (id(p.target_project) ? await accessProject(client, u, p.target_project) : null) : null;
+      if (p.target_project && !project) return reply('시제품을 찾을 수 없습니다.', 404);
+      const card = p.target_card && id(p.target_card) ? (await client.entities.TaskCard.filter({ id: p.target_card }, '-created_date', 1))[0] : null;
+      if (p.target_card && !(card?.tenant_id && (u.account_tier === 'master' || card.tenant_id === u.tenant_id))) return reply('업무 카드를 찾을 수 없습니다.', 404);
+      const by = u.full_name || u.email, sent = [], already = [];
+      if (project) {
+        const files = (await db.ProtoProject.get(project.id)).files || [];
+        if (files.some((f) => f.uri === row.file_uri)) already.push('project');
+        else {
+          await db.ProtoProject.update(project.id, { files: [...files, { id: crypto.randomUUID(), name: row.name, uri: row.file_uri, category: 'DRAWING', size: row.size, version_no: null, note: '2D CAD 도면함에서 보냄', uploaded_at: new Date().toISOString(), uploaded_by_name: by }] });
+          sent.push('project');
+        }
+      }
+      if (card) {
+        const had = await db.CardAttachment.filter({ card_id: card.id, file_url: row.file_uri }, '-created_date', 1);
+        if (had.length) already.push('card');
+        else {
+          await linkCardAttachments(client.asServiceRole, { tenantId: card.tenant_id, cardId: card.id, attachments: [{ name: row.name, url: row.file_uri, size: row.size }], uploaderName: by, clientVisible: false });
+          sent.push('card');
+        }
+      }
+      return Response.json({ sent, already });
     }
     const cad = p.project_id === 'cad-library';
     if (!id(p.project_id)) return reply('프로젝트를 선택하세요.', 400);

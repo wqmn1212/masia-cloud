@@ -10,6 +10,10 @@
       "type": "string",
       "description": "\uc5f0\uacb0\ub41c TaskCard"
     },
+    "project_id": {
+      "type": "string",
+      "description": "\uc5f0\uacb0\ub41c \uc2dc\uc81c\ud488(ProtoProject)"
+    },
     "bom_set_id": {
       "type": "string",
       "description": "\ub3d9\uc77c STEP \ud30c\uc77c\uc5d0\uc11c \ucd94\ucd9c\ub41c \ubb36\uc74c ID"

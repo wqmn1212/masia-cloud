@@ -61,6 +61,7 @@ NODE is one of:
   {"op":"array","of":NODE,"count":n,"step":[dx,dy,dz]}  {"op":"polar","of":NODE,"count":n,"deg":360}
 PROFILE: {"shape":"rrect","w":..,"d":..,"r":..} | {"shape":"circle","d":..} | {"shape":"ellipse","w":..,"d":..} | {"shape":"slot","w":..,"d":..} | {"shape":"polygon","points":[[x,y],...]}
 Automatic reinforcement: a part with both "split" and "hollow" automatically gets M2.6 screw bosses (lower: through hole and head recess from below, upper: pilot hole) and a tongue-and-groove lip at the split. They are controlled by the params "_bosses" (count 0, 2, 4 or 6, default 4) and "_lip" (mm, 0 = none, default 1.2); you may add these params to change the defaults, but never model bosses or lips yourself.
+A program that came from a three-view drawing may also have "hollow.inner" (the inner cavity as a NODE). Keep it, and when you change the outer shape change "inner" the same way (smaller by the wall on every side), or remove "inner".
 Rules: "shape" is only the closed outer form (proportions from the image); put every opening (buttons, ports, vents, windows) in "cuts", never inside "shape", because hollowing fails on shapes that already have holes. Keep it under 60 nodes,
 use fillet edges "all" with a radius smaller than half the thinnest dimension, split molded housings at a natural parting line and hollow them with "wall" (1.5-2.5 mm for ABS/PC),
 make separate parts for separately molded or bought pieces (lid, button, lens, base). Never write code, only this JSON.`;
@@ -385,4 +386,23 @@ export function cleanReplyInput(body: any) {
   })).filter((x: any) => x.no > 0);
   if (!items.length) return { error: '회신할 항목이 없습니다' };
   return { value: { title, items } };
+}
+
+// ── 이미 있는 시제품에 새 설계 붙이기 ─────────────────────────────
+// 앞 설계는 지우지 않는다: 통째로 mold_design_old 에 쌓고, 수정 기록(history)에도 한 버전으로 남겨 '되돌리기'로 꺼낼 수 있게 한다.
+const OLD_MAX_BYTES = 1_500_000;
+const snapOf = (md: any) => ({ template: md.template, params: md.params || {}, program: md.template === 'program' ? md.program || null : null, std: Array.isArray(md.std) ? md.std : [] });
+export function attachDesign(dev: any, md: any, { by = '', at = new Date().toISOString() } = {}) {
+  const prev = dev?.mold_design?.template ? dev.mold_design : null;
+  if (!prev) return { ...(dev || {}), mold_design: md, updated_at: at, updated_by_name: by };
+  const { history: prevHistory = [], ...rest } = prev;
+  const before = Array.isArray(prevHistory) ? prevHistory : [];
+  let n = Math.max(-1, ...before.map((h: any) => Number(h?.n) || 0));
+  const next = (h: any) => ({ ...h, n: ++n });
+  const mine = Array.isArray(md.history) && md.history.length ? md.history : [{ at, by, request: md.three_view?.title ? `3면도 ‘${md.three_view.title}’ 에서 넘긴 설계` : '도면·3D 만들기에서 붙인 설계', summary: '', ...snapOf(md) }];
+  const merged = [...before, next({ at, by, request: '새 설계를 붙이기 전', summary: '', ...snapOf(prev) }), ...mine.map(next)];
+  const old = [...(Array.isArray(dev.mold_design_old) ? dev.mold_design_old : []), { ...rest, history: before, replaced_at: at, replaced_by: by }];
+  if (JSON.stringify(old).length > OLD_MAX_BYTES) throw Object.assign(new Error('이 시제품에 쌓인 앞 설계가 너무 많아 더 붙일 수 없습니다. 새 시제품으로 저장해 주세요.'), { status: 400 });
+  const dfm = [...(Array.isArray(prev.dfm) ? prev.dfm : []), ...(Array.isArray(md.dfm) ? md.dfm : [])].slice(-10);
+  return { ...dev, mold_design: { ...md, history: merged.slice(-20), ...(dfm.length ? { dfm } : {}) }, mold_design_old: old, updated_at: at, updated_by_name: by };
 }

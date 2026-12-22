@@ -8,6 +8,8 @@ export const ARCHIVE_KINDS = {
   upload: '도면 업로드 (자동 보관)',
   mold: '금형 사전 검토',
   bom: 'STEP 부품표',
+  three_view: '3면도 도면',
+  cad2d: '2D CAD 도면함 (내 도면)',
   circuit: '회로 시뮬레이터',
   workbench: '개발 워크벤치',
   concept: '시제품 컨셉',
@@ -30,6 +32,9 @@ const at = (r) => r?.updated_date || r?.created_date || '';
 const file = (name, ref, size) => (ref ? { name: str(name, 200) || '파일', ref: String(ref), size: Number(size) || 0 } : null);
 const files = (list) => list.filter(Boolean);
 const row = (r) => ({ detail: '', who: '', files: [], link: '', meta: {}, ...r });
+
+// 이어 둔 업무 카드, 없으면 시제품
+const homeOf = (r) => (r.card_id ? `/task-board?card=${r.card_id}` : r.project_id ? `/prototypes/${r.project_id}` : '');
 
 export function leadRows(lead) {
   const out = [];
@@ -99,7 +104,7 @@ export function moldRows(reviews) {
     title: str(m.part_name, 80) || str(m.source_file_name, 80) || '금형 검토',
     detail: [str(m.material, 40), m.summary?.weight_g ? `${m.summary.weight_g} g` : '', `높음 ${m.high_count || 0} · 주의 ${m.caution_count || 0}`].filter(Boolean).join(' · '),
     files: files([file(m.source_file_name || '원본 파일', m.source_file_uri, 0), file('검토 캡처.png', m.snapshot_url, 0)]),
-    link: m.card_id ? `/task-board?card=${m.card_id}` : '',
+    link: homeOf(m),
   }));
 }
 
@@ -115,9 +120,38 @@ export function bomRows(items) {
     return row({
       key: `bom:${k}`, kind: 'bom', id: k, tenant_id: f.tenant_id, at: list.reduce((m, b) => (at(b) > m ? at(b) : m), ''),
       title: str(f.source_file_name, 80) || 'STEP 부품표', detail: `부품 ${list.length}개${f.revision_label ? ` · ${str(f.revision_label, 30)}` : ''}`,
-      files: files([file(f.source_file_name, f.source_file_url, 0)]), link: f.card_id ? `/task-board?card=${f.card_id}` : '',
+      files: files([file(f.source_file_name, f.source_file_url, 0)]), link: homeOf(f),
     });
   });
+}
+
+// 3면도: 같은 도면의 번호(R01, R02…)를 한 줄로 묶고, 누르면 가장 최근 번호가 열린다
+export function threeViewRows(drawings) {
+  const groups = new Map();
+  for (const d of drawings) {
+    const k = d.root_id || d.id;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(d);
+  }
+  return [...groups.entries()].map(([k, rows]) => {
+    const list = [...rows].sort((a, b) => (b.rev || 1) - (a.rev || 1)); const top = list[0];
+    const label = (d) => `R${String(d.rev || 1).padStart(2, '0')}`;
+    return row({
+      key: `three_view:${k}`, kind: 'three_view', id: top.id, tenant_id: top.tenant_id, at: at(top), who: str(top.created_by_name, 60),
+      title: str(top.title, 80) || '3면도',
+      detail: [label(top), list.length > 1 ? `번호 ${list.length}개` : '', top.projection === 'first' ? '1각법' : '3각법', str(top.change_note, 80)].filter(Boolean).join(' · '),
+      files: files(list.slice(0, 10).map((d) => file(d.dxf_file_name || `${label(d)}.dxf`, d.dxf_file_uri, d.dxf_size))),
+      link: `/quick-cad?tab=three-view&drawing=${top.id}`,
+    });
+  });
+}
+
+// 2D CAD 도면함은 올린 사람만 보는 자리라, 보는 사람 본인의 도면만 받는다 (거르기는 서버가 한다)
+export function privateDrawingRows(list) {
+  return list.filter((d) => /\.(dwg|dxf)$/i.test(d.name || '')).map((d) => row({
+    key: `cad2d:${d.id}`, kind: 'cad2d', id: d.id, tenant_id: d.tenant_id, at: at(d), who: '나만 보임',
+    title: str(d.name, 80), detail: str(d.project_title, 60), files: files([file(d.name, d.file_uri, d.size)]), link: '/cad-library',
+  }));
 }
 
 export function circuitRows(designs) {

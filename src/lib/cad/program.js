@@ -78,7 +78,11 @@ export function cleanProgram(raw) {
     const part = { id, name: str(q?.name, 40) || id, material: str(q?.material, 20) || 'ABS', mold: q?.mold !== false, color: /^#[0-9a-f]{6}$/i.test(q?.color || '') ? q.color : COLORS[i % COLORS.length], shape: q?.shape };
     if (q?.split && isExpr(q.split.at)) part.split = { at: q.split.at, lower: str(q.split.lower, 40) || `${part.name} 아래`, upper: str(q.split.upper, 40) || `${part.name} 위` };
     if (cuts.length) part.cuts = cuts;
-    if (q?.hollow && isExpr(q.hollow.wall)) part.hollow = { wall: q.hollow.wall, open: q.hollow.open === 'top' ? 'top' : 'bottom' };
+    if (q?.hollow && isExpr(q.hollow.wall)) {
+      part.hollow = { wall: q.hollow.wall, open: q.hollow.open === 'top' ? 'top' : 'bottom' };
+      // inner: 안쪽 빈 공간을 도형으로 직접 준 것 (3면도에서 넘어온 설계). 있으면 껍질 연산 대신 이 도형을 파낸다
+      if (q.hollow.inner) { check(q.hollow.inner, 1, `${q?.name || id}.hollow.inner`); part.hollow.inner = q.hollow.inner; }
+    }
     parts.push(part);
   }
   if (!parts.length) errors.push('부품이 없습니다');
@@ -244,9 +248,15 @@ function makeNode(R, n, v, notes, depth = 0) {
 }
 
 // 속 비우기: open 높이에 닿은 면을 열고 살두께만 남긴다. 실패하면 속이 찬 채로 두고 메모를 남긴다
-function hollowOut(R, shape, wall, openZ, name, notes) {
+function hollowOut(R, shape, wall, openZ, name, notes, inner = null) {
+  const before = R.measureVolume(shape);
+  if (inner) {
+    try {
+      const out = shape.clone().cut(inner.clone());
+      if (R.measureVolume(out) < before * 0.98) return { shape: out, hollow: true };
+    } catch { /* 껍질 연산으로 다시 해 본다 */ }
+  }
   try {
-    const before = R.measureVolume(shape);
     const out = shape.clone().shell(wall, (f) => f.inPlane('XY', openZ));
     // 실패하면 OpenCascade 가 원래 모양을 그대로 돌려주기도 한다 → 부피로 확인
     if (out && R.measureVolume(out) < before * 0.9) return { shape: out, hollow: true };
@@ -269,6 +279,8 @@ export function buildProgram(R, program, rawParams) {
     try { shape = makeNode(R, p.shape, v, notes); } catch (e) { throw new Error(`${p.name}: ${e?.message || '솔리드 연산이 실패했습니다'}`); }
     if (!shape) throw new Error(`${p.name}: 형상이 비었습니다`);
     const wall = p.hollow ? Math.max(0.6, v(p.hollow.wall)) : 0;
+    let inner = null;
+    if (p.hollow?.inner) { try { inner = makeNode(R, p.hollow.inner, v, []); } catch { inner = null; } }
     const tools = (p.cuts || []).map((c) => { try { return makeNode(R, c, v, notes); } catch (e) { notes.push(`${p.name}: 구멍 하나를 만들지 못해 뺐습니다 (${e?.message || '연산 실패'})`); return null; } }).filter(Boolean);
     const cutAll = (s) => tools.reduce((acc, t) => { try { return acc.cut(t.clone()); } catch { notes.push(`${p.name}: 구멍 하나를 내지 못했습니다`); return acc; } }, s);
     const base = { role: p.hollow ? `살두께 ${round(wall)} mm` : '', material: p.material, color: p.color, mold: !!p.mold, group: 'fixed', pull: null };
@@ -285,7 +297,7 @@ export function buildProgram(R, program, rawParams) {
         let lower = shape.clone().intersect(lowBox), upper = shape.intersect(upBox);
         let hollowed = false;
         if (p.hollow) {
-          const lo = hollowOut(R, lower, wall, at, p.split.lower, notes), up = hollowOut(R, upper, wall, at, p.split.upper, notes);
+          const lo = hollowOut(R, lower, wall, at, p.split.lower, notes, inner), up = hollowOut(R, upper, wall, at, p.split.upper, notes, inner);
           lower = lo.shape; upper = up.shape; hollowed = lo.hollow && up.hollow;
         }
         let screws = null;
@@ -305,13 +317,14 @@ export function buildProgram(R, program, rawParams) {
     }
     if (p.hollow) {
       const [[, , z0], [, , z1]] = shape.boundingBox.bounds;
-      shape = hollowOut(R, shape, wall, p.hollow.open === 'top' ? z1 : z0, p.name, notes).shape;
+      shape = hollowOut(R, shape, wall, p.hollow.open === 'top' ? z1 : z0, p.name, notes, inner).shape;
     }
     if (p.cuts) shape = cutAll(shape);
     out.push({ ...base, id: p.id, name: p.name, shape });
   }
   let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (const p of out) {
+    if (p.fastener) continue; // 전체 크기는 제품 외형만 (나사 머리는 빼고)
     const [a, b] = p.shape.boundingBox.bounds;
     lo = lo.map((x, i) => Math.min(x, a[i])); hi = hi.map((x, i) => Math.max(x, b[i]));
   }

@@ -49,7 +49,8 @@ const View3DSafe = (props) => (
   </EditorBoundary>
 );
 
-export default function ThreeViewDrawing() {
+// onSend3D: 정리한 치수를 3D 설계 탭으로 넘긴다 · openId: 주소(?drawing=)로 받은 도면을 처음에 연다
+export default function ThreeViewDrawing({ onSend3D, openId = '' }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState('');
   const [brief, setBrief] = useState(null);
@@ -338,6 +339,17 @@ export default function ThreeViewDrawing() {
     record('start', d.brief, d.register || [], d.messages || [], { summary: `${d.title} ${rev(d.rev)} 를 불러와 이어서 고침`, force: true });
     toast({ title: `${d.title} ${rev(d.rev)} 를 불러왔습니다`, description: '고친 뒤 저장하면 새 번호로 쌓입니다.' });
   };
+  // 설계 자료실 등에서 도면 주소로 들어오면 그 도면을 연다
+  useEffect(() => {
+    if (!openId) return;
+    base44.entities.CadDrawing.get(openId).then(revise).catch(() => toast({ title: '도면을 찾을 수 없습니다', variant: 'destructive' }));
+  }, [openId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 3D 설계로 넘기기: 지금 화면의 형상, 또는 저장한 번호 그대로
+  const same = (d) => JSON.stringify(cleanBrief(d.brief)) === JSON.stringify(cleanBrief(brief));
+  const send3D = (d = null) => {
+    if (d) onSend3D({ brief: cleanBrief(d.brief), drawing: { id: d.id, title: d.title, rev: d.rev }, projectId: d.project_id || '' });
+    else { flush(); onSend3D({ brief, drawing: base?.brief && same(base) ? { id: base.id, title: base.title, rev: base.rev } : { id: '', title: brief.title, rev: null }, projectId }); }
+  };
   const openWork = async (wid) => {
     flush();
     await queue.current;
@@ -570,6 +582,7 @@ export default function ThreeViewDrawing() {
               <select value={cardId} onChange={(e) => setCardId(e.target.value)} className="block h-9 w-56 rounded-md border bg-background px-2"><option value="">붙이지 않음</option>{cards.map((c) => <option key={c.id} value={c.id}>{[c.client_name, c.title].filter(Boolean).join(' · ')}</option>)}</select></label>
             {base && <label className="space-y-1 text-caption"><span className="font-medium">바꾼 내용</span><Input value={changeNote} onChange={(e) => setChangeNote(e.target.value)} maxLength={300} className="h-9 w-64" placeholder="예: 버튼 3 을 10 mm 오른쪽으로" /></label>}
             <Button onClick={save} disabled={!!busy || !made.ok}>{busy === 'save' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{base ? `새 번호로 저장 (${base.title} 다음 번호)` : 'R01 로 저장'}</Button>
+            {onSend3D && <Button variant="outline" onClick={() => send3D()} disabled={!!busy || !made.ok}><Box className="h-4 w-4" />3D 설계로 넘기기 (STEP · 금형 점검)</Button>}
             <span className="text-micro text-muted-foreground">고객 화면에는 보이지 않습니다. 앞 번호는 지우지 않고 남깁니다. 저장할 때 서버가 한 번 더 검사합니다.</span>
           </div>
         </section>
@@ -591,6 +604,7 @@ export default function ThreeViewDrawing() {
                 {d.change_note && <span className="w-full text-micro text-muted-foreground">바꾼 내용: {d.change_note}{d.diff?.values?.length ? ` (값 ${d.diff.values.length}개 · 도형 +${d.diff.added} −${d.diff.removed})` : ''}</span>}
                 <Button variant="outline" size="sm" onClick={() => download(d)}><Download className="h-3.5 w-3.5" />DXF</Button>
                 <Button variant="outline" size="sm" onClick={() => revise(d)} disabled={!!busy}><GitBranch className="h-3.5 w-3.5" />고쳐서 새 번호</Button>
+                {onSend3D && <Button variant="outline" size="sm" onClick={() => send3D(d)} disabled={!!busy}><Box className="h-3.5 w-3.5" />3D 설계로</Button>}
               </li>
             ))}
           </ul>

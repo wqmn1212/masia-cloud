@@ -9,19 +9,19 @@ import MoldReviewSnapshot from '@/components/moldreview/MoldReviewSnapshot';
 
 const fmtDate = (v) => (v ? new Date(v).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' }) : '');
 
-/** 저장한 검토 기록. 3D 형상은 저장하지 않으므로 판정·지시서·캡처를 보여 준다 */
-export default function MoldReviewHistory() {
+/** 저장한 검토 기록 (projectId 를 주면 그 시제품 것만). 3D 형상은 저장하지 않으므로 판정·지시서·캡처를 보여 준다 */
+export default function MoldReviewHistory({ projectId = '', empty = '저장한 검토가 없습니다.' }) {
   const [open, setOpen] = useState(null);
   const { data: rows = [], isLoading, error } = useQuery({
-    queryKey: ['mold-reviews'],
-    queryFn: () => base44.entities.MoldReview.list('-created_date', 30),
+    queryKey: ['mold-reviews', projectId],
+    queryFn: () => (projectId ? base44.entities.MoldReview.filter({ project_id: projectId }, '-created_date', 30) : base44.entities.MoldReview.list('-created_date', 30)),
   });
 
   if (isLoading) {
     return <div className="flex items-center gap-2 text-caption text-muted-foreground"><Loader2 className="w-3.5 h-3.5 animate-spin" />기록을 불러오는 중...</div>;
   }
   if (error) return <p className="text-caption text-muted-foreground">기록을 불러오지 못했습니다.</p>;
-  if (!rows.length) return <p className="text-caption text-muted-foreground">저장한 검토가 없습니다.</p>;
+  if (!rows.length) return <p className="text-caption text-muted-foreground">{empty}</p>;
 
   const items = open
     ? (open.issues || []).map((it) => ({
