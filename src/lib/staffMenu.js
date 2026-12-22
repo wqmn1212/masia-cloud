@@ -42,7 +42,7 @@ export const STAFF_MENU = [
   { key: 'settings', labelKey: 'nav.g.settings', items: [
     { key: 'team', labelKey: 'nav.m.team', tabs: [tab('/team', 'nav.team', ['service']), tab('/user-permissions', 'nav.permissions', ['service'])] },
     { key: 'master', labelKey: 'nav.masterAdmin', tabs: [tab('/master-admin', 'nav.masterAdmin', ['master'])] },
-    { key: 'help', labelKey: 'nav.m.help', tabs: [tab('/user-guide', 'nav.userGuide'), tab('/service-guide', 'nav.serviceGuide')] },
+    { key: 'help', labelKey: 'nav.m.help', tabs: [tab('/user-guide', 'nav.userGuide')] },
   ] },
 ];
 

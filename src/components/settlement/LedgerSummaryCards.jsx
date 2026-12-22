@@ -1,19 +1,20 @@
 import React from 'react';
 import { Card } from '@/components/ui/card';
 import { DollarSign, TrendingUp, Crown, AlertCircle } from 'lucide-react';
-import { profitOf, splitLedger } from '@/lib/settlementRule';
+import { countedProfit, isReceived, needsMargin, splitLedger } from '@/lib/settlementRule';
 
 export default function LedgerSummaryCards({ ledgers }) {
   const totalExpectedKickback = ledgers.reduce((s, l) => s + (Number(l.expected_kickback_usd) || 0), 0);
-  const totalActualRmb = ledgers.reduce((s, l) => s + profitOf(l), 0);
+  const totalActualRmb = ledgers.reduce((s, l) => s + countedProfit(l), 0);
   const totalHQShare = ledgers.reduce((s, l) => s + splitLedger(l).hq, 0);
-  const pendingCount = ledgers.filter(l => l.status === 'PENDING' || l.status === 'KICKBACK_RECEIVED').length;
+  const received = ledgers.filter(isReceived);
+  const missing = received.filter(needsMargin).length;
 
   const cards = [
     {
       label: '예상 마진 합계',
       value: `$${totalExpectedKickback.toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
-      sub: 'USD 기준',
+      sub: '견적으로 계산한 참고 값 (합계에 안 넣음)',
       icon: DollarSign,
       bg: 'bg-warning/10',
       iconColor: 'text-warning-text',
@@ -22,7 +23,7 @@ export default function LedgerSummaryCards({ ledgers }) {
     {
       label: '수익 합계',
       value: `¥${totalActualRmb.toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
-      sub: 'RMB 기준',
+      sub: `선금 받은 ${received.length}건 중 실제 마진 입력 ${received.length - missing}건`,
       icon: TrendingUp,
       bg: 'bg-accent/10',
       iconColor: 'text-accent',
@@ -31,16 +32,16 @@ export default function LedgerSummaryCards({ ledgers }) {
     {
       label: '본사 몫 합계 (50%)',
       value: `¥${totalHQShare.toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
-      sub: 'RMB 기준',
+      sub: '월 고정비와 따로 계산',
       icon: Crown,
       bg: 'bg-primary/10',
       iconColor: 'text-primary',
       valueColor: 'text-primary',
     },
     {
-      label: '미정산 프로젝트',
-      value: `${pendingCount}건`,
-      sub: '처리 대기',
+      label: '실제 마진 입력 필요',
+      value: `${missing}건`,
+      sub: '입력하기 전에는 0원으로 계산',
       icon: AlertCircle,
       bg: 'bg-destructive/10',
       iconColor: 'text-destructive',

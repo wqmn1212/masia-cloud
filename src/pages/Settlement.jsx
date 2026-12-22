@@ -17,7 +17,9 @@ import Step2KickbackInput from '@/components/settlement/Step2KickbackInput';
 import Step3HQShare from '@/components/settlement/Step3HQShare';
 import LedgerSummaryCards from '@/components/settlement/LedgerSummaryCards';
 import MonthlySettlement from '@/components/settlement/MonthlySettlement';
-import { profitOf, sharePercentOf, splitLedger, splitProfit } from '@/lib/settlementRule';
+import MissingLedgers from '@/components/settlement/MissingLedgers';
+import { afterLedgerSaved, SYNC_FAILED } from '@/lib/accountingApi';
+import { countedProfit, isReceived, needsMargin, profitOf, splitLedger } from '@/lib/settlementRule';
 
 const STATUS_MAP = {
   PENDING: { label: '대기', className: 'bg-muted text-muted-foreground' },
@@ -46,9 +48,10 @@ export default function Settlement() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const { data: ledgers = [] } = useQuery({
+  const { data: me } = useQuery({ queryKey: ['me'], queryFn: () => base44.auth.me() });
+  const { data: ledgers = [], isSuccess: ledgersReady } = useQuery({
     queryKey: ['ledgers'],
-    queryFn: () => base44.entities.FinancialLedger.list('-project_date', 100),
+    queryFn: () => base44.entities.FinancialLedger.list('-project_date', 500),
   });
 
   const { data: cards = [] } = useQuery({
@@ -73,7 +76,7 @@ export default function Settlement() {
     const kickback = Number(form.actual_kickback_rmb) || 0;
     const kept = editItem && kickback === (Number(editItem.actual_kickback_rmb) || 0);
     const actualMargin = kept ? profitOf(editItem) : kickback;
-    const { hq: hqShare } = splitProfit(actualMargin, { percent: sharePercentOf(form), adjustment: form.adjustment_rmb });
+    const { hq: hqShare } = splitLedger({ ...form, actual_margin_rmb: actualMargin });
     return {
       ...form,
       expected_kickback_usd: expectedKickback,
@@ -82,23 +85,33 @@ export default function Settlement() {
     };
   }, [form, editItem]);
 
+  // 저장한 금액을 회계 정산·재무 리포트에도 바로 반영한다
+  const reflect = async (saved) => {
+    const ok = await afterLedgerSaved(queryClient, saved?.card_id, saved?.tenant_id);
+    if (!ok) toast({ title: SYNC_FAILED, variant: 'destructive' });
+  };
+  const failed = (e) => toast({ title: '저장하지 못했습니다', description: e?.message, variant: 'destructive' });
+
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.FinancialLedger.create(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['ledgers'] });
+    mutationFn: (data) => base44.entities.FinancialLedger.create({ ...data, tenant_id: data.tenant_id || me?.tenant_id }),
+    onSuccess: (saved) => {
+      reflect(saved);
       setCreateOpen(false);
       setForm(emptyForm);
       toast({ title: '정산 원장 등록 완료' });
     },
+    onError: failed,
   });
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => base44.entities.FinancialLedger.update(id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['ledgers'] });
+    onSuccess: (saved) => {
+      reflect(saved);
+      setCreateOpen(false);
       setEditItem(null);
       toast({ title: '정산 원장 업데이트 완료' });
     },
+    onError: failed,
   });
 
   const handleSubmit = (e) => {
@@ -121,7 +134,7 @@ export default function Settlement() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">정산 대시보드</h1>
-          <p className="text-body text-muted-foreground mt-1">수익을 본사와 지사가 50%씩 나누는 정산 원장</p>
+          <p className="text-body text-muted-foreground mt-1">선금을 받은 거래의 실제 마진을 본사와 지사가 50%씩 나눕니다. 회계 정산·재무 리포트도 같은 금액을 씁니다</p>
         </div>
         <Button onClick={() => { setEditItem(null); setForm(emptyForm); setCreateOpen(true); }}>
           <Plus className="w-4 h-4 mr-2" />신규 정산 등록
@@ -129,6 +142,8 @@ export default function Settlement() {
       </div>
 
       <LedgerSummaryCards ledgers={ledgers} />
+
+      {ledgersReady && <MissingLedgers ledgers={ledgers} cards={cards} />}
 
       <MonthlySettlement ledgers={ledgers} />
 
@@ -147,7 +162,7 @@ export default function Settlement() {
                   <th className="text-right p-3 font-medium text-caption">직송금 (USD)</th>
                   <th className="text-right p-3 font-medium text-caption">원가 (USD)</th>
                   <th className="text-right p-3 font-medium text-caption text-warning-text">예상마진 (USD)</th>
-                  <th className="text-right p-3 font-medium text-caption text-accent">실수금 (RMB)</th>
+                  <th className="text-right p-3 font-medium text-caption text-accent">수익 · 실제 마진 (RMB)</th>
                   <th className="text-right p-3 font-medium text-caption text-primary">본사몫 (RMB)</th>
                   <th className="text-center p-3 font-medium text-caption">상태</th>
                   <th className="p-3 w-12"></th>
@@ -185,7 +200,9 @@ export default function Settlement() {
                           ${(Number(l.expected_kickback_usd) || 0).toLocaleString()}
                         </td>
                         <td className="p-3 text-right font-mono text-caption font-bold text-accent">
-                          ¥{(Number(l.actual_kickback_rmb) || 0).toLocaleString()}
+                          {needsMargin(l)
+                            ? <button type="button" onClick={() => openEdit(l)} className="rounded bg-warning/15 px-1.5 py-0.5 font-sans text-micro font-semibold text-warning-text hover:underline">실제 마진 입력 필요</button>
+                            : isReceived(l) ? `¥${countedProfit(l).toLocaleString()}` : <span className="font-sans text-micro font-normal text-muted-foreground">입금 전</span>}
                         </td>
                         <td className="p-3 text-right font-mono text-caption font-bold text-primary">
                           ¥{splitLedger(l).hq.toLocaleString()}

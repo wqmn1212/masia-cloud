@@ -1,18 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { base44 } from '@/api/base44Client';
-import { useLanguage } from '@/lib/LanguageContext';
+import { Card } from '@/components/ui/card';
 import { serviceGuideContent } from '@/components/guide/serviceGuideContent';
+import { HERO } from '@/components/userguide/userGuideContent';
 import GuideIntro from '@/components/guide/GuideIntro';
 import GuideOutline from '@/components/guide/GuideOutline';
 import GuideStep from '@/components/guide/GuideStep';
 
-export default function ServiceGuide() {
-  const { lang } = useLanguage();
+/** 업무 순서 9단계 (예전 '서비스 사용 가이드'). 주소 끝 #guide-<단계> 로 바로 갈 수 있다 */
+export default function FlowGuide({ lang, user }) {
+  const zh = lang === 'zh';
+  const t = (p) => (zh ? p[1] : p[0]);
   const content = serviceGuideContent[lang] || serviceGuideContent.ko;
-  const { data: user } = useQuery({ queryKey: ['current-user'], queryFn: () => base44.auth.me() });
   const [active, setActive] = useState(content.steps[0].id);
-  // 이용 가이드 등에서 /service-guide#guide-<id> 로 들어오면 그 단계로 내려간다
   useEffect(() => {
     const id = window.location.hash.slice(1);
     if (id) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }));
@@ -35,8 +34,16 @@ export default function ServiceGuide() {
   }, [content]);
   return (
     // break-keep 은 한국어 낱말 단위 줄바꿈. 중국어에 쓰면 쉼표에서만 줄이 바뀐다
-    <div className={`mx-auto w-full min-w-0 max-w-5xl space-y-5 pb-10 [overflow-wrap:anywhere] ${lang === 'zh' ? '' : 'break-keep'}`}>
+    <div className={`w-full min-w-0 space-y-5 [overflow-wrap:anywhere] ${zh ? '' : 'break-keep'}`}>
       <GuideIntro content={content} />
+      <Card className="space-y-4 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center gap-2 text-body">
+          {HERO.flow.map((f, i) => <React.Fragment key={i}>{i > 0 && <span className="text-muted-foreground">→</span>}<span className="rounded bg-primary/10 px-2 py-1 font-medium text-primary">{i + 1}. {t(f)}</span></React.Fragment>)}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {HERO.roles.map(([r, d], i) => <div key={i} className="rounded-md border p-3"><div className="text-body font-semibold">{t(r)}</div><div className="mt-1 text-label text-muted-foreground">{t(d)}</div></div>)}
+        </div>
+      </Card>
       <GuideOutline content={content} active={active} />
       <div className="space-y-6">{content.steps.map((step, index) => <GuideStep key={step.id} step={step} index={index} content={content} user={user} />)}</div>
       <footer className="rounded-xl border border-dashed px-5 py-6 text-center">

@@ -18,7 +18,7 @@ export const SCREEN_WORDS = {
   '/as-requests': 'as 수리 고장 售后', '/knowledge': '지식 불량 사례 노하우 知识', '/settlement': '정산 수익 배분 고정비 수수료 결제 结算', '/accounting': '회계 매출 지출 세금 장부 会计',
   '/financial-report': '재무 손익 보고서 财务', '/logistics-rates': '물류 운임 배송비 관세 运费', '/file-center': '파일 문서 자료 첨부 文件', '/decisions': '결정 회의 기록 决策',
   '/requirements': '요구사항 트래커 규격 需求', '/team': '팀원 초대 직원 역할 成员', '/user-permissions': '권한 접근 权限', '/master-admin': '마스터 관리 백업 오류 管理',
-  '/user-guide': '가이드 사용법 도움말 매뉴얼 帮助 guide', '/service-guide': '서비스 가이드 업무 순서 매뉴얼 流程 guide',
+  '/user-guide': '가이드 사용법 도움말 매뉴얼 서비스 사용 가이드 업무 순서 帮助 服务使用指南 流程 guide',
 };
 
 export const norm = (v) => String(v ?? '').normalize('NFC').toLowerCase().replace(/[\s·\-_/()[\],.]+/g, '');

@@ -68,7 +68,6 @@ const ClientDocuments = lazy(() => import('@/pages/ClientDocuments'));
 const ClientTeam = lazy(() => import('@/pages/ClientTeam'));
 const PortfolioAdmin = lazy(() => import('@/pages/PortfolioAdmin'));
 const JoinInvite = lazy(() => import('@/pages/JoinInvite'));
-const ServiceGuide = lazy(() => import('@/pages/ServiceGuide'));
 const ClientGuide = lazy(() => import('@/pages/ClientGuide'));
 const Marketing = lazy(() => import('@/pages/Marketing'));
 const MarketingPerformance = lazy(() => import('@/pages/MarketingPerformance'));
@@ -196,7 +195,7 @@ const AuthenticatedApp = () => {
         <Route path="/client/costs" element={<ClientProductCosts />} />
         <Route path="/client/molds" element={<ClientMolds />} />
         <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/service-guide" element={<ServiceGuide />} />
+        <Route path="/service-guide" element={<ServiceGuideRedirect />} />
         <Route path="/my-work" element={<MyWork />} />
         <Route path="/user-guide" element={<UserGuide />} />
         <Route path="/leads" element={<Leads />} />
@@ -256,6 +255,11 @@ const AuthenticatedApp = () => {
     </Suspense>
   );
 };
+
+// 예전 '서비스 사용 가이드' 주소는 이용 가이드의 업무 순서로 연다 (#guide-단계 그대로)
+function ServiceGuideRedirect() {
+  return <Navigate to={`/user-guide?view=flow${useLocation().hash}`} replace />;
+}
 
 function App() {
   return (

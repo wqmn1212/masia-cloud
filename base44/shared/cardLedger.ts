@@ -16,6 +16,21 @@ function pickQuotation(quotes) {
   })[0];
 }
 
+// 수락한 견적이 여러 건이면 품목별로 나눠 둔 것이므로 모두 더한다 (회계 marginBasis 와 같은 기준). 없으면 가장 앞선 견적 하나
+function amountsFromQuotes(quotes) {
+  const accepted = quotes.filter((q) => q.status === 'ACCEPTED' && (quoteAmount(q).usd || 0) > 0);
+  if (accepted.length < 2) return amountsFromQuote(accepted[0] || pickQuotation(quotes));
+  const each = accepted.map(amountsFromQuote);
+  const total = (k) => round(each.reduce((s, a) => s + (a[k] || 0), 0));
+  const names = [...new Set(each.map((a) => a.machine_description).filter(Boolean))].join(' + ');
+  return {
+    ...Object.assign({}, ...[...each].reverse()),
+    client_to_factory_usd: total('client_to_factory_usd'), factory_base_cost_usd: total('factory_base_cost_usd'),
+    expected_kickback_usd: total('expected_kickback_usd'), logistics_cost_usd: total('logistics_cost_usd'),
+    ...(names ? { machine_description: names } : {}),
+  };
+}
+
 // 견적의 최종 제안가·원가를 USD 기준 원장 금액으로 변환한다.
 function amountsFromQuote(quote) {
   if (!quote) return {};
@@ -50,7 +65,7 @@ function paidNote(stages) {
   return parts.join(' · ');
 }
 
-export async function syncCardLedger(svc, card) {
+export async function syncCardLedger(svc, card, options = {}) {
   const stages = await svc.entities.PaymentStage.filter({ card_id: card.id });
   const [ledger] = await svc.entities.FinancialLedger.filter({ card_id: card.id }, '-created_date', 1);
   const status = statusFromStages(stages, ledger?.status);
@@ -58,7 +73,7 @@ export async function syncCardLedger(svc, card) {
   if (!ledger && status === 'PENDING') return null;
 
   const quotes = await svc.entities.Quotation.filter({ card_id: card.id }, '-updated_date', 20);
-  const amounts = amountsFromQuote(pickQuotation(quotes));
+  const amounts = amountsFromQuotes(quotes);
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' });
   const base = {
     tenant_id: card.tenant_id,
@@ -75,7 +90,7 @@ export async function syncCardLedger(svc, card) {
     return await svc.entities.FinancialLedger.create({
       ...amounts,
       ...base,
-      project_date: card.advance_paid_date || today,
+      project_date: options.project_date || card.advance_paid_date || today,
       masir_fee_type: 'PERCENT',
     });
   }

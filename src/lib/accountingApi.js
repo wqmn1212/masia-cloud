@@ -20,3 +20,12 @@ export function buildQuery(f) {
 }
 
 export const accountingKey = ['accounting'];
+
+/** 정산 원장을 저장한 뒤: 세 화면(정산·회계·재무 리포트)을 새로 읽고, 회계 기록을 원장에 맞춘다. 맞추지 못하면 false */
+export async function afterLedgerSaved(queryClient, cardId, tenantId) {
+  const refresh = (key) => queryClient.invalidateQueries({ queryKey: key });
+  refresh(['ledgers']);
+  if (cardId) refresh(['ledger-by-card', cardId]);
+  try { await accountingAction('import_ledger', tenantId ? { tenant_id: tenantId } : {}); return true; } catch { return false; } finally { refresh(accountingKey); }
+}
+export const SYNC_FAILED = '회계 정산에는 아직 반영되지 않았습니다. 회계 정산 화면에서 "원장과 맞추기"를 눌러 주세요';

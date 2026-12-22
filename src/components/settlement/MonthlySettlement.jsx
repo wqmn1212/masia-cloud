@@ -13,7 +13,7 @@ export default function MonthlySettlement({ ledgers }) {
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="text-title">월별 정산</CardTitle>
-        <p className="text-caption text-muted-foreground">수익은 본사와 지사가 50%씩 나누고, 고정비 {rmb(MONTHLY_FEE_RMB)}은 본사가 지사에 매달 따로 지급합니다.</p>
+        <p className="text-caption text-muted-foreground">선금을 받은 거래만 프로젝트 날짜의 달에 넣습니다. 수익은 본사와 지사가 50%씩 나누고, 고정비 {rmb(MONTHLY_FEE_RMB)}은 본사가 지사에 매달 따로 지급합니다.</p>
       </CardHeader>
       <CardContent className="overflow-x-auto p-0">
         <table className="w-full text-body">
@@ -25,7 +25,7 @@ export default function MonthlySettlement({ ledgers }) {
             <tr key={r.month} className="border-b text-caption tabular-nums last:border-0">
               <td className="p-3">{r.month}</td>
               <td className="p-3 text-right">{r.count}</td>
-              <td className="p-3 text-right">{rmb(r.profit)}</td>
+              <td className="p-3 text-right">{rmb(r.profit)}{r.missing > 0 && <span className="block text-micro text-warning-text">입력 필요 {r.missing}건</span>}</td>
               <td className="p-3 text-right font-semibold text-primary">{rmb(r.hq)}</td>
               <td className="p-3 text-right font-semibold">{rmb(r.branch)}</td>
               <td className="p-3 text-right">{rmb(r.fee)}</td>
