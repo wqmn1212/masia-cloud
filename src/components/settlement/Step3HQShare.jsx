@@ -68,7 +68,7 @@ export default function Step3HQShare({ data, onChange, totalMarginRmb }) {
         <p className={`text-3xl font-extrabold font-mono ${hqShare < 0 ? 'text-destructive' : ''}`}>
           ¥{hqShare.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </p>
-        <p className="text-caption text-primary-foreground/60 mt-1">= 수익 × {percent}% ± 조율. 월 고정비 ¥{MONTHLY_FEE_RMB.toLocaleString()}은 건별로 빼지 않고 매달 따로 지급합니다.</p>
+        <p className="text-caption text-primary-foreground/60 mt-1">= 수익 × {percent}% ± 조율. 월 고정비 ¥{MONTHLY_FEE_RMB.toLocaleString()}은 건별로 빼지 않고 본사가 지사에 매달 따로 지급합니다.</p>
       </div>
 
       <div>
