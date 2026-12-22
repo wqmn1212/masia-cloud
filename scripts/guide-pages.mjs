@@ -1,5 +1,9 @@
-// 제조 가이드 글마다 제목·설명·본문이 들어간 정적 HTML 을 빌드 결과에 추가한다 (dist/guides/<slug>/index.html).
-// 이유: 네이버(Yeti)·다음 로봇은 호스팅의 로봇용 화면 대상이 아니라서, 글마다 같은 공통 제목과 빈 본문만 받는다.
+// 네이버·다음·AI 수집기가 읽을 파일을 빌드 결과에 추가한다.
+//   /read/<slug>.html  글마다 제목·설명·본문이 든 HTML, /read/index.html 은 목록
+//   /rss.xml · /sitemap-naver.xml  네이버 서치어드바이저에 제출할 주소
+//   /llms.txt  AI 용 안내 (public/llms.txt 뒤에 공개 글 목록을 붙인다)
+// 이유: 네이버(Yeti)·다음 로봇은 호스팅의 로봇용 화면 대상이 아니라서, /guides/<slug> 에서는 공통 제목과 빈 본문만 받는다.
+// 구글·빙은 /guides/<slug> 를 쓰므로 /read/ 는 두 검색엔진에서만 숨긴다 (같은 글이 두 번 잡히지 않게).
 // 공개(published) 글만 읽고, 글을 못 읽으면 경고만 남기고 빌드는 그대로 끝낸다.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -26,6 +30,9 @@ export const publicGuides = (rows) => (Array.isArray(rows) ? rows : []).filter((
 // index.html 의 기존 제목·설명·OG 태그를 빼고 이 페이지 것으로 넣는다
 export function pageHtml(shell, { title, description, url, type, jsonLd, body }) {
   const head = [
+    '<meta name="googlebot" content="noindex, follow" />',
+    '<meta name="bingbot" content="noindex, follow" />',
+    `<link rel="alternate" type="application/rss+xml" title="AEGIS 제조 가이드" href="${SITE}/rss.xml" />`,
     `<title>${esc(title)}</title>`,
     `<meta name="description" content="${esc(description)}" />`,
     `<link rel="canonical" href="${esc(url)}" />`,
@@ -52,9 +59,12 @@ export function pageHtml(shell, { title, description, url, type, jsonLd, body })
   return out;
 }
 
+export const readUrl = (slug) => `${SITE}/read/${slug}.html`;
+const bodyHtml = (g) => renderToStaticMarkup(React.createElement(ReactMarkdown, { remarkPlugins: [[remarkGfm, GUIDE_GFM_OPTIONS]] }, fixKoreanBold(g.body_markdown)));
+
 export function articleHtml(shell, g) {
-  const url = `${SITE}/guides/${g.slug}`;
-  const md = renderToStaticMarkup(React.createElement(ReactMarkdown, { remarkPlugins: [[remarkGfm, GUIDE_GFM_OPTIONS]] }, fixKoreanBold(g.body_markdown)));
+  const url = readUrl(g.slug);
+  const md = bodyHtml(g);
   return pageHtml(shell, {
     title: `${g.title} | AEGIS 제조 가이드`,
     description: g.meta_description || '',
@@ -69,20 +79,56 @@ export function articleHtml(shell, g) {
       publisher: { '@type': 'Organization', name: 'AEGIS Trade', url: SITE, logo: { '@type': 'ImageObject', url: LOGO } },
       image: LOGO, url, mainEntityOfPage: { '@type': 'WebPage', '@id': url },
     },
-    body: `<p><a href="/guides">제조 가이드</a></p><article><h1>${esc(g.title)}</h1>${md}</article>`,
+    body: `<p><a href="/read/index.html">제조 가이드</a></p><article><h1>${esc(g.title)}</h1>${md}</article>`,
   });
 }
 
 export const listHtml = (shell, guides) => pageHtml(shell, {
-  ...LIST_SEO, url: `${SITE}/guides`, type: 'website',
-  body: `<h1>제조 가이드</h1><ul>${guides.map((g) => `<li><a href="/guides/${g.slug}">${esc(g.title)}</a> ${esc(g.meta_description)}</li>`).join('')}</ul>`,
+  ...LIST_SEO, url: `${SITE}/read/index.html`, type: 'website',
+  body: `<h1>제조 가이드</h1><ul>${guides.map((g) => `<li><a href="/read/${g.slug}.html">${esc(g.title)}</a> ${esc(g.meta_description)}</li>`).join('')}</ul>`,
 });
+
+const cdata = (s) => `<![CDATA[${String(s).replace(/]]>/g, ']]]]><![CDATA[>')}]]>`;
+
+export const rssXml = (guides) => `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+<channel>
+<title>AEGIS 제조 가이드</title>
+<link>${SITE}/guides</link>
+<description>${esc(LIST_SEO.description)}</description>
+<language>ko</language>
+${guides.map((g) => `<item><title>${esc(g.title)}</title><link>${readUrl(g.slug)}</link><guid isPermaLink="true">${readUrl(g.slug)}</guid>${g.category ? `<category>${esc(g.category)}</category>` : ''}<pubDate>${new Date(g.published_at || g.updated_date || 0).toUTCString()}</pubDate><description>${cdata(bodyHtml(g))}</description></item>`).join('\n')}
+</channel>
+</rss>
+`;
+
+export const naverSitemap = (guides) => `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${[...['/', '/about', '/pricing', '/portfolio', '/cloud'].map((p) => `<url><loc>${SITE}${p}</loc></url>`),
+  `<url><loc>${SITE}/read/index.html</loc></url>`,
+  ...guides.map((g) => `<url><loc>${readUrl(g.slug)}</loc><lastmod>${String(g.updated_date || g.published_at || '').slice(0, 10)}</lastmod></url>`)].join('\n')}
+</urlset>
+`;
+
+const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+export const llmsText = (base, guides) => `${base.trimEnd()}
+
+## 제조 가이드 (${guides.length}편)
+
+${guides.map((g) => `- [${oneLine(g.title)}](${SITE}/guides/${g.slug}): ${oneLine(g.meta_description)}`).join('\n')}
+`;
 
 export async function writeGuidePages(outDir, guides) {
   const shell = await readFile(path.join(outDir, 'index.html'), 'utf8');
-  const put = async (dir, html) => { await mkdir(dir, { recursive: true }); await writeFile(path.join(dir, 'index.html'), html); };
-  await put(path.join(outDir, 'guides'), listHtml(shell, guides));
-  await Promise.all(guides.map((g) => put(path.join(outDir, 'guides', g.slug), articleHtml(shell, g))));
+  const base = await readFile(path.join(outDir, 'llms.txt'), 'utf8');
+  await mkdir(path.join(outDir, 'read'), { recursive: true });
+  await Promise.all([
+    writeFile(path.join(outDir, 'read', 'index.html'), listHtml(shell, guides)),
+    ...guides.map((g) => writeFile(path.join(outDir, 'read', `${g.slug}.html`), articleHtml(shell, g))),
+    writeFile(path.join(outDir, 'rss.xml'), rssXml(guides)),
+    writeFile(path.join(outDir, 'sitemap-naver.xml'), naverSitemap(guides)),
+    writeFile(path.join(outDir, 'llms.txt'), llmsText(base, guides)),
+  ]);
   return guides.length;
 }
 

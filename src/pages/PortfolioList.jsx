@@ -1,6 +1,7 @@
 import React from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
+import { SITE, usePageSeo } from '@/lib/guides';
 import useLandingLang from '@/lib/useLandingLang';
 import { getHomePath } from '@/lib/menuPermissions';
 import usePublicPortfolio from '@/lib/usePublicPortfolio';
@@ -28,6 +29,12 @@ export default function PortfolioList() {
   const { isAuthenticated, user, navigateToLogin } = useAuth();
   const { items } = usePublicPortfolio();
   const list = cat === 'all' ? items : items.filter((p) => p.cat === cat || (cat === 'chem' && p.cat === 'material'));
+
+  usePageSeo({
+    title: '제작 품목 | AEGIS 중국 OEM·ODM',
+    description: '사출·CNC·판금, 소형 가전과 전자제품, 화장품 용기, 산업 기계 등 AEGIS가 중국 공장에서 개발·제작을 진행하는 품목을 확인하세요.',
+    url: `${SITE}/portfolio`,
+  });
 
   const pick = (id) => setParams(id === 'all' ? {} : { category: id }, { replace: true });
 

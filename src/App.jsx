@@ -115,11 +115,13 @@ const AuthenticatedApp = () => {
   // 메일 수신거부 — 로그인 없이 링크의 토큰으로 연다
   if (location.pathname === '/unsubscribe') return <Unsubscribe />;
   // 공개 제조 가이드 (SEO)
-  if (location.pathname === '/guides' || location.pathname.startsWith('/guides/')) {
+  if (location.pathname === '/guides' || /^\/(guides|read)\//.test(location.pathname)) {
     return (
       <Routes>
         <Route path="/guides" element={<Guides />} />
         <Route path="/guides/:slug" element={<GuideDetail />} />
+        <Route path="/read/index.html" element={<Guides />} />
+        <Route path="/read/:slug" element={<GuideDetail />} />
         <Route path="*" element={<PageNotFound />} />
       </Routes>
     );
