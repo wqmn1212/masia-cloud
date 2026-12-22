@@ -17,7 +17,7 @@ const CANVAS = '#16181d'; // 도면 바탕 (CAD 화면처럼 어둡게 — 선 �
 const SEL = '#4dabf7';
 const HOVER = '#ffd43b';
 // 'tan'(둥근 모서리 접선)·'axis'(원통 중심선)·'split'(상·하판 나누는 선)은 몸통으로 본다, '버튼1#cl'(부품 중심선)은 그 부품
-const baseTag = (t) => { const b = String(t || '').split('#')[0]; return b === 'tan' || b === 'axis' || b === 'split' ? 'body' : b; };
+const baseTag = (t) => { const b = String(t || '').split('#')[0]; return b === 'tan' || b === 'axis' || b === 'split' || b === 'edge' ? 'body' : b; };
 const tagsOf = (r) => [baseTag(r.tag), ...(r.share || [])];
 
 function extents(rows) {

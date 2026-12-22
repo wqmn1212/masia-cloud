@@ -43,7 +43,7 @@ export default function CardGroups() {
       {!isLoading && !groups.length && (
         <div className="rounded-xl border border-dashed p-8 text-center">
           <p className="text-body font-medium">아직 그룹이 없습니다</p>
-          <p className="mt-1 text-caption text-muted-foreground">예: 'N30 미샤 RF써마 프로' 그룹을 만들고 메인 카드와 부품 카드(배터리·LCD·트랜스포머…)를 묶어 보세요.</p>
+          <p className="mt-1 text-caption text-muted-foreground">예: '무선 스피커 A' 그룹을 만들고 메인 카드와 부품 카드(배터리·LCD·트랜스포머…)를 묶어 보세요.</p>
           <Button className="mt-4" onClick={() => setCreating(true)}><Plus className="mr-1 h-4 w-4" />첫 그룹 만들기</Button>
         </div>
       )}

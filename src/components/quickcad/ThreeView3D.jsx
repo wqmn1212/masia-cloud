@@ -1,153 +1,82 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { Brush, Evaluator, SUBTRACTION } from 'three-bvh-csg';
-import { Box, MousePointer2, Move3d, Scissors } from 'lucide-react';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Box, Camera, Download, Focus, MousePointer2, Move3d, Ruler, Scissors, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { faceInfo, moveOnFace, moveGroup, featureRange, groupOf, shellOf } from '../../../base44/shared/threeView.ts';
+import { toast } from '@/components/ui/use-toast';
+import { faceInfo, moveOnFace, moveGroup, featureRange, groupOf, shellOf, snapMove, resizeFeature, presetPart, copiesOf, PART_PRESETS, FACE_LABEL } from '../../../base44/shared/threeView.ts';
+import { AXIS3, toThree, toModel, partColor, finishOf, prism, partSolid, partGeometry, partDecor, markMesh, shellGeometries, shellKeyOf, shellParts, disposeAll, exportModel, MatStore } from './threeViewMesh';
 
-// 3면도 3D 편집 — 같은 치수표(brief)로 몸통(상판·하판, 벽 두께)과 부품을 3D 로 그린다.
-// 부품 클릭 = 고르기(Shift = 여러 개) · 부품 끌기 = 붙은 면 위에서만 0.5 mm 단위 이동(묶음이면 함께) · 빈 곳 끌기 = 돌려 보기 · 휠 = 확대
-// 분해: 상판이 위로, 부품이 붙은 면 바깥쪽으로 멀어진다 · 단면: X·Y·Z 방향으로 잘라 속(벽·구멍 깊이)을 본다 (잘린 면은 붉은색)
-// 구멍·홈은 몸통에서 실제로 파낸다(three-bvh-csg). 좌표: 모델 X(폭)·Y(깊이, 앞→뒤)·Z(높이) → three (X − W/2, Z, D/2 − Y).
+// 3면도 3D 편집 — 같은 치수표(brief)로 몸통과 부품을 그리고, 화면에서 바로 고친다.
+// 클릭 = 고르기(Shift = 여러 개) · 끌기 = 붙은 면 위에서 이동(가운데·다른 부품 줄에 자석처럼 붙음, Alt = 자석 끄기) · 흰 손잡이 = 크기 · 초록 손잡이 = 높이/깊이
+// 부품 추가: 위쪽 목록에서 고른 뒤 면을 클릭 · 두 점 재기 · 분해 · 단면(잘린 면은 붉은색)
 
-const COLOR = { body: 0xd9dde4, bodySel: 0xcfe5fb, cap: 0xff8787, sel: 0x4dabf7, edge: 0x3b4250, selEdge: 0x1c7ed6, feature: 0xf08c4a };
-// 부품 종류별 색 (물리 버튼 주황 · 터치 버튼 청록 · LED 빛나는 반투명 · 창 짙은 유리 · 받침 짙은 회색 · 로고 연한 회색)
-const TYPE_LOOK = {
-  button: { color: 0xf08c4a }, touch: { color: 0x22b8cf, emissive: 0x0b4f5a }, led: { color: 0xfff3bf, emissive: 0xffd43b, opacity: 0.85 },
-  port: { color: 0x2b2f36 }, hole: { color: 0x2b2f36 }, window: { color: 0x1f2a36, metalness: 0.3, roughness: 0.15 }, foot: { color: 0x495057 }, mark: { color: 0xadb5bd }, other: { color: COLOR.feature },
-};
-const AXIS3 = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 0, -1), z: new THREE.Vector3(0, 1, 0) };
-const toThree = (b, p) => new THREE.Vector3(p.x - b.width / 2, p.z, b.depth / 2 - p.y);
-const toModel = (b, v) => ({ x: v.x + b.width / 2, y: b.depth / 2 - v.z, z: v.y });
+const COLOR = { body: 0xdde1e7, bodySel: 0xcfe5fb, cap: 0xff8787, sel: 0x4dabf7, edge: 0x3b4250, selEdge: 0x1c7ed6, dim: '#1864ab', guide: 0xf03e3e };
+const BG = { light: 0xd9dfe7, dark: 0x16181d };
 const SECTIONS = [['', '단면 없음'], ['x', '좌우로 자르기 (X)'], ['y', '앞뒤로 자르기 (Y)'], ['z', '위아래로 자르기 (Z)']];
+const VIEWS = [['iso', '등각'], ['front', '정면'], ['top', '윗면'], ['right', '오른쪽'], ['back', '뒷면'], ['bottom', '바닥']];
+const MODES = [['shaded', '음영 + 선'], ['smooth', '제품처럼'], ['xray', '투명 (속 보기)']];
+const r1 = (v) => Math.round(v * 10) / 10;
 
-// 몸통 기둥: 바닥 z0 ~ z1, 안쪽으로 inset 만큼 줄인 모양 (벽 안쪽 빈 곳에 씀)
-function prism(b, z0, z1, inset = 0) {
-  let g;
-  if (b.shape === 'cylinder') g = new THREE.CylinderGeometry(b.width / 2 - inset, b.width / 2 - inset, z1 - z0, 72).translate(0, (z0 + z1) / 2, 0);
-  else {
-    const w = b.width / 2 - inset, d = b.depth / 2 - inset, r = Math.max(0, Math.min((b.corner_r || 0) - inset, w, d));
-    const s = new THREE.Shape();
-    if (r > 0) {
-      s.moveTo(-w + r, -d); s.lineTo(w - r, -d); s.absarc(w - r, -d + r, r, -Math.PI / 2, 0);
-      s.lineTo(w, d - r); s.absarc(w - r, d - r, r, 0, Math.PI / 2);
-      s.lineTo(-w + r, d); s.absarc(-w + r, d - r, r, Math.PI / 2, Math.PI);
-      s.lineTo(-w, -d + r); s.absarc(-w + r, -d + r, r, Math.PI, Math.PI * 1.5);
-    } else { s.moveTo(-w, -d); s.lineTo(w, -d); s.lineTo(w, d); s.lineTo(-w, d); s.closePath(); }
-    g = new THREE.ExtrudeGeometry(s, { depth: z1 - z0, bevelEnabled: false, curveSegments: 14 }).rotateX(-Math.PI / 2).translate(0, z0, 0);
-  }
-  g.deleteAttribute('uv');
-  return g;
-}
-
-// 부품 모양 (길이 t 를 면의 법선 방향으로) — 중심이 원점
-function featureGeometry(f, fi, t) {
-  let geo;
-  if (f.kind === 'round') {
-    geo = new THREE.CylinderGeometry(f.d / 2, f.d / 2, t, 40);
-    if (fi.n === 'x') geo.rotateZ(Math.PI / 2);
-    if (fi.n === 'y') geo.rotateX(Math.PI / 2);
-  } else {
-    const ext = { x: 0, y: 0, z: 0 };
-    ext[fi.n] = t; ext[fi.u] = f.w; ext[fi.v] = f.h;
-    geo = new THREE.BoxGeometry(ext.x, ext.z, ext.y);
-  }
-  geo.deleteAttribute('uv');
-  return geo;
-}
-// 부품을 놓을 중심: 면에서 바깥(+) 또는 안쪽(−)으로 along 만큼
-function featureCentre(b, f, fi, along) {
-  const c = { x: f.x, y: f.y, z: f.z };
-  c[fi.n] = fi.at + fi.out * along;
-  return toThree(b, c);
-}
-
-// 상판·하판(또는 통짜 몸통) 모양: 벽 두께가 있으면 속을 비우고, 파인 부품(구멍·홈)은 실제로 파낸다
-function edgesOf(geo) { const e = new THREE.EdgesGeometry(geo, 25); geo.dispose(); return e; }
-const shellParts = (sh) => [sh.geo, ...sh.lines];
-
-function shellGeometries(b) {
-  const H = b.height, s = b.split_z > 0 && b.split_z < H ? b.split_z : 0, t = b.wall > 0 ? b.wall : 0;
-  const ev = new Evaluator();
-  ev.attributes = ['position', 'normal'];
-  ev.useGroups = false;
-  const parts = s ? [['lower', 0, s], ['upper', s, H]] : [['body', 0, H]];
-  const cutters = (b.features || []).filter((f) => f.protrude < 0).map((f) => {
-    const fi = faceInfo(b, f.face);
-    const depth = -f.protrude + 0.6;
-    const br = new Brush(featureGeometry(f, fi, depth));
-    br.position.copy(featureCentre(b, f, fi, 0.6 - depth / 2));
-    br.updateMatrixWorld();
-    return { f, br };
+// 화면에서 늘 같은 크기로 보이는 글자
+function label(mats, text, bg = COLOR.dim) {
+  const mat = mats.get('Sprite', { text: [text, bg], depthTest: false, sizeAttenuation: false, toneMapped: false }, null, () => {
+    const c = document.createElement('canvas'); let g = c.getContext('2d'); g.font = '600 40px sans-serif';
+    c.width = Math.ceil(g.measureText(text).width) + 36; c.height = 60; g = c.getContext('2d');
+    g.fillStyle = bg; g.beginPath(); g.roundRect(0, 0, c.width, c.height, 14); g.fill();
+    g.font = '600 40px sans-serif'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, c.width / 2, 32);
+    return c;
   });
-  const out = {};
-  for (const [name, z0, z1] of parts) {
-    let solid = new Brush(prism(b, z0, z1));
-    solid.updateMatrixWorld();
-    if (t) {
-      // 안쪽 빈 곳: 바닥·윗면 벽은 남기고, 나눈 쪽은 열어 둔다
-      const i0 = name === 'upper' ? z0 - 1 : t, i1 = name === 'lower' ? z1 + 1 : H - t;
-      if (i1 > i0) { const hollow = new Brush(prism(b, i0, i1, t)); hollow.updateMatrixWorld(); solid = ev.evaluate(solid, hollow, SUBTRACTION); }
-    }
-    // 구멍이 이 판 높이 범위에 걸칠 때만 파낸다 (나누는 선에 걸친 포트는 두 판 모두에서)
-    for (const { br } of cutters) {
-      const box = new THREE.Box3().setFromObject(br);
-      if (box.max.y < z0 - 0.01 || box.min.y > z1 + 0.01) continue;
-      solid = ev.evaluate(solid, br, SUBTRACTION);
-    }
-    // 모서리 선은 잘라 낸 결과(삼각형이 잘게 쪼개짐)가 아니라 원래 덩어리에서 뽑는다 — 면 위에 사선이 생기지 않게
-    const lines = [edgesOf(prism(b, z0, z1))];
-    if (t) {
-      const i0 = name === 'upper' ? z0 : t, i1 = name === 'lower' ? z1 : H - t;
-      if (i1 > i0) lines.push(edgesOf(prism(b, i0, i1, t)));
-    }
-    for (const { f, br } of cutters) {
-      const box = new THREE.Box3().setFromObject(br);
-      if (box.max.y < z0 - 0.01 || box.min.y > z1 + 0.01) continue;
-      const fi = faceInfo(b, f.face), depth = -f.protrude;
-      const c = featureCentre(b, f, fi, -depth / 2);
-      lines.push(edgesOf(featureGeometry(f, fi, depth)).translate(c.x, c.y, c.z));
-    }
-    out[name] = { geo: solid.geometry, lines };
-  }
-  for (const { br } of cutters) br.geometry.dispose();
-  return out;
+  const s = new THREE.Sprite(mat); const c = mat.map.image;
+  s.scale.set((0.02 * c.width) / c.height, 0.02, 1); s.renderOrder = 20;
+  return s;
 }
+const lineOf = (mats, pts, color, dashed = false) => {
+  const l = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), dashed ? mats.get('LineDashed', { color, dashSize: 2, gapSize: 1.4, depthTest: false }) : mats.get('LineBasic', { color, depthTest: false }));
+  if (dashed) l.computeLineDistances();
+  l.renderOrder = 19; return l;
+};
 
-function dispose(obj, keep) {
-  obj.traverse((o) => { if (o.geometry && !keep.has(o.geometry)) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach((m) => m.dispose()); });
-}
-
-const VIEWS = [['iso', '등각'], ['front', '정면'], ['top', '윗면'], ['right', '오른쪽'], ['back', '뒷면']];
-
-export default function ThreeView3D({ brief, selected, highlight = [], onSelect, onDrag, onDrop }) {
+export default function ThreeView3D({ brief, selected, highlight = [], hidden = [], step = 0.5, placing = '', heightClass = 'h-[560px]', onSelect, onDrag, onDrop, onPlace, onPlaceEnd }) {
   const hostRef = useRef(null);
   const ctx = useRef(null);
   const cb = useRef({});
   const [explode, setExplode] = useState(0);
   const [section, setSection] = useState('');
   const [cut, setCut] = useState(50);
-  cb.current = { brief, onSelect, onDrag, onDrop, explode };
+  const [mode, setMode] = useState('shaded');
+  const [dims, setDims] = useState(true);
+  const [dark, setDark] = useState(false);
+  const [measuring, setMeasuring] = useState(false);
+  const [points, setPoints] = useState([]); // 두 점 재기 (모델 좌표)
+  const [info, setInfo] = useState(''); // 끄는 동안의 좌표
+  cb.current = { brief, onSelect, onDrag, onDrop, onPlace, onPlaceEnd, explode, step, placing, measuring, setPoints, setInfo };
 
   // 렌더러·카메라·조작은 한 번만
   useEffect(() => {
     const host = hostRef.current;
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setClearColor(0x16181d);
     renderer.localClippingEnabled = true;
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     host.appendChild(renderer.domElement);
     renderer.domElement.style.touchAction = 'none';
     const scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x5a6270, 1.3));
-    const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(1, 1.8, 1.4);
-    const fill = new THREE.DirectionalLight(0xffffff, 0.5); fill.position.set(-1.4, 0.6, -1);
-    scene.add(key, fill);
+    const mats = new MatStore();
+    const pmrem = new THREE.PMREMGenerator(renderer); const room = new RoomEnvironment(); const env = pmrem.fromScene(room, 0.04);
+    scene.environment = env.texture; scene.environmentIntensity = 0.42; room.dispose(); pmrem.dispose();
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x6b7484, 0.45));
+    const key = new THREE.DirectionalLight(0xffffff, 1.9); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0005; key.shadow.normalBias = 0.05;
+    scene.add(key, key.target);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.3 })); floor.receiveShadow = true;
+    scene.add(floor);
+    const overlay = new THREE.Group(); scene.add(overlay); // 놓을 자리·안내선·재기
     const camera = new THREE.PerspectiveCamera(30, 1, 1, 50000);
     const orbit = new OrbitControls(camera, renderer.domElement);
-    orbit.enableDamping = true; orbit.dampingFactor = 0.1;
-    const resize = () => { const w = host.clientWidth, h = Math.max(host.clientHeight, 1); renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+    orbit.enableDamping = true; orbit.dampingFactor = 0.1; orbit.zoomToCursor = true;
+    const resize = () => { const w = Math.max(host.clientWidth, 1), h = Math.max(host.clientHeight, 1); renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); ctx.current?.redraw(); };
     resize();
     const ro = new ResizeObserver(resize); ro.observe(host);
 
@@ -159,24 +88,65 @@ export default function ThreeView3D({ brief, selected, highlight = [], onSelect,
       ray.setFromCamera(ndc, camera);
     };
     // 단면으로 잘려 안 보이는 곳은 고르지 않는다
-    const hitAt = (e) => {
+    const hitAt = (e, list = ctx.current?.pickables) => {
       cast(e);
       const plane = ctx.current?.plane;
-      return ray.intersectObjects(ctx.current?.pickables || [], false).find((h) => !plane || plane.distanceToPoint(h.point) >= -1e-6);
+      return ray.intersectObjects(list || [], false).find((h) => !plane || plane.distanceToPoint(h.point) >= -1e-6);
+    };
+    const handleAt = (e) => { cast(e); return ray.intersectObjects((ctx.current?.handles || []).filter((h) => h.visible), false)[0]?.object.userData.handle; };
+    const clearOverlay = () => { disposeAll(overlay); overlay.clear(); ctx.current?.redraw(); };
+    // 몸통 면 위의 점 → 어느 면인지 (둥근 모서리 부분이면 null)
+    const faceAt = (e) => {
+      const hit = hitAt(e, (ctx.current?.pickables || []).filter((o) => o.userData.tag === 'body'));
+      if (!hit) return null;
+      const b = cb.current.brief; const p = toModel(b, hit.point); const n = hit.face.normal;
+      const cands = [['top', n.y], ['bottom', -n.y], ['right', n.x], ['left', -n.x], ['front', n.z], ['back', -n.z]].sort((a, c) => c[1] - a[1]);
+      const face = cands[0][0];
+      if (b.shape !== 'cylinder' && cands[0][1] < 0.97) return null;
+      const fi = faceInfo(b, face);
+      if (b.shape !== 'cylinder' && Math.abs(p[fi.n] - fi.at) > 0.05) return null; // 속벽
+      return { face, at: { [fi.u]: p[fi.u], [fi.v]: p[fi.v] } };
+    };
+    const ghost = (e) => {
+      const { brief: b, placing: k, step: st } = cb.current; clearOverlay();
+      const at = faceAt(e); const f = at && presetPart(b, k, at.face, at.at, st);
+      if (!f) { cb.current.setInfo('놓을 수 있는 평평한 면 위로 가져가세요'); return null; }
+      const geo = f.protrude < 0 ? partSolid(b, f, 0, 0.3) : partGeometry(b, f);
+      overlay.add(new THREE.Mesh(geo, mats.get('Basic', { color: COLOR.sel, transparent: true, opacity: 0.65, depthTest: false })));
+      const fi = faceInfo(b, f.face);
+      cb.current.setInfo(`${FACE_LABEL[f.face]} · ${fi.u.toUpperCase()} ${r1(f[fi.u])} · ${fi.v.toUpperCase()} ${r1(f[fi.v])} mm — 클릭하면 놓습니다`);
+      return at;
+    };
+    const guideLines = (b, f, guides) => {
+      clearOverlay(); const fi = faceInfo(b, f.face); const size = { x: b.width, y: b.depth, z: b.height };
+      for (const g of guides) { const o = g.axis === fi.u ? fi.v : fi.u; const p = (v) => toThree(b, { [g.axis]: g.at, [o]: v, [fi.n]: fi.at + fi.out * 0.1 }); overlay.add(lineOf(mats, [p(0), p(size[o])], COLOR.guide)); }
+    };
+    const say = (b, f, changes) => {
+      const v = { ...f, ...Object.fromEntries(changes.filter((c) => c.key.startsWith(`${f.id}.`)).map((c) => [c.key.split('.')[1], c.value])) }; const fi = faceInfo(b, f.face); const size = { x: b.width, y: b.depth, z: b.height };
+      const one = (ax) => `${ax.toUpperCase()} ${r1(v[ax])} (끝까지 ${r1(v[ax])} / ${r1(size[ax] - v[ax])})`;
+      cb.current.setInfo(`${f.name} · ${one(fi.u)} · ${one(fi.v)} mm`);
     };
     let downAt = null;
     let drag = null;
+    const capture = (e) => { try { renderer.domElement.setPointerCapture?.(e.pointerId); } catch { /* 합성 이벤트 */ } };
     // 부모에서 먼저(capture) 받아야 부품을 잡았을 때 돌려 보기가 시작되지 않는다
     const down = (e) => {
       if (e.button !== 0 || !ctx.current?.group) return;
       downAt = { x: e.clientX, y: e.clientY };
+      if (cb.current.placing || cb.current.measuring) return; // 클릭은 놓을 때 처리, 끌면 돌려 보기
+      const b = cb.current.brief;
+      const handle = handleAt(e);
+      if (handle) {
+        orbit.enabled = false; capture(e); host.style.cursor = 'grabbing';
+        drag = { resize: handle, f: handle.f, changes: [], moved: false };
+        return;
+      }
       const hit = hitAt(e);
       const f = hit?.object.userData.feature;
       if (!f) return;
       orbit.enabled = false;
       const additive = e.shiftKey || e.ctrlKey || e.metaKey;
       cb.current.onSelect(f.id, additive);
-      const b = cb.current.brief;
       if (additive || cb.current.explode > 0) return; // 분해 중에는 고르기만
       const fi = faceInfo(b, f.face);
       const g = groupOf(b, f.id);
@@ -186,23 +156,44 @@ export default function ThreeView3D({ brief, selected, highlight = [], onSelect,
       if (!movable) return;
       const p0 = hit.point.clone();
       drag = { f, members: together ? members : null, plane: new THREE.Plane().setFromNormalAndCoplanarPoint(AXIS3[fi.n].clone(), p0), start: toModel(b, p0), changes: [], moved: false };
-      renderer.domElement.setPointerCapture?.(e.pointerId);
+      capture(e);
       host.style.cursor = 'grabbing';
     };
     const move = (e) => {
+      const { brief: b, step: st } = cb.current;
       if (!drag) {
-        if (downAt || !ctx.current?.group) return;
-        host.style.cursor = hitAt(e)?.object.userData.feature ? 'move' : 'grab';
+        if (!ctx.current?.group || e.target !== renderer.domElement) return;
+        if (cb.current.placing) { host.style.cursor = 'copy'; if (!downAt) ghost(e); return; }
+        if (downAt) return;
+        host.style.cursor = cb.current.measuring ? 'crosshair' : handleAt(e) ? 'nwse-resize' : hitAt(e)?.object.userData.feature ? 'move' : 'grab';
         return;
       }
       if (!drag.moved && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 3) return;
       drag.moved = true;
       cast(e);
+      if (drag.resize) {
+        // 손잡이 축 위에서 포인터와 가장 가까운 점까지의 거리 = 새 반지름·반폭·돌출
+        const { origin, dir, field, f } = drag.resize;
+        const w0 = ray.ray.origin.clone().sub(origin), d1 = ray.ray.direction, k = d1.dot(dir), den = 1 - k * k;
+        if (den < 1e-3) return; // 축을 정면으로 볼 때는 잴 수 없다
+        const t = (w0.dot(dir) - k * w0.dot(d1)) / den;
+        drag.changes = resizeFeature(b, f, field, field === 'protrude' ? t - drag.resize.gap : (t - drag.resize.gap) * 2, st);
+        const now = drag.changes.find((c) => c.key.endsWith(`.${field}`))?.value ?? f[field];
+        cb.current.setInfo(`${f.name} · ${field === 'protrude' ? (now < 0 ? `깊이 ${-now}` : `높이 ${now}`) : `${{ d: '지름', w: '가로', h: '세로' }[field]} ${now}`} mm`);
+        cb.current.onDrag(f.id, drag.changes);
+        return;
+      }
       const p = ray.ray.intersectPlane(drag.plane, new THREE.Vector3());
       if (!p) return;
-      const m = toModel(cb.current.brief, p);
+      const m = toModel(b, p);
       const delta = { x: m.x - drag.start.x, y: m.y - drag.start.y, z: m.z - drag.start.z };
-      drag.changes = drag.members ? moveGroup(cb.current.brief, drag.members, delta) : moveOnFace(cb.current.brief, drag.f, delta);
+      if (drag.members) drag.changes = moveGroup(b, drag.members, delta, st);
+      else {
+        const raw = moveOnFace(b, drag.f, delta, st);
+        const snap = e.altKey ? { changes: raw, guides: [] } : snapMove(b, drag.f, raw, Math.max(b.width, b.depth, b.height) * 0.012);
+        drag.changes = snap.changes; guideLines(b, drag.f, snap.guides);
+      }
+      say(b, drag.f, drag.changes);
       cb.current.onDrag(drag.f.id, drag.changes);
     };
     const up = (e) => {
@@ -210,51 +201,81 @@ export default function ThreeView3D({ brief, selected, highlight = [], onSelect,
       const clicked = downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 5;
       drag = null; downAt = null; orbit.enabled = true; host.style.cursor = '';
       if (d) {
+        clearOverlay(); cb.current.setInfo('');
         if (d.moved) {
-          const before = Object.fromEntries((d.members || [d.f]).flatMap((x) => ['x', 'y', 'z'].map((ax) => [`${x.id}.${ax}`, x[ax]])));
-          cb.current.onDrop(d.f.id, d.changes.filter((c) => c.value !== before[c.key]));
+          const src = Object.fromEntries((d.members || [d.f]).map((x) => [x.id, x]));
+          cb.current.onDrop(d.f.id, d.changes.filter((c) => { const [id, k] = c.key.split('.'); return c.value !== src[id]?.[k]; }));
         }
         return;
       }
       if (!clicked || !ctx.current?.group) return;
+      if (cb.current.placing) { const at = ghost(e); clearOverlay(); if (at) { cb.current.setInfo(''); cb.current.onPlace?.(cb.current.placing, at.face, at.at); } return; }
       const hit = hitAt(e);
+      if (cb.current.measuring) { if (hit) { const p = toModel(cb.current.brief, hit.point); cb.current.setPoints((l) => (l.length >= 2 ? [p] : [...l, p])); } return; }
       if (hit?.object.userData.feature) return; // 부품은 누를 때 이미 골랐다
       cb.current.onSelect(hit ? hit.object.userData.tag : '', e.shiftKey || e.ctrlKey || e.metaKey);
     };
+    const cancel = () => { if (drag?.moved) cb.current.onDrop(drag.f.id, []); drag = null; downAt = null; orbit.enabled = true; clearOverlay(); };
     host.addEventListener('pointerdown', down, true);
     host.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
 
     let raf;
-    const loop = () => { orbit.update(); renderer.render(scene, camera); raf = requestAnimationFrame(loop); };
+    const tmp = new THREE.Vector3();
+    let dirty = true; const redraw = () => { dirty = true; }; // 바뀐 때만 그린다 (가만히 있으면 쉬게)
+    orbit.addEventListener('change', redraw);
+    const loop = () => {
+      raf = requestAnimationFrame(loop);
+      if (!(orbit.update() || dirty)) return;
+      dirty = false;
+      // 손잡이는 화면에서 늘 같은 크기
+      for (const h of ctx.current?.handles || []) {
+        const far = tmp.subVectors(h.getWorldPosition(tmp), camera.position).length();
+        h.scale.setScalar(far * 0.0068);
+        h.visible = Math.abs(tmp.dot(h.userData.handle.dir) / far) < 0.94; // 축을 정면으로 보면 손잡이가 부품을 가리므로 숨긴다
+      }
+      renderer.render(scene, camera);
+    };
+    ctx.current = { renderer, scene, mats, camera, orbit, redraw, key, floor, overlay, clearOverlay, group: null, extra: null, pickables: [], handles: [], plane: null, fitKey: '', shellKey: '', shells: null };
     loop();
-    ctx.current = { renderer, scene, camera, orbit, group: null, pickables: [], plane: null, fitKey: '', shellKey: '', shells: null };
     return () => {
       cancelAnimationFrame(raf); ro.disconnect();
       host.removeEventListener('pointerdown', down, true);
       host.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
-      orbit.dispose();
+      window.removeEventListener('pointercancel', cancel);
+      orbit.dispose(); clearOverlay();
       const c = ctx.current;
-      if (c?.group) dispose(c.group, new Set());
+      if (c?.group) disposeAll(c.group);
+      if (c?.extra) disposeAll(c.extra);
       if (c?.shells) Object.values(c.shells).flatMap(shellParts).forEach((g) => g.dispose());
+      mats.dispose(); floor.geometry.dispose(); floor.material.dispose(); env.dispose();
       renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove();
       ctx.current = null;
     };
   }, []);
 
+  useEffect(() => { ctx.current?.renderer.setClearColor(dark ? BG.dark : BG.light); ctx.current?.redraw(); }, [dark]);
+  useEffect(() => { ctx.current?.clearOverlay(); setInfo(''); if (placing) { setMeasuring(false); setExplode(0); setSection(''); } }, [placing]);
+  useEffect(() => { if (!measuring) setPoints([]); }, [measuring]);
+
   const look = (view) => {
     const c = ctx.current;
     if (!c) return;
     const b = cb.current.brief;
+    const f = view === 'part' ? b.features.find((x) => x.id === selected) : null;
+    const target = f ? toThree(b, { ...f, [faceInfo(b, f.face).n]: faceInfo(b, f.face).at }) : new THREE.Vector3(0, b.height / 2, 0);
     const size = Math.max(b.width, b.depth, b.height);
-    const dist = size * 2.6;
-    const target = new THREE.Vector3(0, b.height / 2, 0);
-    const dir = { iso: [1, 0.8, 1.25], front: [0, 0, 1], top: [0, 1, 0.0001], right: [1, 0, 0], back: [-0.35, 0.3, -1] }[view];
-    c.camera.position.copy(target).add(new THREE.Vector3(...dir).normalize().multiplyScalar(dist));
+    // 화면 비율에 맞춰 꽉 차게
+    const rad = f ? Math.max(f.d, f.w, f.h, 4) * 1.6 + (Math.max(f.nu * f.pu, f.nv * f.pv) || 0) / 2 : Math.hypot(b.width, b.depth, b.height) / 2;
+    const dist = (rad / Math.sin((c.camera.fov * Math.PI) / 360)) / Math.min(1, c.camera.aspect) * (f ? 1 : 1.12);
+    const fi = f && faceInfo(b, f.face);
+    const dir = f ? AXIS3[fi.n].clone().multiplyScalar(fi.out).add(new THREE.Vector3(0.25, fi.n === 'z' ? 0 : 0.3, fi.n === 'z' ? 0.5 : 0)) : new THREE.Vector3(...{ iso: [1, 0.8, 1.25], front: [0, 0, 1], top: [0, 1, 0.0001], right: [1, 0, 0], back: [-0.35, 0.3, -1], bottom: [0.3, -1, 0.5] }[view]);
+    c.camera.position.copy(target).add(dir.normalize().multiplyScalar(dist));
     c.orbit.target.copy(target);
-    c.camera.near = size / 100; c.camera.far = size * 50; c.camera.updateProjectionMatrix();
-    c.orbit.update();
+    c.camera.near = size / 200; c.camera.far = size * 60; c.camera.updateProjectionMatrix();
+    c.orbit.update(); c.redraw();
   };
 
   // 치수표·고른 것·분해·단면이 바뀌면 장면을 다시 만든다 (몸통 모양 계산은 바뀐 때만)
@@ -263,8 +284,7 @@ export default function ThreeView3D({ brief, selected, highlight = [], onSelect,
     if (!c) return;
     const b = brief;
     const keep = new Set();
-    // 몸통: 몸통 치수·나누기·벽·파인 부품이 바뀐 때만 다시 파낸다
-    const shellKey = JSON.stringify([b.shape, b.width, b.depth, b.height, b.corner_r, b.split_z, b.wall, (b.features || []).filter((f) => f.protrude < 0).map((f) => [f.face, f.kind, f.x, f.y, f.z, f.d, f.w, f.h, f.protrude])]);
+    const shellKey = shellKeyOf(b);
     if (c.shellKey !== shellKey) {
       let shells = null;
       try { shells = shellGeometries(b); } catch { const geo = prism(b, 0, b.height); shells = { body: { geo, lines: [new THREE.EdgesGeometry(geo, 25)] } }; }
@@ -272,7 +292,7 @@ export default function ThreeView3D({ brief, selected, highlight = [], onSelect,
       c.shells = shells; c.shellKey = shellKey;
     }
     Object.values(c.shells).flatMap(shellParts).forEach((g) => keep.add(g));
-    if (c.group) { c.scene.remove(c.group); dispose(c.group, keep); }
+    if (c.group) { c.scene.remove(c.group); disposeAll(c.group, keep); }
 
     // 단면
     const size = { x: b.width, y: b.depth, z: b.height };
@@ -286,74 +306,141 @@ export default function ThreeView3D({ brief, selected, highlight = [], onSelect,
     const clip = plane ? [plane] : [];
     c.plane = plane;
 
+    const mats = c.mats; mats.begin();
     const hl = new Set([selected, ...highlight].filter(Boolean));
+    const off = new Set(hidden);
     const g = new THREE.Group();
-    const pickables = [];
+    const pickables = [], handles = [];
     const maxDim = Math.max(b.width, b.depth, b.height);
     const shellLift = { upper: explode * (b.height * 0.8 + 12), lower: 0, body: 0 };
     const featOut = explode * (maxDim * 0.1 + 6); // 부품은 자기 면에서 조금만 떨어지게 (화면 밖으로 나가지 않게)
     const bodyOn = hl.has('body');
     const shiftY = -(shellLift.upper + featOut) / 2;
     if (plane && section === 'z') plane.constant += shiftY; // 위아래 자르기는 내려 그린 만큼 같이
+    const xray = mode === 'xray', lined = mode !== 'smooth';
+    const line = (geo, on) => new THREE.LineSegments(geo, mats.get('LineBasic', { color: on ? COLOR.selEdge : dark && xray ? 0xadb5bd : COLOR.edge, transparent: true, opacity: on ? 1 : 0.55 }, clip));
 
-    for (const [name, { geo, lines }] of Object.entries(c.shells)) {
-      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: bodyOn ? COLOR.bodySel : COLOR.body, roughness: 0.7, metalness: 0.02, side: THREE.FrontSide, clippingPlanes: clip, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+    if (!off.has('body')) for (const [name, { geo, lines }] of Object.entries(c.shells)) {
+      const fin = { roughness: 0.62, metalness: 0, ...finishOf(b.finish), ...(xray ? { transparent: true, opacity: 0.22, depthWrite: false } : {}) };
+      const m = new THREE.Mesh(geo, mats.get('Physical', { color: bodyOn ? COLOR.bodySel : b.color || COLOR.body, ...fin, side: xray ? THREE.DoubleSide : THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }, clip));
+      m.castShadow = !xray; m.receiveShadow = !xray;
       // 잘린 면: 몸통 안쪽(뒷면)을 붉게 칠해 단면처럼 보이게
-      m.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: COLOR.cap, side: THREE.BackSide, clippingPlanes: clip })));
-      for (const ln of lines) m.add(new THREE.LineSegments(ln, new THREE.LineBasicMaterial({ color: bodyOn ? COLOR.selEdge : COLOR.edge, clippingPlanes: clip })));
+      if (plane) m.add(new THREE.Mesh(geo, mats.get('Basic', { color: COLOR.cap, side: THREE.BackSide }, clip)));
+      if (lined || bodyOn) for (const ln of lines) m.add(line(ln, bodyOn));
       m.position.y = shellLift[name] || 0;
       m.userData = { tag: 'body', shell: name };
       g.add(m); pickables.push(m);
     }
 
     for (const f of b.features || []) {
+      if (off.has(f.id)) continue;
       const fi = faceInfo(b, f.face);
       const on = hl.has(f.id);
-      const lift = new THREE.Vector3(0, shellLift[shellOf(b, f)] || 0, 0);
-      const outward = AXIS3[fi.n].clone().multiplyScalar(fi.out * featOut);
+      const outward = AXIS3[fi.n].clone().multiplyScalar(fi.out);
+      const move = new THREE.Vector3(0, shellLift[shellOf(b, f)] || 0, 0).add(f.protrude < 0 ? new THREE.Vector3() : outward.clone().multiplyScalar(featOut));
+      const color = f.color || partColor[f.type] || partColor.other;
       let mesh;
       if (f.protrude < 0) {
         // 파인 곳은 몸통에서 이미 파냈다 — 고르기용 투명 덩어리 (고르면 파랗게)
-        const depth = -f.protrude;
-        mesh = new THREE.Mesh(featureGeometry(f, fi, depth), new THREE.MeshBasicMaterial({ color: COLOR.sel, transparent: true, opacity: on ? 0.45 : 0, depthWrite: false, clippingPlanes: clip }));
-        mesh.position.copy(featureCentre(b, f, fi, -depth / 2)).add(lift);
+        mesh = new THREE.Mesh(partSolid(b, f, f.protrude, 0.02), mats.get('Basic', { color: COLOR.sel, transparent: true, opacity: on ? 0.45 : 0, depthWrite: false }, clip));
+      } else if (f.type === 'mark') {
+        mesh = new THREE.Mesh(partSolid(b, f, 0, Math.max(0.02, f.protrude)), mats.get('Standard', { color: on ? COLOR.sel : f.protrude > 0 ? b.color || COLOR.body : color, transparent: true, opacity: on ? 0.4 : f.protrude > 0 ? 1 : 0, depthWrite: f.protrude > 0 }, clip));
+        mesh.add(markMesh(b, f, mats, clip));
       } else {
-        const flush = f.protrude === 0;
-        const t = flush ? 0.15 : f.protrude;
-        let geo;
-        if (f.type === 'led' && f.kind === 'round') {
-          // LED: 면에서 볼록한 렌즈 (돌출이 없으면 낮은 렌즈)
-          const hgt = Math.max(t, f.d * 0.15);
-          geo = new THREE.SphereGeometry(f.d / 2, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, hgt / (f.d / 2), 1).translate(0, -t / 2, 0);
-          geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), AXIS3[fi.n].clone().multiplyScalar(fi.out)));
-        } else geo = featureGeometry(f, fi, t);
-        const look2 = TYPE_LOOK[f.type] || TYPE_LOOK.other;
-        mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-          color: on ? COLOR.sel : look2.color, emissive: on ? 0x000000 : look2.emissive || 0x000000, emissiveIntensity: 0.6,
-          roughness: look2.roughness ?? 0.55, metalness: look2.metalness ?? 0.05, transparent: !!look2.opacity, opacity: look2.opacity ?? 1, clippingPlanes: clip, side: THREE.DoubleSide,
-        }));
-        mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), new THREE.LineBasicMaterial({ color: on ? COLOR.selEdge : COLOR.edge, clippingPlanes: clip })));
-        mesh.position.copy(featureCentre(b, f, fi, t / 2)).add(lift).add(outward);
+        const geo = partGeometry(b, f);
+        const fin = f.finish ? finishOf(f.finish) : { led: { roughness: 0.15, transparent: true, opacity: 0.88 }, window: finishOf('gloss'), foot: finishOf('rubber'), touch: finishOf('gloss') }[f.type] || { roughness: 0.5 };
+        mesh = new THREE.Mesh(geo, mats.get('Physical', { color: on ? COLOR.sel : color, ...fin, emissive: f.type === 'led' && !on ? color : 0x000000, emissiveIntensity: 0.7 }, clip));
+        mesh.castShadow = true;
+        if (lined || on) mesh.add(line(new THREE.EdgesGeometry(geo, 30), on));
       }
+      if (!on || f.protrude < 0) for (const d of partDecor(b, f)) mesh.add(new THREE.Mesh(d.geo, mats.get('Standard', { color: d.color === 'part' ? color : d.color, emissive: d.emissive || 0, emissiveIntensity: 0.5, roughness: d.metal ? 0.35 : 0.6, metalness: d.metal ? 0.8 : 0, transparent: d.opacity != null, opacity: d.opacity ?? 1, polygonOffset: true, polygonOffsetFactor: -1 }, clip)));
+      mesh.position.copy(move);
       mesh.userData = { tag: f.id, feature: f };
       g.add(mesh); pickables.push(mesh);
+
+      // 고른 부품 하나: 크기·높이 손잡이
+      if (f.id === selected && hl.size === 1 && copiesOf(f) === 1 && explode === 0 && !section && !placing && !measuring) {
+        const origin = toThree(b, { x: f.x, y: f.y, z: f.z, [fi.n]: fi.at });
+        const gap = maxDim * 0.012;
+        const add = (field, dir, reach, off2, tint) => {
+          const h = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), mats.get('Basic', { color: tint, depthTest: false, transparent: true, toneMapped: false })); h.renderOrder = 30;
+          const start = origin.clone().add(off2);
+          h.position.copy(start).addScaledVector(dir, reach + gap);
+          h.userData = { handle: { field, dir, f, gap, origin: start.clone().add(new THREE.Vector3(0, shiftY, 0)) } };
+          h.add(new THREE.Mesh(new THREE.SphereGeometry(1.35, 16, 12), mats.get('Basic', { color: 0x1864ab, side: THREE.BackSide, depthTest: false, transparent: true, toneMapped: false }))); h.children[0].renderOrder = 29;
+          g.add(h); handles.push(h);
+        };
+        const lift = outward.clone().multiplyScalar(Math.max(0, f.protrude));
+        if (f.kind === 'round') add('d', AXIS3[fi.u], f.d / 2, lift, 0xffffff);
+        else { add('w', AXIS3[fi.u], f.w / 2, lift, 0xffffff); add('h', AXIS3[fi.v], f.h / 2, lift, 0xffffff); }
+        add('protrude', outward, f.protrude, new THREE.Vector3(), 0x51cf66);
+      }
     }
     g.position.y = shiftY; // 분해해도 화면 가운데에 머물게
-    c.scene.add(g);
-    c.group = g; c.pickables = pickables;
+    c.scene.add(g); c.redraw();
+    c.group = g; c.pickables = pickables; c.handles = handles;
+    // 그림자 바닥·빛
+    const foot = Math.max(0, ...(b.features || []).filter((f) => f.face === 'bottom').map((f) => f.protrude));
+    c.floor.position.y = shiftY - foot - 0.05 - (explode > 0 ? featOut : 0); c.floor.scale.setScalar(maxDim * 6); c.floor.visible = !section;
+    c.key.position.set(-maxDim * 1.1, maxDim * 2.4, maxDim * 1.3); c.key.target.position.set(0, b.height / 2, 0);
+    const sc = c.key.shadow.camera; const reach = maxDim * 1.6 + shellLift.upper; Object.assign(sc, { left: -reach, right: reach, top: reach, bottom: -reach, near: maxDim * 0.1, far: maxDim * 7 + shellLift.upper }); sc.updateProjectionMatrix();
     const fitKey = `${b.width}|${b.depth}|${b.height}|${b.shape}`;
     if (c.fitKey !== fitKey) { c.fitKey = fitKey; look('iso'); }
-  }, [brief, selected, highlight, explode, section, cut]);
+  }, [brief, selected, highlight, hidden, explode, section, cut, mode, dark, placing, measuring]);
+
+  // 치수 글자 · 두 점 재기
+  useEffect(() => {
+    const c = ctx.current;
+    if (!c) return;
+    if (c.extra) { c.scene.remove(c.extra); disposeAll(c.extra); }
+    const mats = c.mats, b = brief, g = new THREE.Group(), gap = Math.max(b.width, b.depth, b.height) * 0.07 + 2;
+    const P = (x, y, z) => toThree(b, { x, y, z });
+    const dim = (a, z, side, text) => { const p = a.clone().add(side), q = z.clone().add(side); g.add(lineOf(mats, [p, q, a, p.clone().add(side.clone().multiplyScalar(0.15)), z, q.clone().add(side.clone().multiplyScalar(0.15))], COLOR.dim)); const s = label(mats, text); s.position.copy(p).add(q).multiplyScalar(0.5); g.add(s); };
+    if (dims && explode === 0 && !measuring) {
+      dim(P(0, 0, 0), P(b.width, 0, 0), new THREE.Vector3(0, 0, gap), `${b.shape === 'cylinder' ? 'Ø' : ''}${b.width}`);
+      if (b.shape !== 'cylinder') dim(P(b.width, 0, 0), P(b.width, b.depth, 0), new THREE.Vector3(gap, 0, 0), `${b.depth}`);
+      dim(P(0, 0, 0), P(0, 0, b.height), new THREE.Vector3(-gap * 0.8, 0, gap * 0.3), `${b.height}`);
+      const f = highlight.length <= 1 && b.features.find((x) => x.id === selected);
+      if (f) {
+        // 고른 부품: 왼쪽·아래(앞) 끝에서 중심까지
+        const fi = faceInfo(b, f.face); const h = fi.at + fi.out * (Math.max(0, f.protrude) + 0.2);
+        const at = (o) => toThree(b, { x: f.x, y: f.y, z: f.z, [fi.n]: h, ...o });
+        for (const ax of [fi.u, fi.v]) { const a = at({ [ax]: 0 }), z = at({}); g.add(lineOf(mats, [a, z], COLOR.guide, true)); const s = label(mats, `${ax.toUpperCase()} ${r1(f[ax])}`, '#c92a2a'); s.position.copy(a).add(z).multiplyScalar(0.5); g.add(s); }
+      }
+    }
+    points.forEach((p) => { const s = label(mats, '+', '#c92a2a'); s.position.copy(toThree(b, p)); s.scale.set(0.014, 0.014, 1); g.add(s); });
+    if (points.length === 2) { const [p, q] = points.map((x) => toThree(b, x)); g.add(lineOf(mats, [p, q], COLOR.guide)); const s = label(mats, `${r1(p.distanceTo(q))} mm`, '#c92a2a'); s.position.copy(p).add(q).multiplyScalar(0.5); g.add(s); }
+    c.scene.add(g); c.extra = g; mats.trim(); c.redraw();
+  }, [brief, selected, highlight, dims, explode, measuring, points]);
+
+  const fileName = (ext) => `${(brief.title || '3D').replace(/[\\/:*?"<>|]/g, '_')}.${ext}`;
+  const saveBlob = (blob, ext) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName(ext); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+  const doExport = async (kind) => {
+    try {
+      if (kind === 'png') { const c = ctx.current; const vis = c.handles.map((h) => h.visible); c.handles.forEach((h) => { h.visible = false; }); c.renderer.render(c.scene, c.camera); c.renderer.domElement.toBlob((blob) => { if (blob) saveBlob(blob, 'png'); }); c.handles.forEach((h, i) => { h.visible = vis[i]; }); c.redraw(); return; }
+      saveBlob(await exportModel(brief, kind), kind);
+    } catch (e) { toast({ title: '파일을 만들지 못했습니다', description: String(e?.message || e), variant: 'destructive' }); }
+  };
 
   const split = brief.split_z > 0;
+  const hint = placing ? `${PART_PRESETS[placing]?.label}: 놓을 면을 클릭하세요 (Esc = 그만)` : measuring ? (points.length === 1 ? '둘째 점을 클릭하세요' : '잴 두 점을 차례로 클릭하세요') : explode > 0 ? '분해 중에는 고르기만 됩니다 (옮기려면 분해 0)' : selected && selected !== 'body' ? '끌기 = 옮기기 · 흰 점 = 크기 · 초록 점 = 높이/깊이 · Alt = 자석 끄기' : '부품 클릭 = 고르기 (Shift = 여러 개) · 빈 곳 끌기 = 돌려 보기';
+  const on = 'ring-2 ring-primary';
   return (
     <div className="relative">
-      <div className="absolute left-2 top-2 z-10 flex flex-wrap items-center gap-1.5">
-        {VIEWS.map(([k, label]) => <Button key={k} type="button" size="sm" variant="secondary" onClick={() => look(k)}>{k === 'iso' && <Box className="h-3.5 w-3.5" />}{label}</Button>)}
-        <span className="flex items-center gap-1 rounded-md bg-black/60 px-2 py-1 text-micro text-white/85"><MousePointer2 className="h-3.5 w-3.5" />{explode > 0 ? '분해 중에는 고르기만 됩니다 (옮기려면 분해 0)' : '부품 클릭 = 고르기 (Shift = 여러 개) · 끌기 = 면 위에서 옮기기 · 빈 곳 끌기 = 돌려 보기'}</span>
+      <div className="pointer-events-none absolute left-2 right-2 top-2 z-10 flex flex-wrap items-center gap-1.5 [&>*]:pointer-events-auto">
+        {VIEWS.map(([k, l]) => <Button key={k} type="button" size="sm" variant="secondary" className="h-7 px-2" onClick={() => look(k)}>{k === 'iso' && <Box className="h-3.5 w-3.5" />}{l}</Button>)}
+        <Button type="button" size="sm" variant="secondary" className="h-7 px-2" disabled={!selected || selected === 'body'} onClick={() => look('part')}><Focus className="h-3.5 w-3.5" />고른 것 크게</Button>
+        <Button type="button" size="sm" variant="secondary" className={`h-7 px-2 ${dims ? on : ''}`} aria-pressed={dims} onClick={() => setDims(!dims)}>치수</Button>
+        <Button type="button" size="sm" variant="secondary" className={`h-7 px-2 ${measuring ? on : ''}`} aria-pressed={measuring} onClick={() => { if (placing) onPlaceEnd?.(); setMeasuring(!measuring); }}><Ruler className="h-3.5 w-3.5" />두 점 재기</Button>
+        <select value={mode} onChange={(e) => setMode(e.target.value)} className="h-7 rounded-md border bg-secondary px-1.5 text-caption text-secondary-foreground" aria-label="3D 보기 방식">{MODES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        <Button type="button" size="icon" variant="secondary" className="h-7 w-7" onClick={() => setDark(!dark)} aria-label="배경 밝기 바꾸기" title="배경 밝기 바꾸기"><Sun className="h-3.5 w-3.5" /></Button>
+        <Button type="button" size="icon" variant="secondary" className="h-7 w-7" onClick={() => doExport('png')} aria-label="그림으로 저장" title="그림(PNG)으로 저장"><Camera className="h-3.5 w-3.5" /></Button>
+        <Button type="button" size="sm" variant="secondary" className="h-7 px-2" onClick={() => doExport('stl')} title="3D 프린트·확인용 (mm)"><Download className="h-3.5 w-3.5" />STL</Button>
+        <Button type="button" size="sm" variant="secondary" className="h-7 px-2" onClick={() => doExport('glb')} title="색이 들어간 3D 파일"><Download className="h-3.5 w-3.5" />GLB</Button>
+        <span className="flex basis-full items-center gap-1"><span className="flex items-center gap-1 rounded-md bg-black/65 px-2 py-1 text-micro text-white" aria-live="polite"><MousePointer2 className="h-3.5 w-3.5" />{info || hint}</span></span>
       </div>
-      <div ref={hostRef} className="h-[460px] w-full overflow-hidden rounded-lg" role="img" aria-label="3D 편집 화면" data-testid="three-view-3d" />
-      <div className="absolute bottom-2 left-2 right-2 z-10 flex flex-wrap items-center gap-3 rounded-md bg-black/60 px-3 py-2 text-micro text-white/90">
+      <div ref={hostRef} className={`${heightClass} w-full overflow-hidden rounded-lg border`} role="img" aria-label="3D 편집 화면" data-testid="three-view-3d" />
+      <div className="absolute bottom-2 left-2 right-2 z-10 flex flex-wrap items-center gap-3 rounded-md bg-black/65 px-3 py-2 text-micro text-white">
         <label className="flex items-center gap-1.5"><Move3d className="h-3.5 w-3.5" />분해
           <input type="range" min="0" max="100" value={Math.round(explode * 100)} onChange={(e) => setExplode(Number(e.target.value) / 100)} className="w-28 accent-primary" aria-label="분해 정도" />
           <span className="w-8 tabular-nums">{Math.round(explode * 100)}%</span></label>
@@ -364,7 +451,7 @@ export default function ThreeView3D({ brief, selected, highlight = [], onSelect,
         {section && <label className="flex items-center gap-1.5">자르는 위치
           <input type="range" min="1" max="99" value={cut} onChange={(e) => setCut(Number(e.target.value))} className="w-28 accent-primary" aria-label="자르는 위치" />
           <span className="tabular-nums">{Math.round(({ x: brief.width, y: brief.depth, z: brief.height }[section] * cut) / 10) / 10} mm</span></label>}
-        <span className="text-white/60">{split ? `상판·하판: 높이 ${brief.split_z}` : '통짜 몸통'}{brief.wall > 0 ? ` · 벽 ${brief.wall} mm` : ' · 속이 꽉 찬 몸통'}{section ? ' · 붉은 면 = 잘린 면' : ''}</span>
+        <span className="text-white/70">{split ? `상판·하판: 높이 ${brief.split_z}` : '통짜 몸통'}{brief.wall > 0 ? ` · 벽 ${brief.wall} mm` : ' · 속이 꽉 찬 몸통'}{section ? ' · 붉은 면 = 잘린 면' : ''}</span>
       </div>
     </div>
   );

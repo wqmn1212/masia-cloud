@@ -2,13 +2,14 @@ export const translations = {
   ko: {
     // Sidebar sections
     'nav.hq': '본사 관리', 'nav.agent': '에이전트', 'nav.client': '고객사',
-    'nav.g.daily': '자주 쓰는 메뉴', 'nav.g.sales': '영업·견적', 'nav.g.project': '프로젝트', 'nav.g.dev': '개발 도구', 'nav.g.quality': '품질·양산', 'nav.g.finance': '정산·재무', 'nav.g.settings': '설정·도움말',
+    'nav.g.daily': '매일', 'nav.g.sales': '영업', 'nav.g.dev': '개발', 'nav.g.quality': '생산·품질', 'nav.g.finance': '돈', 'nav.g.docs': '자료', 'nav.g.settings': '설정',
+    'nav.m.today': '오늘', 'nav.m.board': '업무 보드', 'nav.m.leads': '문의·영업', 'nav.m.quotes': '견적', 'nav.m.contracts': '계약', 'nav.m.promo': '홍보', 'nav.m.draw': '도면·3D 만들기', 'nav.m.review': '도면 검토', 'nav.m.circuit': '회로·기판', 'nav.m.archive': '도면 자료실', 'nav.m.factory': '공장', 'nav.m.serial': '시리얼·AS', 'nav.m.money': '정산·회계', 'nav.m.team': '팀·권한', 'nav.m.help': '도움말',
     'nav.dashboard': '대시보드', 'nav.quotations': '견적 관리', 'nav.taskboard': '소싱 칸반 보드',
     'nav.settlement': '정산 대시보드', 'nav.accounting': '회계 정산', 'nav.knowledge': '지식 베이스', 'nav.factories': '공장 관리',
     'nav.agentquotes': '견적 업로드', 'nav.requirements': '요구사항 트래커', 'nav.clients': '고객사 관리',
     'nav.processBoard': '공정 현황판', 'nav.timeline': '생산 타임라인', 'nav.serials': '시리얼 조회', 'nav.asrequests': 'AS 접수',
     'nav.myWork': '내 업무', 'nav.userGuide': '이용 가이드', 'nav.leads': '문의 접수', 'nav.sales': '영업 파이프라인', 'nav.outreach': '콜드메일 자동화', 'nav.marketing': '마케팅', 'nav.marketingPerf': '마케팅 성과', 'nav.chinaHolidays': '중국 휴무', 'nav.portfolio': '포트폴리오 관리', 'nav.contracts': '계약서 관리', 'nav.decisions': '결정 기록', 'nav.groups': '프로젝트 그룹',
-    'nav.bom': 'STEP 도면 분석', 'nav.moldReview': '금형 사전 검토', 'nav.prototypes': '시제품 개발', 'nav.quickCad': '바로 설계', 'nav.cad2d': '2D CAD 도면함', 'nav.circuitLab': '회로 시뮬레이터', 'nav.pcbStudio': 'PCB 아트웍', 'nav.agreements': '월 계약 관리', 'nav.logisticsRates': '물류비 요율', 'nav.artcraft': 'ArtCraft', 'nav.financial': '재무 리포트', 'nav.assistant': 'AI 업무 비서', 'nav.files': '파일 센터',
+    'nav.bom': 'STEP 도면 분석', 'nav.moldReview': '금형 사전 검토', 'nav.prototypes': '시제품 개발', 'nav.quickCad': '도면·3D 만들기', 'nav.cad2d': '2D CAD 도면함', 'nav.circuitLab': '회로 시뮬레이터', 'nav.pcbStudio': 'PCB 아트웍', 'nav.agreements': '월 계약 관리', 'nav.logisticsRates': '물류비 요율', 'nav.artcraft': 'ArtCraft', 'nav.financial': '재무 리포트', 'nav.assistant': 'AI 업무 비서', 'nav.files': '파일 센터',
     'nav.serviceGuide': '서비스 사용 가이드',
     'brand.name': '이지스 클라우드',
     // TopBar
@@ -210,13 +211,14 @@ export const translations = {
   zh: {
     // Sidebar sections
     'nav.hq': '总部管理', 'nav.agent': '代理商', 'nav.client': '客户',
-    'nav.g.daily': '常用菜单', 'nav.g.sales': '销售·报价', 'nav.g.project': '项目', 'nav.g.dev': '开发工具', 'nav.g.quality': '质量·量产', 'nav.g.finance': '结算·财务', 'nav.g.settings': '设置·帮助',
+    'nav.g.daily': '每日', 'nav.g.sales': '销售', 'nav.g.dev': '开发', 'nav.g.quality': '生产·质量', 'nav.g.finance': '财务', 'nav.g.docs': '资料', 'nav.g.settings': '设置',
+    'nav.m.today': '今天', 'nav.m.board': '业务看板', 'nav.m.leads': '咨询·销售', 'nav.m.quotes': '报价', 'nav.m.contracts': '合同', 'nav.m.promo': '宣传', 'nav.m.draw': '制作图纸·3D', 'nav.m.review': '图纸审查', 'nav.m.circuit': '电路·PCB', 'nav.m.archive': '图纸资料室', 'nav.m.factory': '工厂', 'nav.m.serial': '序列号·售后', 'nav.m.money': '结算·会计', 'nav.m.team': '团队·权限', 'nav.m.help': '帮助',
     'nav.dashboard': '仪表盘', 'nav.quotations': '报价管理', 'nav.taskboard': '采购看板',
     'nav.settlement': '结算概览', 'nav.accounting': '会计结算', 'nav.knowledge': '知识库', 'nav.factories': '工厂管理',
     'nav.agentquotes': '上传报价', 'nav.requirements': '需求跟踪', 'nav.clients': '客户管理',
     'nav.processBoard': '工序看板', 'nav.timeline': '生产时间轴', 'nav.serials': '序列号查询', 'nav.asrequests': '售后申请',
     'nav.myWork': '我的工作', 'nav.userGuide': '使用指南', 'nav.leads': '咨询受理', 'nav.sales': '销售管道', 'nav.outreach': '开发信自动化', 'nav.marketing': '营销', 'nav.marketingPerf': '营销成效', 'nav.chinaHolidays': '中国假期', 'nav.portfolio': '案例管理', 'nav.contracts': '合同管理', 'nav.decisions': '决策记录', 'nav.groups': '项目分组',
-    'nav.bom': 'STEP图纸分析', 'nav.moldReview': '模具预审', 'nav.prototypes': '样机开发', 'nav.quickCad': '快速设计', 'nav.cad2d': '2D CAD 图纸库', 'nav.circuitLab': '电路仿真', 'nav.pcbStudio': 'PCB布线图', 'nav.agreements': '月度合同管理', 'nav.logisticsRates': '物流费率', 'nav.artcraft': 'ArtCraft', 'nav.financial': '财务报告', 'nav.assistant': 'AI工作助手', 'nav.files': '文件中心',
+    'nav.bom': 'STEP图纸分析', 'nav.moldReview': '模具预审', 'nav.prototypes': '样机开发', 'nav.quickCad': '制作图纸·3D', 'nav.cad2d': '2D CAD 图纸库', 'nav.circuitLab': '电路仿真', 'nav.pcbStudio': 'PCB布线图', 'nav.agreements': '月度合同管理', 'nav.logisticsRates': '物流费率', 'nav.artcraft': 'ArtCraft', 'nav.financial': '财务报告', 'nav.assistant': 'AI工作助手', 'nav.files': '文件中心',
     'nav.serviceGuide': '服务使用指南',
     'brand.name': 'AEGIS 云平台',
     // TopBar

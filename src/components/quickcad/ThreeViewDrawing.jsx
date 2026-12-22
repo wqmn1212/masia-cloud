@@ -11,7 +11,8 @@ import parseDxf from '@/components/cad2d/dxf';
 import ThreeViewEditor from './ThreeViewEditor';
 const ThreeView3D = React.lazy(() => import('./ThreeView3D')); // three.js 는 3D 탭을 열 때만 불러온다
 import WorkHistory from './WorkHistory';
-import { produce, setValue, editKeys, keyLabel, setFeatureMeta, describeChanges, changeLine, PART_TYPES, PART_TYPE_LABEL, groupOf, groupFeatures, ungroup, renameGroup, mergeFeatures, splitFeature } from '../../../base44/shared/threeView.ts';
+import { PartToolbar, PartActions, LookPicker, PartList } from './PartTools';
+import { produce, setValue, editKeys, keyLabel, setFeatureMeta, describeChanges, changeLine, PART_TYPES, PART_TYPE_LABEL, groupOf, groupFeatures, ungroup, renameGroup, mergeFeatures, splitFeature, requiredKeys, addPart, duplicateFeatures, mirrorFeatures, removeFeatures, alignFeatures, moveOnFace, moveGroup, faceInfo, cleanBrief } from '../../../base44/shared/threeView.ts';
 
 // 채팅 도면 — 제품 외형 3면도 (서버: chatDrawing · base44/shared/threeView.ts)
 // AI 는 치수표만 정리하고, 도면 좌표·검사·DXF 는 코드가 만든다. 모르는 치수가 있으면 그리지 않는다.
@@ -32,18 +33,6 @@ const SCREEN = '화면에서 수정';
 const newWorkId = () => `w_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 const applyChanges = (b, changes) => ({ ...b, features: b.features.map((f) => { const own = changes.filter((c) => c.key.startsWith(`${f.id}.`)); return own.length ? { ...f, ...Object.fromEntries(own.map((c) => [c.key.split('.')[1], c.value])) } : f; }) });
 
-// 그리는 데 꼭 필요한 값 (서버 threeView.ts requiredKeys · keyLabel 과 같다) — 치수표에 없으면 '모름' 줄로 보여 준다
-const FACE_AXES = { top: ['x', 'y'], bottom: ['x', 'y'], front: ['x', 'z'], back: ['x', 'z'], left: ['y', 'z'], right: ['y', 'z'] };
-const PART = { x: 'X 위치', y: 'Y 위치', z: 'Z 위치', d: '지름', w: '가로', h: '세로', protrude: '돌출(+)/깊이(−)' };
-function requiredRows(b) {
-  const rows = [['width', b.shape === 'cylinder' ? '지름' : '폭'], ['height', '높이']];
-  if (b.shape === 'box') rows.push(['depth', '깊이'], ['corner_r', '모서리 R']);
-  if (b.split_z > 0) rows.push(['split_z', '상·하판 나누는 높이']);
-  if (b.wall > 0) rows.push(['wall', '벽 두께']);
-  for (const f of b.features || []) for (const k of [...FACE_AXES[f.face], ...(f.kind === 'round' ? ['d'] : ['w', 'h']), 'protrude']) rows.push([`${f.id}.${k}`, `${f.name} ${PART[k]}`]);
-  return rows;
-}
-
 // 편집 화면이 그리다 실패해도(치수가 아직 맞지 않을 때) 페이지 전체가 멈추지 않게
 class EditorBoundary extends React.Component {
   constructor(props) { super(props); this.state = { failed: false }; }
@@ -54,7 +43,7 @@ class EditorBoundary extends React.Component {
 const EditorSafe = (props) => <EditorBoundary brief={props.brief}><ThreeViewEditor {...props} /></EditorBoundary>;
 const View3DSafe = (props) => (
   <EditorBoundary brief={props.brief}>
-    <React.Suspense fallback={<p className="flex h-[460px] items-center justify-center gap-1.5 rounded-lg border text-caption text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />3D 화면을 여는 중…</p>}>
+    <React.Suspense fallback={<p className="flex h-[560px] items-center justify-center gap-1.5 rounded-lg border text-caption text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />3D 화면을 여는 중…</p>}>
       <ThreeView3D {...props} />
     </React.Suspense>
   </EditorBoundary>
@@ -73,6 +62,13 @@ export default function ThreeViewDrawing() {
   const [picked, setPicked] = useState([]); // Shift·Ctrl 로 여러 개 고른 부품
   const [groupName, setGroupName] = useState('');
   const [viewMode, setViewMode] = useState('edit');
+  const [placing, setPlacing] = useState(''); // 3D 에서 놓을 부품 (PART_PRESETS 키)
+  const [step, setStep] = useState(0.5);
+  const [hidden, setHidden] = useState([]); // 3D 에서 잠깐 숨긴 것 (저장하지 않음)
+  const [full, setFull] = useState(false);
+  const past = useRef([]), future = useRef([]); // 되돌리기 · 다시 하기 (이 화면 안에서만)
+  const [, redraw] = useState(0);
+  const nudge = useRef({ at: 0, timer: null, run: null });
   const [busy, setBusy] = useState('');
   const [base, setBase] = useState(null);
   const [changeNote, setChangeNote] = useState('');
@@ -82,6 +78,7 @@ export default function ThreeViewDrawing() {
   const [cards, setCards] = useState([]);
   const [saved, setSaved] = useState([]);
   const endRef = useRef(null);
+  const workArea = useRef(null);
   // 작업 기록
   const [logs, setLogs] = useState([]);
   const [works, setWorks] = useState([]);
@@ -100,6 +97,7 @@ export default function ThreeViewDrawing() {
   // 기록 한 줄: 바뀐 게 없으면 남기지 않는다 (시작·되돌림·채팅은 항상). 순서대로 보낸다.
   const record = (kind, next, reg, msgs, { said = '', summary = '', restored_seq = null, force = false } = {}) => {
     if (!next) return;
+    clearTimeout(nudge.current.timer); nudge.current.run = null; // 이 기록에 앞의 잔 움직임까지 들어간다
     const diff = describeChanges(lastLogged.current, next);
     if (!force && !diff.changes.length && !diff.added.length && !diff.removed.length) return;
     if (!workRef.current) workRef.current = newWorkId();
@@ -112,6 +110,27 @@ export default function ThreeViewDrawing() {
       .catch(() => setLogState('failed'));
   };
 
+  // 상태 바꾸기는 모두 여기로: 앞 상태를 쌓아 두고 되돌릴 수 있게 한다
+  const remember = () => { if (brief) { past.current = [...past.current.slice(-79), { brief, register }]; } future.current = []; redraw((n) => n + 1); };
+  const commit = (nb, reg, kind, opts) => { remember(); setBrief(nb); setRegister(reg); changed(); record(kind, nb, reg, messages, opts); };
+  const travel = (from, to, summary) => {
+    const st = from.current[from.current.length - 1];
+    if (!st || busy) return;
+    flush();
+    from.current = from.current.slice(0, -1); to.current = [...to.current, { brief, register }];
+    setBrief(st.brief); setRegister(st.register); setDraft(null); changed(); nudge.current.at = 0;
+    const alive = (id) => id === 'body' || st.brief.features.some((f) => f.id === id);
+    setPicked((p) => p.filter(alive)); if (selected && !alive(selected)) setSelected('');
+    record('screen', st.brief, st.register, messages, { summary });
+    redraw((n) => n + 1);
+  };
+  const undo = () => travel(past, future, '되돌리기');
+  const redo = () => travel(future, past, '다시 하기');
+  // 화살표로 잘게 옮긴 것은 손을 멈춘 뒤 한 줄로 남긴다
+  const flush = () => { clearTimeout(nudge.current.timer); const run = nudge.current.run; nudge.current.run = null; run?.(); };
+  const flushRef = useRef(flush); flushRef.current = flush;
+  useEffect(() => () => flushRef.current(), []);
+
   useEffect(() => {
     loadSaved(); loadWorks();
     base44.entities.ProtoProject.list('-updated_date', 60).then(setProjects).catch(() => {});
@@ -122,7 +141,7 @@ export default function ThreeViewDrawing() {
   const rows = useMemo(() => {
     if (!brief) return [];
     const have = new Map(register.map((r) => [r.key, r]));
-    const need = requiredRows(brief).map(([key, label]) => have.get(key) || { key, label, value: null, status: 'unknown', source: '치수표에 없음', formula: '' });
+    const need = requiredKeys(brief).map((key) => have.get(key) || { key, label: keyLabel(brief, key), value: null, status: 'unknown', source: '치수표에 없음', formula: '' });
     const needKeys = new Set(need.map((r) => r.key));
     return [...need, ...register.filter((r) => !needKeys.has(r.key))].sort((a, b) => Number(b.status === 'unknown') - Number(a.status === 'unknown'));
   }, [brief, register]);
@@ -166,7 +185,8 @@ export default function ThreeViewDrawing() {
     setMessages(next); setText(''); setBusy('chat'); changed();
     try {
       const res = await call({ action: 'chat', messages: next, brief, register });
-      setBrief(res.brief); setRegister(res.register); setQuestion(res.question); setUnsupported(res.unsupported); setErrors(res.errors || []);
+      res.brief = cleanBrief(res.brief);
+      remember(); setBrief(res.brief); setRegister(res.register); setQuestion(res.question); setUnsupported(res.unsupported); setErrors(res.errors || []);
       const reply = [res.reply, res.question && `❓ ${res.question}`, res.unsupported && `⚠ 아직 못 그리는 부분: ${res.unsupported}`].filter(Boolean).join('\n');
       const all = [...next, { role: 'assistant', text: reply || '정리했습니다.' }];
       setMessages(all);
@@ -180,25 +200,71 @@ export default function ThreeViewDrawing() {
   const edit = (key, value) => {
     if (!brief || value === '' || !Number.isFinite(Number(value))) return;
     const out = setValue(brief, register, key, Number(value));
-    setBrief(out.brief); setRegister(out.register); changed();
-    record('table', out.brief, out.register, messages);
+    commit(out.brief, out.register, 'table');
   };
   // 도면 화면에서 고친 값 — 치수표에 '화면에서 수정'으로 남긴다
   const editOnScreen = (changes) => {
     if (!changes.length) return;
     let b = brief, reg = register;
     for (const c of changes) ({ brief: b, register: reg } = setValue(b, reg, c.key, c.value, '', SCREEN));
-    setBrief(b); setRegister(reg); changed();
-    record('screen', b, reg, messages);
+    commit(b, reg, 'screen');
   };
   // 부품 이름·종류·기능
   const editPart = (id, patch) => {
     const out = setFeatureMeta(brief, register, id, patch, SCREEN);
-    setBrief(out.brief); setRegister(out.register); changed();
-    record('part', out.brief, out.register, messages);
+    commit(out.brief, out.register, 'part');
   };
   // 묶기·합치기·나누기 — 모두 작업 기록에 남는다
-  const applyPart = (nb, reg, summary) => { setBrief(nb); setRegister(reg); changed(); record('part', nb, reg, messages, { summary }); };
+  const applyPart = (nb, reg, summary) => commit(nb, reg, 'part', { summary });
+  const fail = (title, out) => toast({ title, description: out.error, variant: 'destructive' });
+  const names = () => pickedFeatures.map((f) => f.name).join(', ');
+  const pickAll = (ids) => { setPicked(ids); setSelected(ids[ids.length - 1] || ''); };
+  // 부품 추가: 3D 는 놓을 면을 클릭, 3면도는 기본 면 한가운데에 바로
+  const place = (preset, face, at) => {
+    const out = addPart(brief, register, preset, face, at, step);
+    setPlacing('');
+    if (!out.ok) { fail('추가할 수 없습니다', out); return; }
+    const f = out.brief.features.find((x) => x.id === out.ids[0]);
+    applyPart(out.brief, out.register, `부품 추가: ${f.name} (${FACE[f.face]})`); pickAll(out.ids);
+  };
+  const pickPreset = (k) => { if (viewMode === '3d') { clearPick(); setPlacing(placing === k ? '' : k); } else place(k); };
+  const doDuplicate = () => { const out = duplicateFeatures(brief, register, picked); if (!out.ok) { fail('복제할 수 없습니다', out); return; } applyPart(out.brief, out.register, `부품 복제: ${names()}`); pickAll(out.ids); };
+  const doMirror = (axis) => { const out = mirrorFeatures(brief, register, picked, axis); if (!out.ok) { fail('대칭으로 복사할 수 없습니다', out); return; } applyPart(out.brief, out.register, `${axis === 'x' ? '좌우' : '앞뒤'} 대칭 복사: ${names()}`); pickAll(out.ids); };
+  const doRemove = () => { if (!pickedFeatures.length) return; const out = removeFeatures(brief, register, picked); applyPart(out.brief, out.register, `부품 지우기: ${names()}`); clearPick(); toast({ title: `${names()} 을(를) 지웠습니다`, description: '되돌리기(Ctrl+Z)로 살릴 수 있습니다.' }); };
+  const doAlign = (along, spread = false) => {
+    if (pickedFeatures.some((f) => f.face !== pickedFeatures[0].face)) { fail('맞출 수 없습니다', { error: '같은 면에 있는 부품끼리만 맞출 수 있습니다.' }); return; }
+    editOnScreen(alignFeatures(brief, picked, along, spread).filter((c) => brief.features.find((f) => f.id === c.key.split('.')[0])[c.key.split('.')[1]] !== c.value));
+  };
+  const doNudge = (du, dv) => {
+    const list = selGroup && picked.length < 2 ? brief.features.filter((f) => selGroup.members.includes(f.id)) : pickedFeatures;
+    if (!list.length) return;
+    const fi = faceInfo(brief, list[0].face); const delta = { [fi.u]: du, [fi.v]: dv };
+    const fine = Math.min(step, 0.1);
+    const moves = (list.length > 1 ? moveGroup(brief, list, delta, fine) : moveOnFace(brief, list[0], delta, fine)).filter((c) => { const [id, k] = c.key.split('.'); return list.find((f) => f.id === id)[k] !== c.value; });
+    if (!moves.length) return;
+    let b = brief, reg = register;
+    for (const c of moves) ({ brief: b, register: reg } = setValue(b, reg, c.key, c.value, '', SCREEN));
+    const now = Date.now(); if (now - nudge.current.at > 800) remember(); else future.current = [];
+    nudge.current.at = now;
+    setBrief(b); setRegister(reg); changed();
+    clearTimeout(nudge.current.timer);
+    nudge.current.run = () => record('screen', b, reg, messages);
+    nudge.current.timer = setTimeout(() => flushRef.current(), 800);
+  };
+  const onKey = (e) => {
+    if (e.target.closest?.('input, textarea, select') || e.nativeEvent.isComposing || busy) return;
+    const ctrl = e.ctrlKey || e.metaKey; const k = e.key.toLowerCase();
+    const arrow = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, 1], arrowdown: [0, -1] }[k];
+    let done = true;
+    if (ctrl && k === 'z') (e.shiftKey ? redo : undo)();
+    else if (ctrl && k === 'y') redo();
+    else if (ctrl && k === 'd' && picked.length) doDuplicate();
+    else if ((k === 'delete' || k === 'backspace') && picked.length) doRemove();
+    else if (arrow && picked.length && !ctrl) doNudge(arrow[0] * step * (e.shiftKey ? 10 : 1), arrow[1] * step * (e.shiftKey ? 10 : 1));
+    else if (k === 'escape') { if (placing) setPlacing(''); else if (selected) clearPick(); else if (full) setFull(false); else done = false; }
+    else done = false;
+    if (done) { e.preventDefault(); e.stopPropagation(); }
+  };
   const doGroup = () => {
     const nb = groupFeatures(brief, picked, groupName.trim());
     const g = groupOf(nb, picked[0]);
@@ -226,8 +292,8 @@ export default function ThreeViewDrawing() {
   // 도면 이름은 입력 중엔 기록하지 않고 칸을 벗어날 때 한 번 (몸통·투상법은 바로)
   const setBriefField = (k, v) => {
     const nb = { ...brief, [k]: v, ...(k === 'shape' && v === 'cylinder' ? { depth: brief.width, corner_r: 0 } : {}) };
-    setBrief(nb); changed();
-    if (k !== 'title') record('setting', nb, register, messages);
+    if (k !== 'title') commit(nb, register, 'setting');
+    else { setBrief(nb); changed(); }
   };
 
   const save = async () => {
@@ -255,11 +321,13 @@ export default function ThreeViewDrawing() {
     } catch (e) { toast({ title: '파일을 열지 못했습니다', description: errorText(e), variant: 'destructive' }); }
   };
   const showState = (b, reg, msgs) => {
-    setBrief(b); setRegister(reg || []); setMessages(msgs || []);
+    past.current = []; future.current = []; setPlacing(''); setHidden([]); if (!b) setFull(false);
+    setBrief(b ? cleanBrief(b) : null); setRegister(reg || []); setMessages(msgs || []); // 예전 기록에는 없는 세부 값을 기본값으로 채운다
     setQuestion(''); setUnsupported(''); setErrors([]); setDraft(null); setSelected(''); setPicked([]);
   };
   const fetchLogs = (wid) => base44.entities.CadWorkLog.filter({ work_id: wid }, 'seq', 500).catch(() => []);
   const revise = async (d) => {
+    flush();
     await queue.current;
     // 저장한 번호를 불러오면 그 번호를 만든 작업 기록에 이어서 쌓는다 (없으면 새 작업)
     const prior = d.work_id ? await fetchLogs(d.work_id) : [];
@@ -271,6 +339,7 @@ export default function ThreeViewDrawing() {
     toast({ title: `${d.title} ${rev(d.rev)} 를 불러왔습니다`, description: '고친 뒤 저장하면 새 번호로 쌓입니다.' });
   };
   const openWork = async (wid) => {
+    flush();
     await queue.current;
     const list = await fetchLogs(wid);
     const last = list[list.length - 1];
@@ -282,18 +351,20 @@ export default function ThreeViewDrawing() {
     toast({ title: `${last.title} 작업을 열었습니다`, description: `기록 ${list.length}줄 · 마지막: ${last.summary || ''}` });
   };
   const restore = (log) => {
+    flush();
     showState(log.brief, log.register, log.messages);
     record('restore', log.brief, log.register || [], log.messages || [], { summary: `#${log.seq} 시점으로 되돌림 (그 뒤 기록은 그대로 남음)`, restored_seq: log.seq, force: true });
     toast({ title: `#${log.seq} 시점으로 되돌렸습니다`, description: '되돌린 것도 기록에 남습니다.' });
   };
   const reset = () => {
+    flush();
     showState(null, [], []); setBase(null); setChangeNote(''); setProjectId(''); setCardId('');
     workRef.current = ''; lastLogged.current = null; setLogs([]); setLogState(''); loadWorks();
   };
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
         {/* 채팅 */}
         <section className="flex min-h-[520px] flex-col rounded-xl border bg-card">
           <div className="flex items-center gap-2 border-b px-4 py-3">
@@ -374,24 +445,28 @@ export default function ThreeViewDrawing() {
 
       {/* 3면도 편집 · 검사 · 저장 */}
       {made && (
-        <section className="space-y-3 rounded-xl border bg-card p-4">
+        <section ref={workArea} tabIndex={-1} onKeyDown={onKey} aria-label="도면 편집"
+          onPointerDownCapture={(e) => { if (!e.target.closest('input, textarea, select, button')) workArea.current?.focus({ preventScroll: true }); }}
+          className={`space-y-3 border bg-card p-4 outline-none ${full ? 'fixed inset-0 z-50 !m-0 overflow-auto' : 'rounded-xl'}`}>
           <div className="flex flex-wrap items-center gap-2">
             <p className="flex-1 text-body font-bold">3. 도면 · 검사 결과 <span className="ml-1 text-caption font-normal text-muted-foreground">{brief.projection === 'first' ? '1각법: 평면도는 정면도 아래, 왼쪽에서 본 측면도는 오른쪽' : '3각법: 평면도는 정면도 위, 오른쪽에서 본 측면도는 오른쪽'}</span></p>
             <div className="flex rounded-lg border p-0.5" role="tablist" aria-label="도면 보기 방식">
-              <Button size="sm" variant={viewMode === 'edit' ? 'secondary' : 'ghost'} onClick={() => setViewMode('edit')} role="tab" aria-selected={viewMode === 'edit'}><PenLine className="h-3.5 w-3.5" />3면도 편집</Button>
+              <Button size="sm" variant={viewMode === 'edit' ? 'secondary' : 'ghost'} onClick={() => { setPlacing(''); setViewMode('edit'); }} role="tab" aria-selected={viewMode === 'edit'}><PenLine className="h-3.5 w-3.5" />3면도 편집</Button>
               <Button size="sm" variant={viewMode === '3d' ? 'secondary' : 'ghost'} onClick={() => setViewMode('3d')} role="tab" aria-selected={viewMode === '3d'}><Box className="h-3.5 w-3.5" />3D</Button>
-              <Button size="sm" variant={viewMode === 'dxf' ? 'secondary' : 'ghost'} onClick={() => setViewMode('dxf')} disabled={!made.ok} role="tab" aria-selected={viewMode === 'dxf'}><ScanEye className="h-3.5 w-3.5" />DXF 보기</Button>
+              <Button size="sm" variant={viewMode === 'dxf' ? 'secondary' : 'ghost'} onClick={() => { setPlacing(''); setViewMode('dxf'); }} disabled={!made.ok} role="tab" aria-selected={viewMode === 'dxf'}><ScanEye className="h-3.5 w-3.5" />DXF 보기</Button>
             </div>
           </div>
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-            <div className="min-w-0">
+          {viewMode !== 'dxf' && <PartToolbar placing={placing} onPick={pickPreset} step={step} onStep={setStep} canUndo={past.current.length > 0} canRedo={future.current.length > 0} onUndo={undo} onRedo={redo} full={full} onFull={() => setFull(!full)} />}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+            <div className={`min-w-0 self-start lg:sticky ${full ? 'lg:top-0' : 'lg:top-20'}`}>
               {viewMode === '3d'
-                ? <View3DSafe brief={draft || brief} selected={selected} highlight={highlight} onSelect={select} onDrag={onDrag} onDrop={onDrop} />
+                ? <View3DSafe brief={draft || brief} selected={selected} highlight={highlight} hidden={hidden} step={step} placing={placing} heightClass={full ? 'h-[calc(100vh-170px)] min-h-[420px]' : 'h-[560px]'} onSelect={select} onDrag={onDrag} onDrop={onDrop} onPlace={place} onPlaceEnd={() => setPlacing('')} />
                 : viewMode === 'edit' || !made.ok
                 ? <EditorSafe brief={draft || brief} selected={selected} highlight={highlight} onSelect={select} onDrag={onDrag} onDrop={onDrop} />
                 : <div className="min-h-[320px] rounded-lg border bg-white text-black">{drawing ? <DxfCanvas drawing={drawing} /> : <p className="p-4 text-caption">미리보기를 그리지 못했습니다. 파일은 정상일 수 있습니다.</p>}</div>}
             </div>
             <div className="space-y-3 text-caption">
+              <PartList brief={brief} picked={picked} selected={selected} hidden={hidden} onSelect={select} onHidden={setHidden} />
               {pickedFeatures.length >= 2 && (
                 <div className="space-y-2 rounded-lg border border-primary/40 bg-primary/5 p-3">
                   <div className="flex items-center gap-2">
@@ -402,6 +477,7 @@ export default function ThreeViewDrawing() {
                     <Input value={groupName} onChange={(e) => setGroupName(e.target.value)} maxLength={60} placeholder="묶음 이름 (예: 조작 버튼)" className="h-7" aria-label="묶음 이름" />
                     <Button size="sm" variant="outline" onClick={doGroup}><GroupIcon className="h-3.5 w-3.5" />묶기</Button>
                   </div>
+                  <PartActions count={pickedFeatures.length} onDuplicate={doDuplicate} onMirror={doMirror} onAlign={doAlign} onSpread={(a) => doAlign(a, true)} onRemove={doRemove} />
                   <Button size="sm" variant="outline" className="w-full" onClick={doMerge}><Combine className="h-3.5 w-3.5" />한 부품으로 합치기</Button>
                   <p className="text-micro text-muted-foreground">묶기 = 각 부품은 그대로 두고 함께 움직임 · 합치기 = 같은 면의 부품을 감싸는 네모 하나로 바꿈</p>
                 </div>
@@ -437,6 +513,8 @@ export default function ThreeViewDrawing() {
                           <Button size="sm" variant="ghost" onClick={doUngroup}><Ungroup className="h-3.5 w-3.5" />묶음 풀기</Button>
                         </div>
                       )}
+                      <PartActions count={1} onDuplicate={doDuplicate} onMirror={doMirror} onAlign={doAlign} onRemove={doRemove} />
+                      <LookPicker color={selFeature.color} finish={selFeature.finish} onChange={(p) => editPart(selFeature.id, p)} />
                       {selFeature.kind === 'rect' && (
                         <div className="grid grid-cols-2 gap-2">
                           <Button size="sm" variant="outline" onClick={() => doSplit('u')}><SplitSquareHorizontal className="h-3.5 w-3.5" />가로로 둘로 나누기</Button>
@@ -445,18 +523,25 @@ export default function ThreeViewDrawing() {
                       )}
                     </div>
                   )}
+                  {selected === 'body' && (
+                    <>
+                      <LookPicker color={brief.color} finish={brief.finish} onChange={(p) => setBriefField(...Object.entries(p)[0])} />
+                      <label className="block space-y-0.5"><span className="text-micro text-muted-foreground">위·아래 테두리 모양</span>
+                        <select value={brief.edge_type || 'round'} onChange={(e) => setBriefField('edge_type', e.target.value)} className="block h-7 w-full rounded-md border bg-background px-2"><option value="round">둥글림 (R)</option><option value="chamfer">모따기 (C)</option></select></label>
+                    </>
+                  )}
                   <div className="grid grid-cols-2 gap-2">
                     {selKeys.map((k) => {
                       const val = k.includes('.') ? brief.features.find((f) => f.id === k.split('.')[0])?.[k.split('.')[1]] : brief[k];
                       return (
                         <label key={k} className="space-y-0.5"><span className="text-micro text-muted-foreground">{keyLabel(brief, k).replace(`${selName} `, '')}</span>
-                          <Input key={`${k}-${val}`} type="number" step="0.5" defaultValue={val ?? ''} className="h-7 tabular-nums" aria-label={`${keyLabel(brief, k)} 화면 값`}
+                          <Input key={`${k}-${val}`} type="number" step={/\.n[uv]$/.test(k) ? 1 : 0.5} defaultValue={val ?? ''} className="h-7 tabular-nums" aria-label={`${keyLabel(brief, k)} 화면 값`}
                             onBlur={(e) => { const v = e.target.value; if (v !== '' && Number.isFinite(Number(v)) && Number(v) !== val) editOnScreen([{ key: k, value: Number(v) }]); }}
                             onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>
                       );
                     })}
                   </div>
-                  <p className="text-micro text-muted-foreground">고친 값은 치수표에 ‘{SCREEN}’으로 남습니다.{selected === 'body' ? ' 상·하판 높이·벽 두께는 0 = 없음.' : ' Shift·Ctrl + 클릭으로 여러 개를 고르면 묶거나 합칠 수 있습니다.'}</p>
+                  <p className="text-micro text-muted-foreground">고친 값은 치수표에 ‘{SCREEN}’으로 남습니다.{selected === 'body' ? ' 위·아래 테두리, 상·하판 높이, 벽 두께는 0 = 없음.' : ' 단축키: 화살표 = 옮기기(Shift = 10배) · Ctrl+D 복제 · Delete 지우기 · Ctrl+Z 되돌리기. 같은 부품 여러 개는 가로·세로 개수로 만드세요.'}</p>
                 </div>
               )}
               {!made.ok ? (

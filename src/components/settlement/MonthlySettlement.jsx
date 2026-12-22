@@ -13,13 +13,13 @@ export default function MonthlySettlement({ ledgers }) {
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="text-title">월별 정산</CardTitle>
-        <p className="text-caption text-muted-foreground">수익은 본사와 지사가 50%씩 나누고, 고정비 {rmb(MONTHLY_FEE_RMB)}은 매달 따로 지급합니다.</p>
+        <p className="text-caption text-muted-foreground">수익은 본사와 지사가 50%씩 나누고, 고정비 {rmb(MONTHLY_FEE_RMB)}은 본사가 지사에 매달 따로 지급합니다.</p>
       </CardHeader>
       <CardContent className="overflow-x-auto p-0">
         <table className="w-full text-body">
           <thead><tr className="border-b bg-muted/50 text-caption">
             <th className="p-3 text-left font-medium">월</th>
-            {['정산 건수', '수익', '본사 몫', '지사 몫', '월 고정비 (별도)'].map((h) => <th key={h} className="whitespace-nowrap p-3 text-right font-medium">{h}</th>)}
+            {['정산 건수', '수익', '본사 몫', '지사 몫', '월 고정비 (본사 → 지사, 별도)'].map((h) => <th key={h} className="whitespace-nowrap p-3 text-right font-medium">{h}</th>)}
           </tr></thead>
           <tbody>{rows.map((r) => (
             <tr key={r.month} className="border-b text-caption tabular-nums last:border-0">

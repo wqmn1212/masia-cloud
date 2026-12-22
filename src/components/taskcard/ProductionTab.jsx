@@ -264,7 +264,7 @@ export default function ProductionTab({ card }) {
             <DefectInsights card={card} showSimilar={false} />
           </Section>
 
-          <Section title="시리얼 찾기" hint="이 카드 안에서 찾습니다. 다른 카드까지 찾으려면 왼쪽 메뉴 '시리얼 조회'를 쓰세요.">
+          <Section title="시리얼 찾기" hint="이 카드 안에서 찾습니다. 다른 카드까지 찾으려면 왼쪽 메뉴 '시리얼·AS'의 시리얼 조회 탭를 쓰세요.">
             <div className="relative max-w-sm"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input className="h-9 pl-8 font-mono" value={q} placeholder="시리얼 또는 끝자리 (예: 3982)" onChange={(e) => setQ(e.target.value)} /></div>
             {!!found.length && <ul className="mt-2 divide-y">{found.map((u) => (
               <li key={u.serial} className="flex flex-wrap items-center gap-2 py-1.5 text-label">
