@@ -8,13 +8,15 @@ import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2 } from 'lucide-react';
+import ProjectSelect from '@/components/prototype/ProjectSelect';
 
 const NO_CARD = 'none';
 
-/** 검토 결과를 저장한다. 업무 카드 연결은 선택 */
-export default function MoldReviewSaveDialog({ open, onOpenChange, onConfirm, isSaving, partName, defaultCardId, count = 0 }) {
+/** 검토 결과를 저장한다. 업무 카드·시제품 연결은 선택 */
+export default function MoldReviewSaveDialog({ open, onOpenChange, onConfirm, isSaving, partName, defaultCardId, defaultProjectId = '', count = 0 }) {
   const [cardId, setCardId] = useState(NO_CARD);
   useEffect(() => { if (open && defaultCardId) setCardId(defaultCardId); }, [open, defaultCardId]);
+  const [projectId, setProjectId] = useState(defaultProjectId);
   const [note, setNote] = useState('');
   const [withSnapshot, setWithSnapshot] = useState(true);
 
@@ -50,6 +52,11 @@ export default function MoldReviewSaveDialog({ open, onOpenChange, onConfirm, is
             </Select>
           </div>
           <div className="space-y-1.5">
+            <Label className="text-caption">시제품 연결 (선택)</Label>
+            <ProjectSelect value={projectId} onChange={setProjectId} />
+            <p className="text-micro text-muted-foreground">도면 원본과 검토 결과·지시서(한·중)가 시제품 파일에 들어갑니다.</p>
+          </div>
+          <div className="space-y-1.5">
             <Label className="text-caption">비고</Label>
             <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} className="text-caption" placeholder="예: 고객 협의 전 1차 검토" />
           </div>
@@ -65,7 +72,7 @@ export default function MoldReviewSaveDialog({ open, onOpenChange, onConfirm, is
           <Button variant="outline" onClick={() => onOpenChange(false)}>취소</Button>
           <Button
             disabled={isSaving}
-            onClick={() => onConfirm({ cardId: cardId === NO_CARD ? null : cardId, note: note.trim(), withSnapshot })}
+            onClick={() => onConfirm({ cardId: cardId === NO_CARD ? null : cardId, projectId: projectId || null, note: note.trim(), withSnapshot })}
           >
             {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
             저장

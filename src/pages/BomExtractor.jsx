@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { toast } from '@/components/ui/use-toast';
+import { addProtoFiles, errorText, newId, actorName, protoKeys, uploadProtoFile } from '@/lib/prototypeApi';
+import { bomFile } from '@/lib/protoSave';
 import { Boxes } from 'lucide-react';
 import { parseStepFileFromFile } from '@/lib/stepParser';
 import { guessMaterial, computeWeightG } from '@/lib/materialGuess';
@@ -21,6 +24,7 @@ const PHASE_LABEL = {
 
 export default function BomExtractor() {
   const { user } = useAuth();
+  const qc = useQueryClient();
   const [parts, setParts] = useState([]);
   const [sourceFile, setSourceFile] = useState(null);
   const [isParsing, setIsParsing] = useState(false);
@@ -82,7 +86,7 @@ export default function BomExtractor() {
     }));
   };
 
-  const handleSave = async ({ cardId, newTitle }) => {
+  const handleSave = async ({ cardId, newTitle, projectId }) => {
     setIsSaving(true);
     try {
       const bomSetId = `BOM-${Date.now()}`;
@@ -90,7 +94,7 @@ export default function BomExtractor() {
       const uploaded = await base44.integrations.Core.UploadPrivateFile({ file: sourceFile });
 
       let targetCardId = cardId;
-      if (!targetCardId) {
+      if (!targetCardId && newTitle) {
         const card = await base44.entities.TaskCard.create({
           tenant_id: user?.tenant_id,
           title: newTitle,
@@ -101,7 +105,8 @@ export default function BomExtractor() {
 
       await base44.entities.BomItem.bulkCreate(parts.map((p) => ({
         tenant_id: user?.tenant_id,
-        card_id: targetCardId,
+        card_id: targetCardId || undefined,
+        project_id: projectId || undefined,
         bom_set_id: bomSetId,
         source_file_url: uploaded.file_uri,
         source_file_name: sourceFile?.name,
@@ -125,8 +130,19 @@ export default function BomExtractor() {
         is_purchased: !!p.is_purchased,
       })));
 
+      // 시제품에는 STEP 원본(3D 모델)과 부품표 엑셀을 파일로 넣는다. 실패해도 위의 저장은 그대로다
+      let warn = '';
+      if (projectId) {
+        try {
+          const step = { id: newId(), name: sourceFile.name, uri: uploaded.file_uri, size: sourceFile.size, uploaded_at: new Date().toISOString(), uploaded_by_name: actorName(user), category: 'MODEL3D', note: 'STEP 도면 분석에 올린 원본' };
+          const table = await uploadProtoFile(bomFile(parts, sourceFile.name), user, { category: 'BOM_FILE', note: `STEP 에서 뽑은 부품표 · 부품 ${parts.length}개` });
+          await addProtoFiles(projectId, [step, table]);
+        } catch (e) { warn = `시제품 파일에는 넣지 못했습니다: ${errorText(e)}`; }
+        [protoKeys.project(projectId), ['proto-step-bom', projectId]].forEach((queryKey) => qc.invalidateQueries({ queryKey }));
+      }
+
       setSaveOpen(false);
-      toast({ title: 'BOM 저장 완료', description: `${parts.length}개 부품 · 업무 카드에 연결됨` });
+      toast({ title: 'BOM 저장 완료', description: warn || `${parts.length}개 부품 · ${[targetCardId && '업무 카드', projectId && '시제품'].filter(Boolean).join('와 ')}에 연결됨`, ...(warn ? { variant: 'destructive' } : {}) });
     } catch (error) {
       toast({ title: 'BOM 저장 실패', description: error.message, variant: 'destructive' });
     } finally {

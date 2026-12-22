@@ -16,6 +16,8 @@ const KINDS = [
   ['sketch', '스케치 시안'],
   ['upload', '도면 업로드'],
   ['card_file', '카드 도면 파일'],
+  ['three_view', '3면도 도면'],
+  ['cad2d', '2D CAD 도면함 (내 도면)'],
   ['mold', '금형 검토'],
   ['bom', 'STEP 부품표'],
   ['circuit', '회로 시뮬레이터'],
@@ -26,7 +28,7 @@ const KINDS = [
 const KIND_LABEL = Object.fromEntries(KINDS);
 const KIND_TONE = {
   inquiry: 'bg-primary/10 text-primary', sketch: 'bg-primary/10 text-primary', upload: 'bg-warning/15 text-warning-text',
-  card_file: 'bg-secondary text-foreground', mold: 'bg-secondary text-foreground', bom: 'bg-secondary text-foreground',
+  card_file: 'bg-secondary text-foreground', three_view: 'bg-primary/10 text-primary', cad2d: 'bg-primary/10 text-primary', mold: 'bg-secondary text-foreground', bom: 'bg-secondary text-foreground',
   circuit: 'bg-success/15 text-success-text', workbench: 'bg-success/15 text-success-text', proto_file: 'bg-success/15 text-success-text', concept: 'bg-success/15 text-success-text',
 };
 const fmtSize = (n) => (!n ? '' : n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
@@ -72,7 +74,7 @@ export default function DesignArchive() {
         <div>
           <div className="flex items-center gap-2 text-primary"><Archive className="w-5 h-5" /><span className="text-label font-semibold">설계 자료실</span></div>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">들어온 도면·시안·시뮬레이션을 한곳에서</h1>
-          <p className="mt-1 text-caption text-muted-foreground">문의 첨부, 스케치 시안, 고객·팀원이 올린 도면, 금형 검토, STEP 부품표, 회로 시뮬레이터, 개발 워크벤치 자료가 모두 서버에 보관되고 여기에 모입니다. 파일은 비공개로 두고 열 때만 10분짜리 주소를 만듭니다.</p>
+          <p className="mt-1 text-caption text-muted-foreground">문의 첨부, 스케치 시안, 고객·팀원이 올린 도면, 금형 검토, STEP 부품표, 3면도, 회로 시뮬레이터, 개발 워크벤치 자료가 모두 서버에 보관되고 여기에 모입니다. 파일은 비공개로 두고 열 때만 10분짜리 주소를 만듭니다. 2D CAD 도면함의 도면은 올린 본인에게만 보입니다.</p>
         </div>
         <div className="flex items-center gap-1.5 text-caption text-muted-foreground"><ShieldCheck className="w-4 h-4" />{isMaster ? '대표: 모든 팀 자료' : '팀 관리자: 우리 팀 자료'}</div>
       </div>

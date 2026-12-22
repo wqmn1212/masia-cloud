@@ -31,6 +31,8 @@
     "check:video-timeline": "node scripts/check-video-timeline.mjs",
     "check:staff-menu": "node scripts/check-staff-menu.mjs",
     "check:three-view": "node scripts/check-three-view.mjs",
+    "check:three-view-3d": "node scripts/check-three-view-3d.mjs",
+    "check:design-flow": "node scripts/check-design-flow.mjs",
     "check:dwg-visible": "node scripts/check-dwg-visible.mjs",
     "check:sheet-fold": "node --import ./scripts/alias/register.mjs scripts/check-sheet-fold.mjs",
     "check:hw": "node scripts/check-hw.mjs",

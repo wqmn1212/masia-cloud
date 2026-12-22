@@ -29,6 +29,8 @@ import MoldReviewRequestDialog, { moldReviewSummary } from '@/components/moldrev
 import MoldBatchPanel from '@/components/moldreview/MoldBatchPanel';
 import useMoldBatch from '@/components/moldreview/useMoldBatch';
 import { moldReviewRecord } from '@/lib/moldReview/reviewRecord';
+import { addProtoFiles, actorName, errorText, newId, protoKeys, uploadProtoFile } from '@/lib/prototypeApi';
+import { moldReviewFile } from '@/lib/protoSave';
 
 const MODES = [
   ['all', '종합'],
@@ -70,6 +72,7 @@ export default function MoldReview() {
   const [batchSaveOpen, setBatchSaveOpen] = useState(false);
 
   const [drawCardId, setDrawCardId] = useState(() => new URLSearchParams(window.location.search).get('card') || '');
+  const [startProjectId] = useState(() => new URLSearchParams(window.location.search).get('project') || '');
   const [source, setSource] = useState(null); // { kind: 'step'|'stl'|'sample', fileName, parts }
   const [partIndex, setPartIndex] = useState(null);
   const [stlUnit, setStlUnit] = useState('mm');
@@ -211,7 +214,22 @@ export default function MoldReview() {
     else if (it.view) setFocus({ view: it.view, at: Date.now() });
   };
 
-  const handleSave = async ({ cardId, note, withSnapshot }) => {
+  // 고른 시제품에 도면 원본·검토 지시서·캡처를 파일로 넣는다. 실패해도 앞에서 저장한 검토 기록은 그대로다 (안내 문장만 돌려준다)
+  const saveToProject = async (projectId, records, sourceUri, snapshotUrl) => {
+    if (!projectId) return '';
+    try {
+      const base = { uploaded_at: new Date().toISOString(), uploaded_by_name: actorName(user) };
+      const files = [];
+      if (sourceUri) files.push({ ...base, id: newId(), name: source.fileName, uri: sourceUri, size: source.file?.size, category: 'MODEL3D', note: '금형 사전 검토에 올린 도면' });
+      if (snapshotUrl) files.push({ ...base, id: newId(), name: `${records[0].part_name}-금형검토.png`, uri: snapshotUrl, category: 'MOLD_DRAWING', note: '금형 사전 검토 화면' });
+      files.push(await uploadProtoFile(moldReviewFile(records, source?.fileName || '금형검토'), user, { category: 'MOLD_DRAWING', note: `금형 사전 검토 결과·지시서(한·중) · 부품 ${records.length}개` }));
+      await addProtoFiles(projectId, files);
+      queryClient.invalidateQueries({ queryKey: protoKeys.project(projectId) });
+      return '';
+    } catch (e) { return `시제품 파일에는 넣지 못했습니다: ${errorText(e)}`; }
+  };
+
+  const handleSave = async ({ cardId, projectId, note, withSnapshot }) => {
     if (!canSave || inputBlocked() || !result || !report) return;
     savingRef.current = true;
     setSaving(true);
@@ -227,20 +245,23 @@ export default function MoldReview() {
         }
       }
       const sourceUri = source?.file ? await uploadSource(source.file) : '';
-      await base44.entities.MoldReview.create(moldReviewRecord({
+      const record = moldReviewRecord({
         result, report, settings, partName: part?.part_name, fileName: source?.fileName,
         extra: {
           tenant_id: user?.tenant_id,
           card_id: cardId || undefined,
+          project_id: projectId || undefined,
           snapshot_url: snapshotUrl,
           source_file_uri: sourceUri || undefined,
           created_by_name: user?.full_name || user?.email || '',
           note,
         },
-      }));
+      });
+      await base44.entities.MoldReview.create(record);
+      const warn = await saveToProject(projectId, [record], sourceUri, snapshotUrl);
       queryClient.invalidateQueries({ queryKey: ['mold-reviews'] });
       setSaveOpen(false);
-      toast({ title: '금형 검토를 저장했습니다', description: part?.part_name });
+      toast({ title: '금형 검토를 저장했습니다', description: warn || part?.part_name, ...(warn ? { variant: 'destructive' } : {}) });
     } catch (e) {
       toast({ title: '저장하지 못했습니다', description: e.message, variant: 'destructive' });
     } finally {
@@ -270,7 +291,7 @@ export default function MoldReview() {
     setSettings(value);
     if (batch.items && partIndex != null && batch.items[partIndex]?.result === result) batch.setMaterial(partIndex, value.materialKey);
   };
-  const handleBatchSave = async ({ cardId, note }) => {
+  const handleBatchSave = async ({ cardId, projectId, note }) => {
     const chosen = (batch.items || []).filter((it) => it.selected && it.result);
     if (!canSave || inputBlocked() || !chosen.length) return;
     savingRef.current = true;
@@ -278,21 +299,24 @@ export default function MoldReview() {
     try {
       const sourceUri = source?.file ? await uploadSource(source.file) : '';
       const batchId = `MR-${Date.now()}`;
-      await base44.entities.MoldReview.bulkCreate(chosen.map((it) => moldReviewRecord({
+      const records = chosen.map((it) => moldReviewRecord({
         result: it.result, report: reportOf(it), settings, partName: it.part_name, fileName: source?.fileName,
         extra: {
           tenant_id: user?.tenant_id,
           card_id: cardId || undefined,
+          project_id: projectId || undefined,
           source_file_uri: sourceUri || undefined,
           created_by_name: user?.full_name || user?.email || '',
           note,
           batch_id: batchId,
           batch_size: chosen.length,
         },
-      })));
+      }));
+      await base44.entities.MoldReview.bulkCreate(records);
+      const warn = await saveToProject(projectId, records, sourceUri);
       queryClient.invalidateQueries({ queryKey: ['mold-reviews'] });
       setBatchSaveOpen(false);
-      toast({ title: `${chosen.length}개 부품 검토를 저장했습니다`, description: source?.fileName });
+      toast({ title: `${chosen.length}개 부품 검토를 저장했습니다`, description: warn || source?.fileName, ...(warn ? { variant: 'destructive' } : {}) });
     } catch (e) {
       toast({ title: '저장하지 못했습니다', description: e.message, variant: 'destructive' });
     } finally {
@@ -500,6 +524,7 @@ export default function MoldReview() {
         isSaving={saving}
         partName={part?.part_name}
         defaultCardId={drawCardId}
+        defaultProjectId={startProjectId}
       />}
       {canSave && <MoldReviewSaveDialog
         open={batchSaveOpen}
@@ -508,6 +533,7 @@ export default function MoldReview() {
         isSaving={saving}
         count={(batch.items || []).filter((it) => it.selected && it.result).length}
         defaultCardId={drawCardId}
+        defaultProjectId={startProjectId}
       />}
       {isClient && result && report && <MoldReviewRequestDialog
         open={requestOpen}
