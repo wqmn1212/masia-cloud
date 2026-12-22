@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Calculator, Plus, Download, Loader2 } from 'lucide-react';
+import { Calculator, Plus, RefreshCw, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/use-toast';
 import AccountingSummary from '@/components/accounting/AccountingSummary';
@@ -11,6 +11,7 @@ import CategoryMaster from '@/components/accounting/CategoryMaster';
 import TransactionTable from '@/components/accounting/TransactionTable';
 import EntryFormDialog from '@/components/accounting/EntryFormDialog';
 import EntryDetailDialog from '@/components/accounting/EntryDetailDialog';
+import LedgerMatch from '@/components/accounting/LedgerMatch';
 import { useAccounting } from '@/components/accounting/useAccounting';
 import { accountingAction, accountingKey } from '@/lib/accountingApi';
 
@@ -43,13 +44,15 @@ export default function Accounting() {
     refresh(); setForm(null); setDetail(res.record);
     toast({ title: '저장했습니다' });
   };
-  const importLedger = async () => {
+  const importLedger = async (tenants = ['']) => {
     setImporting(true);
     try {
-      const res = await accountingAction('import_ledger');
-      refresh();
-      toast({ title: res.created ? `기존 원장에서 ${res.created}건을 가져왔습니다` : '새로 가져올 원장 기록이 없습니다', description: '초안으로 들어왔습니다. 확인 후 확정하세요' });
-    } catch (e) { toast({ title: '가져오지 못했습니다', description: e.message, variant: 'destructive' }); } finally { setImporting(false); }
+      const sum = { created: 0, updated: 0, flagged: 0 };
+      for (const t of tenants) { const res = await accountingAction('import_ledger', t ? { tenant_id: t } : {}); for (const k in sum) sum[k] += res[k] || 0; }
+      refresh(); qc.invalidateQueries({ queryKey: ['ledgers'] });
+      const parts = [sum.created && `새로 ${sum.created}건`, sum.updated && `금액 맞춤 ${sum.updated}건`, sum.flagged && `직접 확인할 기록 ${sum.flagged}건`].filter(Boolean);
+      toast({ title: parts.length ? '정산 원장과 맞췄습니다' : '이미 정산 원장과 같습니다', description: parts.join(' · ') });
+    } catch (e) { toast({ title: '맞추지 못했습니다', description: e.message, variant: 'destructive' }); } finally { setImporting(false); }
   };
 
   return (
@@ -63,16 +66,17 @@ export default function Accounting() {
           </div>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={importLedger} disabled={importing}>{importing ? <Loader2 className="animate-spin" /> : <Download />}기존 원장 가져오기</Button>
+          <Button variant="outline" onClick={() => importLedger()} disabled={importing}>{importing ? <Loader2 className="animate-spin" /> : <RefreshCw />}원장과 맞추기</Button>
           <Button onClick={() => setForm({})}><Plus />거래 입력</Button>
         </div>
       </div>
+      <LedgerMatch busy={importing} onSync={importLedger} />
       <AccountingFilters value={filters} onChange={setFilters} />
       <AccountingSummary totals={totals.data || { inflow: 0, outflow: 0, adjust: 0, balance: 0 }} loading={totals.isLoading} />
-      <p className="text-micro text-muted-foreground">잔액 = 유입 − 지출(샘플비 · 활동비 · 기타 비용) + 조정, USD 환산 기준. 초안은 관리자가 확정하기 전 계산값입니다.</p>
+      <p className="text-micro text-muted-foreground">잔액 = 유입 − 지출(샘플비 · 활동비 · 기타 비용) + 조정. 유입은 선금을 받은 거래의 실제 마진이며, 실제 마진을 입력하기 전에는 0원입니다. 아래 표는 USD 환산 기준. 초안은 관리자가 확정하기 전 계산값입니다.</p>
 
       <div className="flex w-fit rounded-lg bg-muted p-1">
-        {[['dashboard', '정산 대시보드'], ['master', '회계 마스터']].map(([k, label]) => (
+        {[['dashboard', '요약'], ['master', '회계 마스터']].map(([k, label]) => (
           <button key={k} onClick={() => { setTab(k); if (k === 'dashboard') setFilters((f) => ({ ...f, category: '' })); }} className={`rounded-md px-4 py-1.5 text-label transition-colors ${tab === k ? 'bg-card font-semibold shadow-sm' : 'text-muted-foreground'}`}>{label}</button>
         ))}
       </div>
@@ -91,7 +95,7 @@ export default function Accounting() {
           <h2 className="text-title font-semibold">상세 거래{filters.category ? ` · ${filters.category}` : ''}</h2>
           {rows.isLoading && <Loader2 className="h-4 w-4 animate-spin text-primary" />}
         </div>
-        <TransactionTable rows={list} onOpen={setDetail} empty={rows.isLoading ? '불러오는 중…' : '조건에 맞는 거래가 없습니다. 기존 원장을 가져오거나 거래를 입력하세요'} />
+        <TransactionTable rows={list} onOpen={setDetail} empty={rows.isLoading ? '불러오는 중…' : '조건에 맞는 거래가 없습니다. 원장과 맞추기를 누르거나 거래를 입력하세요'} />
         {rows.hasNextPage && (
           <div className="border-t p-3 text-center">
             <Button variant="ghost" onClick={() => rows.fetchNextPage()} disabled={rows.isFetchingNextPage}>{rows.isFetchingNextPage && <Loader2 className="animate-spin" />}더 보기</Button>

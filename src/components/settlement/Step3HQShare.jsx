@@ -3,11 +3,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Crown, Plus } from 'lucide-react';
-import { MONTHLY_FEE_RMB, sharePercentOf, splitProfit } from '@/lib/settlementRule';
+import { MONTHLY_FEE_RMB, isReceived, sharePercentOf, splitLedger } from '@/lib/settlementRule';
 
 export default function Step3HQShare({ data, onChange, totalMarginRmb }) {
   const percent = sharePercentOf(data);
-  const { hq: hqShare, branch } = splitProfit(totalMarginRmb, { percent, adjustment: data.adjustment_rmb });
+  const { hq: hqShare, branch } = splitLedger({ ...data, actual_margin_rmb: totalMarginRmb });
 
   const handleChange = (field, value) => {
     onChange({ ...data, [field]: value });
@@ -25,6 +25,7 @@ export default function Step3HQShare({ data, onChange, totalMarginRmb }) {
           <span className="text-muted-foreground">수익</span>
           <span className="font-mono font-semibold">¥{totalMarginRmb.toLocaleString()}</span>
         </div>
+        {!isReceived(data) && <p className="text-caption text-warning-text">상태가 '대기'이면 아직 수익에 넣지 않습니다. 선금을 받으면 상태를 '수금완료'로 바꾸세요.</p>}
         <div className="space-y-2 py-2 border-b border-border">
           <div className="flex items-center justify-between">
             <span className="text-body text-muted-foreground flex items-center gap-1.5">

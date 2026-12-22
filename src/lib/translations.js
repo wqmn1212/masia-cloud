@@ -10,7 +10,6 @@ export const translations = {
     'nav.processBoard': '공정 현황판', 'nav.timeline': '생산 타임라인', 'nav.serials': '시리얼 조회', 'nav.asrequests': 'AS 접수',
     'nav.myWork': '오늘 할 일', 'nav.userGuide': '이용 가이드', 'nav.leads': '문의 접수', 'nav.sales': '영업 파이프라인', 'nav.outreach': '콜드메일 자동화', 'nav.marketing': '마케팅', 'nav.marketingPerf': '마케팅 성과', 'nav.chinaHolidays': '중국 휴무', 'nav.portfolio': '포트폴리오 관리', 'nav.contracts': '계약서 관리', 'nav.decisions': '결정 기록', 'nav.groups': '프로젝트 그룹',
     'nav.bom': 'STEP 도면 분석', 'nav.moldReview': '금형 사전 검토', 'nav.prototypes': '시제품 개발', 'nav.quickCad': '도면·3D 만들기', 'nav.cad2d': '2D CAD 도면함', 'nav.circuitLab': '회로 시뮬레이터', 'nav.pcbStudio': 'PCB 아트웍', 'nav.agreements': '월 계약 관리', 'nav.logisticsRates': '물류비 요율', 'nav.artcraft': 'ArtCraft', 'nav.financial': '재무 리포트', 'nav.assistant': 'AI 업무 비서', 'nav.files': '파일 센터',
-    'nav.serviceGuide': '서비스 사용 가이드',
     'brand.name': '이지스 클라우드',
     // TopBar
     'topbar.search': '화면·카드·고객사 검색', 'topbar.tier.master': 'SaaS 마스터', 'topbar.tier.service': '팀 관리자', 'topbar.tier.sub': '팀원', 'topbar.tier.client': '고객사',
@@ -85,7 +84,7 @@ export const translations = {
     'clients.empty': '등록된 고객사가 없습니다', 'clients.empty.hint': '우측 상단 버튼으로 고객사를 등록하세요',
     'clients.badge': '고객사', 'clients.brn.view': '사업자등록증 보기', 'clients.contact': '담당:',
     // Quotations
-    'quotations.title': '견적 관리', 'quotations.subtitle': 'AI 파싱 검수 및 마진 계산',
+    'quotations.title': '견적 관리', 'quotations.subtitle': '모든 카드의 견적을 모아 봅니다. 입력과 수정은 업무 카드의 견적 편집기에서 합니다',
     'quotations.add': '신규 견적', 'quotations.form.title': '견적서 작성',
     'quotations.form.factory': '공장 선택', 'quotations.form.client': '고객사 선택',
     'quotations.form.category': '장비 카테고리', 'quotations.form.category.placeholder': '카테고리 선택',
@@ -97,11 +96,7 @@ export const translations = {
     'quotations.detail.finalprice': '최종 제안가', 'quotations.detail.items': '견적 항목',
     'quotations.col.item': '품목', 'quotations.col.qty': '수량', 'quotations.col.unit': '단가', 'quotations.col.sub': '소계',
     // AgentQuotes
-    'agentquotes.title': '견적 업로드', 'agentquotes.subtitle': '에이전트 견적 파일 업로드 및 수동 편집',
-    'agentquotes.upload.title': '파일 업로드', 'agentquotes.upload.done': '업로드 완료',
-    'agentquotes.upload.hint': '클릭 또는 드래그', 'agentquotes.ai': 'AI 자동 파싱',
-    'agentquotes.factory': '공장 선택', 'agentquotes.category': '장비 카테고리',
-    'agentquotes.editor': '견적 항목 편집기', 'agentquotes.submit': '견적 제출', 'agentquotes.saving': '저장 중...',
+    'agentquotes.title': '견적 업로드', 'agentquotes.subtitle': '공장 견적서를 올리면 업무 카드의 견적으로 정리합니다. 업무 카드의 견적 탭과 같은 편집기입니다',
     // Knowledge
     'knowledge.title': '지식 베이스', 'knowledge.subtitle': '현장 결함 사례 — 사전 QC 점검이 같은 구성품·태그의 사례를 근거로 씁니다',
     'knowledge.add': '신규 등록', 'knowledge.form.title': '결함 사례 등록',
@@ -219,7 +214,6 @@ export const translations = {
     'nav.processBoard': '工序看板', 'nav.timeline': '生产时间轴', 'nav.serials': '序列号查询', 'nav.asrequests': '售后申请',
     'nav.myWork': '今日待办', 'nav.userGuide': '使用指南', 'nav.leads': '咨询受理', 'nav.sales': '销售管道', 'nav.outreach': '开发信自动化', 'nav.marketing': '营销', 'nav.marketingPerf': '营销成效', 'nav.chinaHolidays': '中国假期', 'nav.portfolio': '案例管理', 'nav.contracts': '合同管理', 'nav.decisions': '决策记录', 'nav.groups': '项目分组',
     'nav.bom': 'STEP图纸分析', 'nav.moldReview': '模具预审', 'nav.prototypes': '样机开发', 'nav.quickCad': '制作图纸·3D', 'nav.cad2d': '2D CAD 图纸库', 'nav.circuitLab': '电路仿真', 'nav.pcbStudio': 'PCB布线图', 'nav.agreements': '月度合同管理', 'nav.logisticsRates': '物流费率', 'nav.artcraft': 'ArtCraft', 'nav.financial': '财务报告', 'nav.assistant': 'AI工作助手', 'nav.files': '文件中心',
-    'nav.serviceGuide': '服务使用指南',
     'brand.name': 'AEGIS 云平台',
     // TopBar
     'topbar.search': '搜索页面·卡片·客户', 'topbar.tier.master': 'SaaS 主管理员', 'topbar.tier.service': '团队管理员', 'topbar.tier.sub': '团队成员', 'topbar.tier.client': '客户',
@@ -294,7 +288,7 @@ export const translations = {
     'clients.empty': '暂无注册客户', 'clients.empty.hint': '请点击右上角按钮注册客户',
     'clients.badge': '客户', 'clients.brn.view': '查看营业执照', 'clients.contact': '负责人:',
     // Quotations
-    'quotations.title': '报价管理', 'quotations.subtitle': 'AI解析审核及利润计算',
+    'quotations.title': '报价管理', 'quotations.subtitle': '汇总所有任务卡的报价，录入和修改使用任务卡的报价编辑器',
     'quotations.add': '新建报价', 'quotations.form.title': '填写报价单',
     'quotations.form.factory': '选择工厂', 'quotations.form.client': '选择客户',
     'quotations.form.category': '设备类别', 'quotations.form.category.placeholder': '选择类别',
@@ -306,11 +300,7 @@ export const translations = {
     'quotations.detail.finalprice': '最终报价', 'quotations.detail.items': '报价明细',
     'quotations.col.item': '品目', 'quotations.col.qty': '数量', 'quotations.col.unit': '单价', 'quotations.col.sub': '小计',
     // AgentQuotes
-    'agentquotes.title': '上传报价', 'agentquotes.subtitle': '代理商报价文件上传及手动编辑',
-    'agentquotes.upload.title': '文件上传', 'agentquotes.upload.done': '上传完成',
-    'agentquotes.upload.hint': '点击或拖拽', 'agentquotes.ai': 'AI自动解析',
-    'agentquotes.factory': '选择工厂', 'agentquotes.category': '设备类别',
-    'agentquotes.editor': '报价明细编辑器', 'agentquotes.submit': '提交报价', 'agentquotes.saving': '保存中...',
+    'agentquotes.title': '上传报价', 'agentquotes.subtitle': '上传工厂报价单后整理为任务卡的报价，与任务卡报价页使用同一编辑器',
     // Knowledge
     'knowledge.title': '知识库', 'knowledge.subtitle': '现场缺陷案例 — 事前QC检查会引用相同部件·标签的案例',
     'knowledge.add': '新建', 'knowledge.form.title': '登记缺陷案例',

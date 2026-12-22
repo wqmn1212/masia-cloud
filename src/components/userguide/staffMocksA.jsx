@@ -13,7 +13,6 @@ export function MenuMock({ zh }) {
           <Mark n={2}><div className="px-1">{L(zh, '오늘 할 일', '今日待办')}</div></Mark>
           <div>{L(zh, '대시보드', '仪表板')}</div>
           <Mark n={1}><div className="px-1">{L(zh, '이용 가이드', '使用指南')}</div></Mark>
-          <div>{L(zh, '서비스 사용 가이드', '服务使用指南')}</div>
           <div className="opacity-50">…</div>
           <Mark n={3}><div className="px-1">{L(zh, '중국 휴무', '中国假期')}</div></Mark>
           <div className="opacity-50">…</div>

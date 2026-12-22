@@ -1,6 +1,6 @@
 // 회계 정산 검산: 카드 완료 마진(견적 합산·물류비 포함/별도·원가 모름), 금액 환산, 서버 규칙(로그인 없는 호출·삭제 보관·자기 확정·환율)
 import fs from 'node:fs';
-import { computeAmounts, marginBasis, quoteCostUsd } from '../base44/functions/accountingAction/calc.ts';
+import { computeAmounts, marginBasis, quoteCostUsd } from '../base44/shared/accountingCalc.ts';
 
 let fails = 0;
 const ok = (name, cond) => { if (!cond) fails += 1; console.log(cond ? 'OK  ' : 'FAIL', name); };
@@ -35,6 +35,10 @@ ok('팀 관리자는 자기 입력을 스스로 확정 못 함', entry.includes(
 ok('환율 고정값으로 추측하지 않음', !/\|\| 7\.1|\|\| 1350/.test(entry));
 ok('목록·합계에서 삭제·반려 제외', fs.readFileSync('src/lib/accountingApi.js', 'utf8').includes("$nin: ['REJECTED', 'DELETED']"));
 ok('확정 기준 잔액 표시', fs.readFileSync('src/components/accounting/useAccounting.js', 'utf8').includes("status: 'CONFIRMED'"));
+
+ok('자동 마진은 원장의 실제 마진 (예상 마진을 금액으로 넣지 않음)', entry.includes('amount: real.amount') && !entry.includes('amount: basis.margin') && entry.includes('amount: m.amount'));
+ok('원장 만들기는 팀 확인·중복 확인 뒤에', entry.includes("action === 'create_ledger'") && entry.includes('if (have) return'));
+ok('팀을 지정한 맞추기도 권한 확인', /import_ledger'[\s\S]{0,260}inScope\(tenantId\)/.test(entry));
 
 console.log(fails ? `${fails} FAIL` : 'accounting ok');
 if (fails) process.exit(1);

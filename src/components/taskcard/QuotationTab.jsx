@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { uploadPrivate, openStoredFile, storedFileUrl } from '@/lib/storedFile';
@@ -94,8 +94,9 @@ const emptyForm = {
   logistics_destination: '',
 };
 
-export default function QuotationTab({ card, user }) {
-  const [showForm, setShowForm] = useState(false);
+// autoOpen · initialFile: 견적 관리·견적 업로드 화면(QuoteStart)에서 바로 입력창을 열고 파일을 읽힌다
+export default function QuotationTab({ card, user, autoOpen = false, initialFile = null }) {
+  const [showForm, setShowForm] = useState(autoOpen);
   const [form, setForm] = useState({ ...emptyForm, factory_name: card.factory_name || '', client_name: card.client_name || '' });
   const [uploading, setUploading] = useState(false);
   const [parsing, setParsing] = useState(false);
@@ -217,6 +218,12 @@ export default function QuotationTab({ card, user }) {
       toast({ title: '견적서를 읽지 못했습니다', description: e?.response?.data?.error || e.message, variant: 'destructive' });
     } finally { setParsing(false); }
   };
+  const startedFile = useRef(false);
+  useEffect(() => {
+    if (!initialFile || startedFile.current) return;
+    startedFile.current = true;
+    handleFileUpload(initialFile);
+  }, [initialFile]);
   const applyImport = (imp) => {
     const f0 = imp.form;
     setForm(f => ({

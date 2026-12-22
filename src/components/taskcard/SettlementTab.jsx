@@ -10,6 +10,8 @@ import { Plus, Save, TrendingUp, DollarSign } from 'lucide-react';
 import SettlementQuotePicker from './SettlementQuotePicker';
 import SettlementQuoteLines from './SettlementQuoteLines';
 import { quoteAmount } from '@/lib/quoteAmount';
+import { countedProfit, expectedRmb, isReceived, needsMargin, profitOf, sharePercentOf, splitLedger } from '@/lib/settlementRule';
+import { afterLedgerSaved, SYNC_FAILED } from '@/lib/accountingApi';
 
 const STATUS_META = {
   PENDING:           { label: '대기 중',         color: 'bg-muted text-muted-foreground' },
@@ -47,24 +49,31 @@ export default function SettlementTab({ card, user }) {
     queryFn: () => base44.entities.FinancialLedger.filter({ card_id: card.id }, '-project_date'),
   });
 
-  const activeLedger = ledgers[0] || null;
+  // 원장이 여러 건이면 입금이 확인된 것을 먼저 연다 (나머지는 정산 대시보드에서)
+  const activeLedger = ledgers.find(isReceived) || ledgers[0] || null;
+  const reflect = async () => {
+    const ok = await afterLedgerSaved(queryClient, card.id, card.tenant_id);
+    if (!ok) toast({ title: SYNC_FAILED, variant: 'destructive' });
+  };
+  const failed = (e) => toast({ title: '저장하지 못했습니다', description: e?.message, variant: 'destructive' });
 
   const createMutation = useMutation({
     mutationFn: (data) => base44.entities.FinancialLedger.create(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['ledger-by-card', card.id] });
-      queryClient.invalidateQueries({ queryKey: ['financial-ledgers'] });
+    onSuccess: (saved) => {
+      setForm(saved?.id ? { ...saved } : null);
+      reflect();
       toast({ title: '정산 원장 생성 완료 — 정산 대시보드에서도 확인하세요' });
     },
+    onError: failed,
   });
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => base44.entities.FinancialLedger.update(id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['ledger-by-card', card.id] });
-      queryClient.invalidateQueries({ queryKey: ['financial-ledgers'] });
+      reflect();
       toast({ title: '정산 내역 저장 완료' });
     },
+    onError: failed,
   });
 
   useEffect(() => {
@@ -91,7 +100,7 @@ export default function SettlementTab({ card, user }) {
 
   const setF = (field, value) => setForm(f => ({ ...f, [field]: value }));
 
-  // 선택한 견적서 금액을 그대로 정산 기준으로 채운다
+  // 선택한 견적서 금액으로 직송금·원가를 채운다. 실제 마진은 사람이 입력한다 (예상 마진을 자동으로 넣지 않는다)
   const pickQuote = (ids, quotes) => {
     const sum = (k) => quotes.reduce((s, q) => s + (Number(q[k]) || 0), 0);
     const usdSum = quotes.reduce((s, q) => s + (quoteAmount(q).usd || 0), 0);
@@ -113,7 +122,6 @@ export default function SettlementTab({ card, user }) {
       quote_amount_usd: usdSum,
       client_to_factory_usd: usdSum,
       factory_base_cost_usd: sum('options_total_usd'),
-      actual_margin_rmb: Number(quotes.reduce((s, x) => s + ((quoteAmount(x).usd || 0) - (Number(x.options_total_usd) || 0)) * (Number(x.exchange_rate_usd_cny) || 7.2), 0).toFixed(2)),
       exchange_rate: q?.exchange_rate_usd_cny || f.exchange_rate,
       incoterms: ['EXW', 'FOB_SHANGHAI', 'FOB_GUANGZHOU', 'CIF'].includes(q?.incoterms) ? q.incoterms : f.incoterms,
       machine_description: f.machine_description || quotes.map(x => x.product_name).filter(Boolean).join(' + '),
@@ -149,13 +157,12 @@ export default function SettlementTab({ card, user }) {
   };
 
   // 자동 계산
-  const sharePct = form && form.hq_share_percent !== '' && form.hq_share_percent != null ? Number(form.hq_share_percent) : 50;
+  const sharePct = sharePercentOf(form);
   const expectedKickback = form
     ? ((Number(form.client_to_factory_usd) || 0) - (Number(form.factory_base_cost_usd) || 0)).toFixed(2)
     : '0.00';
-  const hqShare = form
-    ? ((Number(form.actual_margin_rmb) || 0) * sharePct / 100 + (Number(form.adjustment_rmb) || 0)).toFixed(2)
-    : '0.00';
+  const hqShare = form ? splitLedger(form).hq : 0;
+  const expected = form ? expectedRmb(form) : null;
 
   if (isLoading) return <div className="h-40 flex items-center justify-center"><div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" /></div>;
 
@@ -204,8 +211,9 @@ export default function SettlementTab({ card, user }) {
             <p className="text-body font-bold">${expectedKickback}</p>
           </div>
           <div className="bg-accent/10 rounded-lg p-2 text-center">
-            <p className="text-micro text-muted-foreground">실제 마진 (RMB)</p>
-            <p className="text-body font-bold text-accent">¥{Number(form.actual_margin_rmb || 0).toLocaleString()}</p>
+            <p className="text-micro text-muted-foreground">수익 · 실제 마진 (RMB)</p>
+            <p className="text-body font-bold text-accent">¥{countedProfit(form).toLocaleString()}</p>
+            {!isReceived(form) ? <p className="text-micro text-muted-foreground">입금 전이라 합계에 안 들어갑니다</p> : needsMargin(form) && <p className="text-micro font-semibold text-warning-text">실제 마진 입력 필요</p>}
           </div>
           <div className="bg-primary/10 rounded-lg p-2 text-center">
             <p className="text-micro text-muted-foreground">HQ 몫 (RMB)</p>
@@ -213,6 +221,8 @@ export default function SettlementTab({ card, user }) {
           </div>
         </div>
       )}
+
+      {ledgers.length > 1 && <p className="text-caption text-muted-foreground">이 카드에 정산 원장이 {ledgers.length}건 있습니다. 나머지는 정산 대시보드에서 확인하세요.</p>}
 
       <SettlementQuotePicker cardId={card.id} value={form.quotation_ids || (form.quotation_id ? [form.quotation_id] : [])} onPick={pickQuote} />
       <SettlementQuoteLines lines={form.quote_lines} />
@@ -278,6 +288,9 @@ export default function SettlementTab({ card, user }) {
           <div>
             <Label className="text-caption">실제 마진 총합 (RMB)</Label>
             <Input type="number" value={form.actual_margin_rmb || ''} onChange={e => setF('actual_margin_rmb', e.target.value)} className="h-8 text-caption" />
+            {expected > 0 && Number(form.actual_margin_rmb || 0) !== expected && (
+              <button type="button" onClick={() => setF('actual_margin_rmb', expected)} className="mt-1 text-micro text-primary hover:underline">예상 ¥{expected.toLocaleString()} 그대로 넣기</button>
+            )}
           </div>
           <div>
             <Label className="text-caption">HQ 정산 비율 (%)</Label>
@@ -298,7 +311,7 @@ export default function SettlementTab({ card, user }) {
             <Input value={form.note_1 || ''} onChange={e => setF('note_1', e.target.value)} className="h-8 text-caption" placeholder="비고" />
           </div>
         </div>
-        {(form.actual_margin_rmb > 0) && (
+        {profitOf(form) > 0 && (
           <div className="flex items-center gap-2 px-2 py-1.5 bg-primary/10 rounded-lg text-caption">
             <TrendingUp className="w-3.5 h-3.5 text-primary" />
             <span className="text-muted-foreground">HQ 최종 수령 ({sharePct}% + 조율):</span>

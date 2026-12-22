@@ -2,11 +2,14 @@ import React from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { TrendingUp } from 'lucide-react';
+import { expectedRmb } from '@/lib/settlementRule';
 
 export default function Step2KickbackInput({ data, onChange }) {
   const actualKickback = Number(data.actual_kickback_rmb) || 0;
   const rate = Number(data.exchange_rate) || 0;
   const kickbackUsd = rate > 0 ? actualKickback / rate : 0;
+
+  const expected = expectedRmb(data);
 
   const handleChange = (field, value) => {
     onChange({ ...data, [field]: Number(value) });
@@ -30,6 +33,9 @@ export default function Step2KickbackInput({ data, onChange }) {
             placeholder="0.00"
             className="font-mono"
           />
+          {expected > 0 && actualKickback !== expected && (
+            <button type="button" onClick={() => handleChange('actual_kickback_rmb', expected)} className="mt-1 text-caption text-primary hover:underline">예상 ¥{expected.toLocaleString()} 그대로 넣기</button>
+          )}
         </div>
         <div>
           <Label className="text-caption text-muted-foreground">당일 환율 (1 USD = ? RMB)</Label>

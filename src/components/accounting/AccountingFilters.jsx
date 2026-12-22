@@ -12,10 +12,10 @@ export default function AccountingFilters({ value, onChange }) {
   const active = Object.values(value).some(Boolean);
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-2xl border bg-card p-3">
-      <label className="flex items-center gap-1 text-caption text-muted-foreground">기간
-        <input type="month" value={value.from} onChange={(e) => set({ from: e.target.value })} className={sel} aria-label="시작 월" />
+      <label className="flex min-w-0 max-w-full items-center gap-1 text-caption text-muted-foreground">기간
+        <input type="month" value={value.from} onChange={(e) => set({ from: e.target.value })} className={`${sel} min-w-0 flex-1`} aria-label="시작 월" />
         ~
-        <input type="month" value={value.to} onChange={(e) => set({ to: e.target.value })} className={sel} aria-label="끝 월" />
+        <input type="month" value={value.to} onChange={(e) => set({ to: e.target.value })} className={`${sel} min-w-0 flex-1`} aria-label="끝 월" />
       </label>
       <select value={value.client} onChange={(e) => set({ client: e.target.value })} className={`${sel} min-w-[150px]`} aria-label="고객사">
         <option value="">전체 고객사</option>

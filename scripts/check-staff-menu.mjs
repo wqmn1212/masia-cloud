@@ -1,4 +1,4 @@
-// 직원 메뉴 묶기 검사: 예전 메뉴 45개가 빠짐·겹침 없이 26개 메뉴 안에 있고, 계정마다 보이는 화면이 예전과 같은지
+// 직원 메뉴 묶기 검사: 예전 메뉴 44개(이용 가이드에 합친 서비스 사용 가이드 제외)가 빠짐·겹침 없이 26개 메뉴 안에 있고, 계정마다 보이는 화면이 예전과 같은지
 // 실행: npm run check:staff-menu
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,10 +10,10 @@ const { STAFF_MENU, staffMenuFor, menuOf } = await import(await load('src/lib/st
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; }; const eq = (a, b, m) => { assert.deepEqual(a, b, m); n++; };
 
 // 묶기 전 메뉴 (주소, 보이는 등급)
-const OLD = [['/dashboard'], ['/my-work'], ['/task-board'], ['/process-board'], ['/groups'], ['/admin-inbox', ['master', 'service']], ['/assistant'], ['/leads'], ['/sales'], ['/outreach'], ['/clients'], ['/quotations'], ['/agent-quotes'], ['/contracts'], ['/agreements'], ['/portfolio-admin'], ['/marketing'], ['/marketing-performance', ['master']], ['/requirements'], ['/timeline'], ['/decisions'], ['/file-center'], ['/knowledge'], ['/china-holidays'], ['/prototypes'], ['/quick-cad'], ['/cad-2d'], ['/circuit-lab'], ['/pcb-studio'], ['/bom-extractor'], ['/mold-review'], ['/design-archive', ['master', 'service']], ['/artcraft'], ['/factories'], ['/serials'], ['/as-requests'], ['/settlement'], ['/accounting', ['master', 'service']], ['/financial-report'], ['/logistics-rates'], ['/master-admin', ['master']], ['/team', ['service']], ['/user-permissions', ['service']], ['/user-guide'], ['/service-guide']];
+const OLD = [['/dashboard'], ['/my-work'], ['/task-board'], ['/process-board'], ['/groups'], ['/admin-inbox', ['master', 'service']], ['/assistant'], ['/leads'], ['/sales'], ['/outreach'], ['/clients'], ['/quotations'], ['/agent-quotes'], ['/contracts'], ['/agreements'], ['/portfolio-admin'], ['/marketing'], ['/marketing-performance', ['master']], ['/requirements'], ['/timeline'], ['/decisions'], ['/file-center'], ['/knowledge'], ['/china-holidays'], ['/prototypes'], ['/quick-cad'], ['/cad-2d'], ['/circuit-lab'], ['/pcb-studio'], ['/bom-extractor'], ['/mold-review'], ['/design-archive', ['master', 'service']], ['/artcraft'], ['/factories'], ['/serials'], ['/as-requests'], ['/settlement'], ['/accounting', ['master', 'service']], ['/financial-report'], ['/logistics-rates'], ['/master-admin', ['master']], ['/team', ['service']], ['/user-permissions', ['service']], ['/user-guide']];
 const items = STAFF_MENU.flatMap((g) => g.items); const tabs = items.flatMap((m) => m.tabs);
 eq(items.length, 26, '메뉴 26개');
-eq(tabs.map((t) => t.path).sort(), OLD.map(([p]) => p).sort(), '예전 주소 45개가 한 번씩');
+eq(tabs.map((t) => t.path).sort(), OLD.map(([p]) => p).sort(), '예전 주소 44개가 한 번씩');
 eq(new Set(items.map((m) => m.key)).size, 26, '메뉴 키 겹침 없음');
 
 const before = (u) => OLD.filter(([p, tiers]) => (!tiers || tiers.includes(u.account_tier)) && canAccessPath(u, p)).map(([p]) => p).sort();

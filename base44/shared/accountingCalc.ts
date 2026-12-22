@@ -1,4 +1,4 @@
-import { quoteAmount } from '../../shared/quoteAmount.ts';
+import { quoteAmount } from './quoteAmount.ts';
 // 회계 금액 계산: 원 금액 + 환산 기준 → USD/CNY 환산 · 유입/지출/잔액 기여분
 // 잔액 = 유입 − 지출 + 조정 (USD)
 export const TYPES = ['INFLOW_MARGIN', 'OUTFLOW_SAMPLE', 'OUTFLOW_ACTIVITY', 'OUTFLOW_COST', 'ADJUSTMENT'];
