@@ -1,6 +1,7 @@
 import base44 from "@base44/vite-plugin"
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import guidePages from './scripts/guide-pages.mjs'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -16,6 +17,7 @@ export default defineConfig({
       visualEditAgent: true
     }),
     react(),
+    guidePages(),
   ],
   // occt-import-js (OpenCascade WASM) 지원
   assetsInclude: ['**/*.wasm'],
