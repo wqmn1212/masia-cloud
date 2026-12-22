@@ -71,7 +71,7 @@ export function ApprovalMock({ zh }) {
 
 export function QuoteDigestMock({ zh }) {
   return (
-    <Frame title={L(zh, '내 업무 → 오늘 요약 (아침 메일 08:30)', '我的工作 → 今日摘要（早间邮件 08:30）')} badge={L(zh, '예시 화면', '示例画面')}>
+    <Frame title={L(zh, '아침 메일 08:30 · 오늘 할 일에도 같은 내용', '早间邮件 08:30 · 今日待办内容相同')} badge={L(zh, '예시 화면', '示例画面')}>
       <Mark n={1}><div className="p-1"><b className="text-primary">{L(zh, '오늘 마감', '今日截止')}</b> · {L(zh, '타정기 5구 · 견적 기한 (고객에게 보낸 견적 없음)', '5冲压片机 · 报价截止（尚未发给客户）')}</div></Mark>
       <Mark n={2} className="mt-1"><div className="p-1"><b className="text-warning-text">{L(zh, '공장 대기', '等待工厂')}</b> · {L(zh, '운용 견적서 4일째 미회신', '运涌 报价单 4 天未回复')}</div></Mark>
       <Mark n={3} className="mt-1"><div className="p-1"><b>{L(zh, '확인할 것', '待确认')}</b> · {L(zh, '공장 견적 초안 (마진 확인 후 검토 요청) · 견적 반려됨: 마진 15% 이상', '工厂报价草稿（确认利润后申请审核）· 报价被退回：利润 15% 以上')}</div></Mark>

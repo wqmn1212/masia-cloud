@@ -10,8 +10,8 @@ export function MenuMock({ zh }) {
       <div className="flex gap-3">
         <div className="w-36 shrink-0 rounded bg-sidebar text-sidebar-foreground p-2 space-y-2">
           <div className="opacity-60 text-[10px]">{L(zh, '본사 관리', '总部管理')}</div>
+          <Mark n={2}><div className="px-1">{L(zh, '오늘 할 일', '今日待办')}</div></Mark>
           <div>{L(zh, '대시보드', '仪表板')}</div>
-          <Mark n={2}><div className="px-1">{L(zh, '내 업무', '我的工作')}</div></Mark>
           <Mark n={1}><div className="px-1">{L(zh, '이용 가이드', '使用指南')}</div></Mark>
           <div>{L(zh, '서비스 사용 가이드', '服务使用指南')}</div>
           <div className="opacity-50">…</div>
@@ -21,6 +21,7 @@ export function MenuMock({ zh }) {
         </div>
         <div className="flex-1 min-w-0 space-y-3">
           <div className="flex justify-end gap-3 border-b pb-2">
+            <Mark n={7} inline><span className="px-1 text-muted-foreground">🔍 {L(zh, '검색', '搜索')}</span></Mark>
             <Mark n={5} inline>🔔</Mark>
             <Mark n={6} inline><span className="px-1">KR / 中文</span></Mark>
           </div>

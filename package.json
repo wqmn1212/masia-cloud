@@ -30,6 +30,8 @@
     "check:settlement-rule": "node scripts/check-settlement-rule.mjs",
     "check:video-timeline": "node scripts/check-video-timeline.mjs",
     "check:staff-menu": "node scripts/check-staff-menu.mjs",
+    "check:today-work": "node scripts/check-today-work.mjs",
+    "check:global-search": "node scripts/check-global-search.mjs",
     "check:three-view": "node scripts/check-three-view.mjs",
     "check:three-view-3d": "node scripts/check-three-view-3d.mjs",
     "check:design-flow": "node scripts/check-design-flow.mjs",

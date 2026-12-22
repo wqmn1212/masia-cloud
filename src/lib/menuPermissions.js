@@ -57,14 +57,10 @@ export const CLIENT_MENU_OPTIONS = [
   { path: '/client/guide', label: '이용 가이드', labelKey: 'nav.clientGuide' },
 ];
 
-// 로그인 후 진입할 기본 화면 — 고객사(client) 등급은 고객 포털로 보낸다
+// 로그인 후 진입할 기본 화면 — 고객사(client) 등급은 고객 포털, 직원은 모두 '오늘 할 일'(직원이면 누구나 열 수 있다)
 export const getHomePath = (user) => {
   if (user?.account_tier === 'client') return CLIENT_MENU_OPTIONS[0].path;
-  if (user?.account_tier === 'sub') {
-    return (user.allowed_tabs || []).map(normalize)
-      .find(path => TEAM_MENU_OPTIONS.some(item => item.path === path)) || '/dashboard';
-  }
-  return '/dashboard';
+  return ['master', 'service', 'sub'].includes(user?.account_tier) ? '/my-work' : '/dashboard';
 };
 
 export const CLIENT_CARD_TABS = ['overview', 'quotation', 'qc', 'chat', 'settlement', 'files'];

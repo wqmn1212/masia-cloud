@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
@@ -62,6 +63,12 @@ export default function TaskBoard() {
   const [linkedCardId, setLinkedCardId] = useState(() => new URLSearchParams(window.location.search).get('card'));
   // ?tab=settlement 처럼 열 탭도 지정할 수 있다 (관리자 할 일 등에서 연결). 카드를 닫으면 기본 탭으로 돌아간다
   const [linkedTab, setLinkedTab] = useState(() => new URLSearchParams(window.location.search).get('tab'));
+  // 보드가 열려 있을 때 통합 검색·알림에서 카드를 골라도 바로 연다
+  const { search: urlSearch, key: urlKey } = useLocation();
+  useEffect(() => {
+    const p = new URLSearchParams(urlSearch);
+    if (p.get('card')) { setLinkedCardId(p.get('card')); setLinkedTab(p.get('tab')); }
+  }, [urlSearch, urlKey]);
   const { query: search, setQuery: setSearch } = useSearch();
   const { lang, t, content } = useLanguage();
   const [filterCategory, setFilterCategory] = useState('ALL');
