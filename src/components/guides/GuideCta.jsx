@@ -1,5 +1,5 @@
 import React from 'react';
-import { guideCtaHref, rememberGuideTouch } from '@/lib/guides';
+import { guideCtaHref, rememberGuideTouch, trackGuideCta } from '@/lib/guides';
 
 export default function GuideCta({ slug, text, isAuthenticated, compact = false }) {
   return (
@@ -9,7 +9,7 @@ export default function GuideCta({ slug, text, isAuthenticated, compact = false 
       </p>
       <a
         href={guideCtaHref(slug, isAuthenticated)}
-        onClick={() => rememberGuideTouch(slug)}
+        onClick={() => { rememberGuideTouch(slug); trackGuideCta(slug, compact ? 'middle' : 'bottom'); }}
         className={compact
           ? 'inline-flex justify-center bg-landing-brand hover:bg-landing-brand-hover text-white text-[14px] font-bold px-5 py-3 rounded-[10px]'
           : 'mt-5 inline-flex bg-landing-brand hover:bg-landing-brand-hover text-white text-[15px] font-bold px-6 py-3.5 rounded-[10px]'}

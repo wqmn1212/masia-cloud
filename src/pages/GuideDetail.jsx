@@ -1,12 +1,17 @@
 import React, { useEffect } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import GuideBreadcrumb from '@/components/guides/GuideBreadcrumb';
+import GuideRelated from '@/components/guides/GuideRelated';
+import GuideAboutAegis from '@/components/guides/GuideAboutAegis';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import useLandingLang from '@/lib/useLandingLang';
 import { getHomePath } from '@/lib/menuPermissions';
-import { SITE, formatDate, usePageSeo } from '@/lib/guides';
+import { SITE, formatDate, usePageSeo, relatedGuides, guideTextUrl, GUIDE_INDEX_FIELDS } from '@/lib/guides';
+
+const LOGO = 'https://media.base44.com/images/public/6a0c1b56a385588fbd4454f5/6d13f8d25_logo.png';
 import LandingHeader from '@/components/landing/LandingHeader';
 import LandingFooter from '@/components/landing/LandingFooter';
 import GuideBody from '@/components/guides/GuideBody';
@@ -32,23 +37,37 @@ export default function GuideDetail() {
     return () => m.remove();
   }, [notFound]);
 
+  // 관련 글 계산용 공개 글 목록 (본문 제외)
+  const { data: index = [] } = useQuery({
+    queryKey: ['public-guide-index'],
+    queryFn: () => base44.entities.GuideArticle.filter({ status: 'published' }, '-published_at', 500, 0, GUIDE_INDEX_FIELDS),
+    staleTime: 5 * 60 * 1000,
+  });
+  const related = guide ? relatedGuides(index, guide) : [];
+
   const url = `${SITE}/guides/${slug}`;
+  // BreadcrumbList 는 플랫폼이 페이지마다 하나 넣어 주므로 여기서는 Article 하나만 넣는다 (중복 방지)
   usePageSeo({
     title: guide ? `${guide.title} | AEGIS 제조 가이드` : '',
     description: guide?.meta_description || '',
     url,
     type: 'article',
+    textUrl: guide ? guideTextUrl(guide.slug) : undefined,
     jsonLd: guide && {
       '@context': 'https://schema.org',
       '@type': 'Article',
       headline: guide.title,
       description: guide.meta_description || undefined,
       keywords: (guide.keywords || []).join(', ') || undefined,
+      articleSection: guide.category || undefined,
+      inLanguage: 'ko-KR',
       datePublished: guide.published_at,
       dateModified: guide.updated_date || guide.published_at,
-      author: { '@type': 'Organization', name: guide.author || 'AEGIS' },
-      publisher: { '@type': 'Organization', name: 'AEGIS Trade', url: SITE },
-      mainEntityOfPage: url,
+      author: { '@type': 'Organization', name: 'AEGIS Trade', url: SITE },
+      publisher: { '@type': 'Organization', name: 'AEGIS Trade', url: SITE, logo: { '@type': 'ImageObject', url: LOGO } },
+      image: LOGO,
+      url,
+      mainEntityOfPage: { '@type': 'WebPage', '@id': url },
     },
   });
 
@@ -56,9 +75,7 @@ export default function GuideDetail() {
     <div lang={lang} className="landing-minimal font-landing text-landing-ink antialiased min-h-screen bg-white">
       <LandingHeader lang={lang} setLang={setLang} isAuthenticated={isAuthenticated} homePath={getHomePath(user)} onLogin={navigateToLogin} />
       <main className="max-w-[760px] mx-auto px-5 lg:px-8 py-12">
-        <Link to="/guides" className="inline-flex items-center gap-1 text-[14px] font-semibold text-landing-muted hover:text-landing-brand">
-          <ArrowLeft className="h-4 w-4" />제조 가이드
-        </Link>
+        <GuideBreadcrumb title={guide?.title} />
         {isLoading ? (
           <div className="flex items-center justify-center py-24 text-landing-muted"><Loader2 className="mr-2 h-5 w-5 animate-spin" />불러오는 중</div>
         ) : notFound ? (
@@ -67,8 +84,10 @@ export default function GuideDetail() {
           <article className="mt-6">
             {guide.category && <span className="rounded-full bg-landing-tint px-2.5 py-1 text-[12px] font-semibold text-landing-brand">{guide.category}</span>}
             <h1 className="mt-4 text-[30px] md:text-[38px] font-extrabold leading-tight tracking-[-1px]">{guide.title}</h1>
-            <p className="mt-3 text-[14px] text-landing-muted2">{guide.author || 'AEGIS'} · {formatDate(guide.published_at)}</p>
+            <p className="mt-3 text-[14px] text-landing-muted2">{guide.author || 'AEGIS'} · <time dateTime={guide.published_at}>{formatDate(guide.published_at)}</time></p>
             <div className="mt-8"><GuideBody guide={guide} isAuthenticated={isAuthenticated} /></div>
+            <GuideRelated guides={related} />
+            <GuideAboutAegis slug={guide.slug} />
           </article>
         )}
       </main>

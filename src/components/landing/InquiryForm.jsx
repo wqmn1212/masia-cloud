@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import FileDropArea from '@/components/files/FileDropArea';
 import { mergeFiles } from '@/lib/clientFileUpload';
 import { getFirstTouch } from '@/lib/utmTracking';
+import { refDomain } from '@/lib/guides';
 
 const EMPTY = { company: '', contact_name: '', phone: '', email: '', quantity: '', target_price: '', detail: '', expected_volume: '', product_lines: '', how_found: '' };
 const HOW_FOUND = { ko: 'AEGIS를 알게 된 경로 (선택)', en: 'How did you hear about us? (optional)', zh: '您是如何了解我们的？（选填）' };
@@ -74,7 +75,12 @@ export default function InquiryForm({ lang }) {
         referrer: document.referrer || '',
         ...getFirstTouch(),
       });
-      base44.analytics.track({ eventName: 'inquiry_submitted', properties: { interest: interest || 'UNDECIDED' } });
+      const touch = getFirstTouch();
+      base44.analytics.track({ eventName: 'inquiry_submitted', properties: {
+        interest: interest || 'UNDECIDED',
+        guide_slug: touch.utm_source === 'guide' ? touch.utm_campaign || '' : '',
+        ref_domain: refDomain(),
+      } });
       setStatus('done');
     } catch (err) {
       const code = err?.response?.status || err?.status;

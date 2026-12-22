@@ -5,6 +5,12 @@ const FIELDS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'];
 
 export function captureFirstTouch() {
   try {
+    // 유입 도메인: 외부 referrer 의 도메인만 남긴다 (주소·검색어 등은 남기지 않음)
+    if (!sessionStorage.getItem('aegis_ref_domain')) {
+      let host = '';
+      try { host = document.referrer ? new URL(document.referrer).hostname : ''; } catch { host = ''; }
+      sessionStorage.setItem('aegis_ref_domain', host && host !== window.location.hostname ? host.slice(0, 100) : 'direct');
+    }
     if (sessionStorage.getItem(KEY)) return;
     const params = new URLSearchParams(window.location.search);
     const data = { landing_path: window.location.pathname };
