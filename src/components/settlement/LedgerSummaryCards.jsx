@@ -1,11 +1,12 @@
 import React from 'react';
 import { Card } from '@/components/ui/card';
 import { DollarSign, TrendingUp, Crown, AlertCircle } from 'lucide-react';
+import { profitOf, splitLedger } from '@/lib/settlementRule';
 
 export default function LedgerSummaryCards({ ledgers }) {
   const totalExpectedKickback = ledgers.reduce((s, l) => s + (Number(l.expected_kickback_usd) || 0), 0);
-  const totalActualRmb = ledgers.reduce((s, l) => s + (Number(l.actual_kickback_rmb) || 0), 0);
-  const totalHQShare = ledgers.reduce((s, l) => s + (Number(l.hq_final_share_rmb) || 0), 0);
+  const totalActualRmb = ledgers.reduce((s, l) => s + profitOf(l), 0);
+  const totalHQShare = ledgers.reduce((s, l) => s + splitLedger(l).hq, 0);
   const pendingCount = ledgers.filter(l => l.status === 'PENDING' || l.status === 'KICKBACK_RECEIVED').length;
 
   const cards = [
@@ -19,7 +20,7 @@ export default function LedgerSummaryCards({ ledgers }) {
       valueColor: 'text-warning-text',
     },
     {
-      label: '실수금 커미션 합계',
+      label: '수익 합계',
       value: `¥${totalActualRmb.toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
       sub: 'RMB 기준',
       icon: TrendingUp,
@@ -28,7 +29,7 @@ export default function LedgerSummaryCards({ ledgers }) {
       valueColor: 'text-accent',
     },
     {
-      label: '본사 누적 수령액',
+      label: '본사 몫 합계 (50%)',
       value: `¥${totalHQShare.toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
       sub: 'RMB 기준',
       icon: Crown,

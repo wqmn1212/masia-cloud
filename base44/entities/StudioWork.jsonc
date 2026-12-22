@@ -1,0 +1,132 @@
+{
+  "name": "StudioWork",
+  "type": "object",
+  "description": "ArtCraft 작업 파일 (일러스트·포토샵·프리미어). 저장할 때마다 새 번호로 쌓고 덮어쓰지 않는다",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "팀 ID (데이터 격리 키)"
+    },
+    "kind": {
+      "type": "string",
+      "description": "작업 종류",
+      "enum": [
+        "vector",
+        "photo",
+        "video"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "description": "작업 이름"
+    },
+    "rev": {
+      "type": "number",
+      "description": "저장 번호 1, 2, 3…"
+    },
+    "root_id": {
+      "type": "string",
+      "description": "첫 저장 기록 ID (같은 작업 묶음, 첫 저장이면 빈 값)"
+    },
+    "file_uri": {
+      "type": "string",
+      "description": "비공개 작업 파일(JSON) uri"
+    },
+    "size": {
+      "type": "number",
+      "description": "바이트"
+    },
+    "thumb": {
+      "type": "string",
+      "description": "작은 미리보기 (data:image/jpeg, 20KB 안쪽)"
+    },
+    "created_by_name": {
+      "type": "string",
+      "description": "저장한 사람"
+    },
+    "uploader_id": {
+      "type": "string",
+      "description": "저장한 사용자 ID"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "kind",
+    "title",
+    "rev",
+    "file_uri"
+  ],
+  "rls": {
+    "create": {
+      "$and": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "data.account_tier": "master"
+              }
+            },
+            {
+              "user_condition": {
+                "data.account_tier": "service"
+              }
+            },
+            {
+              "user_condition": {
+                "data.account_tier": "sub"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.account_tier": "master"
+          }
+        },
+        {
+          "$and": [
+            {
+              "data.tenant_id": "{{user.data.tenant_id}}"
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "data.account_tier": "master"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.account_tier": "service"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.account_tier": "sub"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "data.account_tier": "master"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "data.account_tier": "master"
+      }
+    }
+  }
+}

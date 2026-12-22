@@ -10,14 +10,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle
 } from '@/components/ui/dialog';
-import { Plus, ChevronRight, Edit2 } from 'lucide-react';
+import { Plus, Edit2 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import Step1DirectPayment from '@/components/settlement/Step1DirectPayment';
 import Step2KickbackInput from '@/components/settlement/Step2KickbackInput';
 import Step3HQShare from '@/components/settlement/Step3HQShare';
 import LedgerSummaryCards from '@/components/settlement/LedgerSummaryCards';
-
-const BASE_ACTIVITY_FEE = 50000;
+import MonthlySettlement from '@/components/settlement/MonthlySettlement';
+import { profitOf, sharePercentOf, splitLedger, splitProfit } from '@/lib/settlementRule';
 
 const STATUS_MAP = {
   PENDING: { label: '대기', className: 'bg-muted text-muted-foreground' },
@@ -69,17 +69,18 @@ export default function Settlement() {
   // Recalculate derived fields whenever inputs change
   const computedForm = React.useMemo(() => {
     const expectedKickback = (Number(form.client_to_factory_usd) || 0) - (Number(form.factory_base_cost_usd) || 0);
-    const actualMargin = Number(form.actual_kickback_rmb) || 0;
-    const adjustment = Number(form.adjustment_rmb) || 0;
-    const netMargin = actualMargin - BASE_ACTIVITY_FEE + adjustment;
-    const hqShare = netMargin / 2;
+    // 카드에서 확정한 마진이 있으면 그대로 두고, 이 화면에서 실수금을 고쳤을 때만 실수금을 수익으로 쓴다
+    const kickback = Number(form.actual_kickback_rmb) || 0;
+    const kept = editItem && kickback === (Number(editItem.actual_kickback_rmb) || 0);
+    const actualMargin = kept ? profitOf(editItem) : kickback;
+    const { hq: hqShare } = splitProfit(actualMargin, { percent: sharePercentOf(form), adjustment: form.adjustment_rmb });
     return {
       ...form,
       expected_kickback_usd: expectedKickback,
       actual_margin_rmb: actualMargin,
       hq_final_share_rmb: hqShare,
     };
-  }, [form]);
+  }, [form, editItem]);
 
   const createMutation = useMutation({
     mutationFn: (data) => base44.entities.FinancialLedger.create(data),
@@ -115,15 +116,12 @@ export default function Settlement() {
     setCreateOpen(true);
   };
 
-  // Totals for summary cards
-  const totalMarginPool = ledgers.reduce((s, l) => s + (Number(l.actual_kickback_rmb) || 0), 0);
-
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">정산 대시보드</h1>
-          <p className="text-body text-muted-foreground mt-1">페이백 기반 3단계 수익 정산 원장</p>
+          <p className="text-body text-muted-foreground mt-1">수익을 본사와 지사가 50%씩 나누는 정산 원장</p>
         </div>
         <Button onClick={() => { setEditItem(null); setForm(emptyForm); setCreateOpen(true); }}>
           <Plus className="w-4 h-4 mr-2" />신규 정산 등록
@@ -132,37 +130,7 @@ export default function Settlement() {
 
       <LedgerSummaryCards ledgers={ledgers} />
 
-      {/* Monthly pool banner */}
-      {totalMarginPool > 0 && (
-        <Card className="bg-primary/5 border-primary/20">
-          <CardContent className="p-4">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <p className="text-caption text-muted-foreground">전체 총 마진 풀</p>
-                <p className="text-2xl font-extrabold font-mono text-primary">
-                  ¥{totalMarginPool.toLocaleString(undefined, { minimumFractionDigits: 2 })} RMB
-                </p>
-              </div>
-              <div className="flex items-center gap-3 text-body">
-                <div className="text-center">
-                  <p className="text-caption text-muted-foreground">에이전트 고정비 차감</p>
-                  <p className="font-mono font-bold text-destructive">− ¥50,000</p>
-                </div>
-                <ChevronRight className="w-4 h-4 text-muted-foreground" />
-                <div className="text-center">
-                  <p className="text-caption text-muted-foreground">순 마진</p>
-                  <p className="font-mono font-bold">¥{Math.max(0, totalMarginPool - BASE_ACTIVITY_FEE).toLocaleString()}</p>
-                </div>
-                <ChevronRight className="w-4 h-4 text-muted-foreground" />
-                <div className="text-center p-2 rounded-lg bg-primary text-primary-foreground">
-                  <p className="text-micro">본사 수령 (50%)</p>
-                  <p className="font-mono font-extrabold">¥{Math.max(0, (totalMarginPool - BASE_ACTIVITY_FEE) / 2).toLocaleString()}</p>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      <MonthlySettlement ledgers={ledgers} />
 
       {/* Ledger Table */}
       <Card>
@@ -220,7 +188,7 @@ export default function Settlement() {
                           ¥{(Number(l.actual_kickback_rmb) || 0).toLocaleString()}
                         </td>
                         <td className="p-3 text-right font-mono text-caption font-bold text-primary">
-                          ¥{(Number(l.hq_final_share_rmb) || 0).toLocaleString()}
+                          ¥{splitLedger(l).hq.toLocaleString()}
                         </td>
                         <td className="p-3 text-center">
                           <Badge className={`${st.className} border-0 text-micro`}>{st.label}</Badge>
@@ -309,7 +277,7 @@ export default function Settlement() {
                 <Step3HQShare
                   data={form}
                   onChange={(updated) => setForm(prev => ({ ...prev, ...updated }))}
-                  totalMarginRmb={Number(form.actual_kickback_rmb) || 0}
+                  totalMarginRmb={computedForm.actual_margin_rmb}
                 />
               </div>
             </div>
