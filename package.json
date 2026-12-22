@@ -165,6 +165,7 @@
     "react-resizable-panels": "^2.1.7",
     "react-router-dom": "^6.30.6",
     "recharts": "^2.15.4",
+    "remark-gfm": "^4.0.1",
     "replicad": "1.2.1",
     "replicad-opencascadejs": "1.2.1",
     "sonner": "^2.0.1",
