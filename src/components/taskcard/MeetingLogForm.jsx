@@ -103,7 +103,7 @@ export default function MeetingLogForm({ onSubmit, onCancel, saving, initial, au
         <div className="space-y-1">
           <label htmlFor="meeting-chat" className="text-caption font-semibold text-muted-foreground">메신저 대화 (카톡·위챗) — 그대로 붙여 넣으면 저장 후 ‘AI 분석’이 결정·할 일을 뽑아 줍니다</label>
           <ChatFileImport onUse={(text) => handleChange('transcript', text)} />
-          <Textarea id="meeting-chat" rows={6} value={form.transcript || ''} onChange={e => handleChange('transcript', e.target.value.slice(0, 60000))} placeholder={'[길상현] [오후 2:14] 버튼은 뒤쪽으로 옮겨 주세요\n[이호민] [오후 2:15] 네, 다음 주 월요일까지 수정안 드리겠습니다'} className="text-caption font-mono" />
+          <Textarea id="meeting-chat" rows={6} value={form.transcript || ''} onChange={e => handleChange('transcript', e.target.value.slice(0, 60000))} placeholder={'[고객 담당자] [오후 2:14] 버튼은 뒤쪽으로 옮겨 주세요\n[개발 담당자] [오후 2:15] 네, 다음 주 월요일까지 수정안 드리겠습니다'} className="text-caption font-mono" />
           <p className="text-micro text-muted-foreground">{(form.transcript || '').length.toLocaleString()}자 · 대화방 ‘대화 내보내기’ 텍스트도 됩니다 (최대 60,000자)</p>
         </div>
       ) : (

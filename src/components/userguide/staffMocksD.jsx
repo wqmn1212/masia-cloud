@@ -38,7 +38,7 @@ export function PortalMock({ zh }) {
     <Frame title={L(zh, '고객이 보는 화면', '客户看到的画面')} badge={L(zh, '예시 화면', '示例画面')}>
       <Mark n={1}><div className="grid grid-cols-4 gap-1 rounded border p-1"><span className="font-medium">{L(zh, '휴대용 선풍기', '便携风扇')}</span><span>{L(zh, '출고 전 검수', '出货前检验')}</span><span><Badge tone="blue">{L(zh, '고객님', '贵司')}</Badge></span><span>11/18 · 30%</span></div></Mark>
       <Mark n={2} className="mt-1.5"><div className="rounded border p-1">{L(zh, '서류함: CI · PL · 계약서 · ZIP으로 내려받기', '文件柜：CI · PL · 合同 · ZIP 下载')}</div></Mark>
-      <Mark n={3} className="mt-1.5"><div className="rounded border p-1">{L(zh, '담당 PM 이호민 · 답변 평일 10:00~18:00', '负责 PM 李浩民 · 回复 工作日 10:00~18:00')}</div></Mark>
+      <Mark n={3} className="mt-1.5"><div className="rounded border p-1">{L(zh, '담당 PM 홍길동 · 답변 평일 10:00~18:00', '负责 PM 张三 · 回复 工作日 10:00~18:00')}</div></Mark>
       <div className="mt-1.5 rounded border p-1.5"><b>{L(zh, '고객사 관리 → 고객 포털에 담당 PM 보여 주기', '客户管理 → 在客户门户显示负责 PM')}</b><Mark n={4}><div className="p-1">{L(zh, '담당 PM 이름 표시  ⬤━', '显示负责 PM 姓名  ⬤━')}</div></Mark></div>
     </Frame>
   );

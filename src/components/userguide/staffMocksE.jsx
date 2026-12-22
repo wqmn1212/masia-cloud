@@ -64,7 +64,7 @@ export function ApprovalMock({ zh }) {
         <Mark n={3}><div className="p-1"><div className="text-destructive">{L(zh, '⊘ 카드가 고객에게 공개되지 않았습니다', '⊘ 卡片尚未对客户公开')}</div><div className="flex justify-end pt-0.5"><Btn primary>{L(zh, '승인하고 보내기', '批准并发送')}</Btn></div></div></Mark>
         <Mark n={4}><div className="p-1"><div>{L(zh, '반려 사유: 금형 단가 공장에 다시 확인', '退回原因：请向工厂重新确认模具单价')}</div><div className="flex justify-end pt-0.5"><Btn>{L(zh, '반려', '退回')}</Btn></div></div></Mark>
       </div>
-      <Mark n={5} className="mt-1.5"><div className="p-1">{L(zh, 'ZP-3 소형 타정기 · 고객에게 보냄 10/21 · 승인 이호민', 'ZP-3 小型压片机 · 已发给客户 10/21 · 审批 李浩民')} <Btn>{L(zh, '공개 해제', '取消公开')}</Btn></div></Mark>
+      <Mark n={5} className="mt-1.5"><div className="p-1">{L(zh, 'ZP-3 소형 타정기 · 고객에게 보냄 10/21 · 승인 홍길동', 'ZP-3 小型压片机 · 已发给客户 10/21 · 审批 张三')} <Btn>{L(zh, '공개 해제', '取消公开')}</Btn></div></Mark>
     </Frame>
   );
 }

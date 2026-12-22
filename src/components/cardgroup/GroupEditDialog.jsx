@@ -54,10 +54,10 @@ export default function GroupEditDialog({ open, onClose, group, user, onSaved })
         <DialogHeader><DialogTitle>{group?.id ? '그룹 고치기' : '새 프로젝트 그룹'}</DialogTitle></DialogHeader>
         <div className="space-y-3">
           <label className="block text-label font-medium">그룹 이름
-            <Input className="mt-1" value={form.name} placeholder="예: N30 미샤 RF써마 프로" onChange={(e) => set('name', e.target.value)} />
+            <Input className="mt-1" value={form.name} placeholder="예: 무선 스피커 A" onChange={(e) => set('name', e.target.value)} />
           </label>
           <label className="block text-label font-medium">설명 (선택)
-            <Textarea className="mt-1" rows={2} value={form.description} placeholder="예: 레지에나 제조 업무 전체 · 조립 비트라테크" onChange={(e) => set('description', e.target.value)} />
+            <Textarea className="mt-1" rows={2} value={form.description} placeholder="예: 제품 제조 업무 전체 · 조립 공장까지" onChange={(e) => set('description', e.target.value)} />
           </label>
           <label className="block text-label font-medium">고객사
             <select className="mt-1 h-9 w-full rounded-md border bg-background px-2 text-body" value={form.client_id} onChange={(e) => set('client_id', e.target.value)}>
@@ -70,7 +70,7 @@ export default function GroupEditDialog({ open, onClose, group, user, onSaved })
               <p className="text-label font-medium">묶을 카드 <span className="text-muted-foreground">· {form.card_ids.length}장 선택</span></p>
               <label className="ml-auto flex items-center gap-1.5 text-caption text-muted-foreground"><Checkbox checked={showAll} onCheckedChange={(v) => setShowAll(!!v)} />취소된 카드도 보기</label>
             </div>
-            <div className="relative mt-1"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input className="h-9 pl-8" value={q} placeholder="카드 이름으로 찾기 (예: N30)" onChange={(e) => setQ(e.target.value)} /></div>
+            <div className="relative mt-1"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input className="h-9 pl-8" value={q} placeholder="카드 이름으로 찾기 (예: 스피커)" onChange={(e) => setQ(e.target.value)} /></div>
             <div className="mt-2 max-h-72 divide-y overflow-y-auto rounded-lg border">
               {isLoading && <p className="flex items-center gap-2 p-3 text-caption text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />카드를 불러오는 중</p>}
               {!isLoading && !shown.length && <p className="p-3 text-caption text-muted-foreground">맞는 카드가 없습니다</p>}

@@ -18,7 +18,7 @@ export function WbMoldMock({ zh }) {
 
 export function QuickCadMock({ zh }) {
   return (
-    <Frame title={L(zh, '왼쪽 메뉴 → 바로 설계', '左侧菜单 → 快速设计')} badge={Ex(zh)}>
+    <Frame title={L(zh, '왼쪽 메뉴 → 도면·3D 만들기', '左侧菜单 → 制作图纸·3D')} badge={Ex(zh)}>
       <Mark n={1}><div className="flex flex-wrap items-center gap-1 p-1"><Btn>{L(zh, '사진 넣기', '添加照片')}</Btn><Btn>{L(zh, '손그림 그리기', '手绘')}</Btn><span className="text-muted-foreground">{L(zh, '"길이 100 손난로, 윗면 버튼 1개"', '"长100暖手宝，顶部按键1个"')}</span><Btn primary>{L(zh, '3D 설계 만들기', '生成3D设计')}</Btn></div></Mark>
       <Mark n={2} className="mt-1.5"><div className="grid grid-cols-3 gap-1 p-1"><Field label={L(zh, '① 전체 길이 · AI 98', '① 全长 · AI 98')} value={L(zh, '잰 값 110 mm', '实测 110 mm')} /><Field label={L(zh, '② 폭 · 어림', '② 宽 · 估计')} value="60 → 67.3 mm" /><Field label={L(zh, '③ 두께 · 어림', '③ 厚 · 估计')} value="21 → 23.6 mm" /></div></Mark>
       <Mark n={3} className="mt-1.5"><div className="flex flex-wrap gap-1 p-1"><Badge tone="green">{L(zh, '조립 간섭 없음', '装配无干涉')}</Badge><Badge tone="amber">{L(zh, '금형 점검 높음 4 · 주의 5', '模具检查 高4 · 注意5')}</Badge><Btn>{L(zh, 'STEP (조립)', 'STEP（装配）')}</Btn></div></Mark>
@@ -160,8 +160,8 @@ export function WbCardMock({ zh }) {
   return (
     <Frame title={L(zh, '개발 워크벤치 맨 위 · 업무 카드 “지금” 탭', '开发工作台顶部 · 业务卡片“当前”页')} badge={Ex(zh)}>
       <Mark n={1}><div className="flex flex-wrap items-center gap-1 p-1"><Badge tone="blue">{L(zh, '무드등 개발', '氛围灯开发')}</Badge><Btn>{L(zh, '바꾸기', '更换')}</Btn><Btn>{L(zh, '새 카드 만들기', '新建卡片')}</Btn><Btn>{L(zh, '연결 풀기', '解除关联')}</Btn></div></Mark>
-      <Mark n={2} className="mt-1.5"><div className="space-y-0.5 p-1"><div className="font-semibold">{L(zh, '무니스 스마트 조명 · RENIGHT-S1', 'Munice 智能灯 · RENIGHT-S1')}</div><div>{L(zh, '컨셉 v3 · 확정본 v1 · 설계 변경 진행 1 / 2 · 공장 시험 합격 12/12', '概念 v3 · 定版 v1 · 设计变更进行中 1 / 2 · 工厂测试合格 12/12')}</div></div></Mark>
-      <Mark n={3} className="mt-1.5"><div className="p-1 text-muted-foreground">{L(zh, '[시제품 · 무니스 스마트 조명] 설계 확정본 v1 을 만들었습니다 · 개발 워크벤치', '[样机 · Munice 智能灯] 已生成设计定版 v1 · 开发工作台')}</div></Mark>
+      <Mark n={2} className="mt-1.5"><div className="space-y-0.5 p-1"><div className="font-semibold">{L(zh, '스마트 무드등 · LAMP-S1', '智能氛围灯 · LAMP-S1')}</div><div>{L(zh, '컨셉 v3 · 확정본 v1 · 설계 변경 진행 1 / 2 · 공장 시험 합격 12/12', '概念 v3 · 定版 v1 · 设计变更进行中 1 / 2 · 工厂测试合格 12/12')}</div></div></Mark>
+      <Mark n={3} className="mt-1.5"><div className="p-1 text-muted-foreground">{L(zh, '[시제품 · 스마트 무드등] 설계 확정본 v1 을 만들었습니다 · 개발 워크벤치', '[样机 · 智能氛围灯] 已生成设计定版 v1 · 开发工作台')}</div></Mark>
       <Mark n={4} className="mt-1.5"><div className="flex flex-wrap items-center gap-1 p-1"><Btn>{L(zh, '시제품 연결', '关联样机')}</Btn><Btn>{L(zh, '새 시제품', '新建样机')}</Btn></div></Mark>
     </Frame>
   );
@@ -213,11 +213,11 @@ export function ClientRequestStaffMock({ zh }) {
 
 export function MeetingBriefMock({ zh }) {
   return (
-    <Frame title={L(zh, '미팅 준비 · 무니스 수면 조명', '会议准备 · 睡眠灯项目')} badge={Ex(zh)}>
+    <Frame title={L(zh, '미팅 준비 · 수면 조명', '会议准备 · 睡眠灯项目')} badge={Ex(zh)}>
       <Mark n={1}><div className="space-y-0.5 p-1"><p className="font-semibold">{L(zh, '고객에게 물어볼 것 2', '要问客户的 2')}</p><p>{L(zh, '부품별 3D 파일 · 11-20까지', '分件3D文件 · 11-20前')}</p><p className="font-semibold">{L(zh, '우리가 답할 것 3', '我们要答复的 3')}</p><p className="text-destructive">{L(zh, '렌더 수정 · 11-12 지남', '渲染修改 · 11-12 已过')}</p></div></Mark>
       <Mark n={2} className="mt-1.5"><div className="flex flex-wrap items-center gap-1 p-1"><Btn>{L(zh, '안건 복사', '复制议程')}</Btn><Btn>{L(zh, '인쇄·PDF', '打印·PDF')}</Btn></div></Mark>
       <Mark n={3} className="mt-1.5"><div className="flex flex-wrap items-center gap-1 p-1"><Btn primary>{L(zh, '이 안건으로 미팅 기록 시작', '以此议程开始会议记录')}</Btn></div></Mark>
-      <Mark n={4} className="mt-1.5"><div className="space-y-0.5 p-1 font-mono text-[10px]"><p>[길상현] [오후 2:14] 버튼은 뒤쪽으로</p><p>[이호민] [오후 2:15] 월요일까지 수정안</p><Btn>{L(zh, 'AI 분석', 'AI分析')}</Btn></div></Mark>
+      <Mark n={4} className="mt-1.5"><div className="space-y-0.5 p-1 font-mono text-[10px]"><p>[고객 담당자] [오후 2:14] 버튼은 뒤쪽으로</p><p>[개발 담당자] [오후 2:15] 월요일까지 수정안</p><Btn>{L(zh, 'AI 분석', 'AI分析')}</Btn></div></Mark>
     </Frame>
   );
 }

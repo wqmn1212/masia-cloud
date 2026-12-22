@@ -27,7 +27,7 @@ export default function QuickCad() {
   const tabs = [['3d', '3D 설계 (STEP)'], ['three-view', '3면도 도면 (DXF)']];
   return (
     <div className="mx-auto max-w-[1500px] space-y-4 p-4 md:p-6">
-      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="바로 설계 종류">
+      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="도면·3D 만들기 종류">
         {tabs.map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setParams(k === '3d' ? {} : { tab: k }, { replace: true })}
             className={`rounded-full border px-4 py-1.5 text-label ${tab === k ? 'border-foreground bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'}`}>{l}</button>
@@ -146,7 +146,7 @@ function QuickCad3D() {
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10"><Wand2 className="h-5 w-5 text-primary" /></div>
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold tracking-tight">바로 설계</h1>
+          <h1 className="text-2xl font-bold tracking-tight">도면·3D 만들기</h1>
           <p className="text-caption text-muted-foreground">사진 · 손그림 · 문장으로 미팅 중에 3D 설계 초안을 만들고, 치수를 확인해 STEP · 금형 점검까지 바로 봅니다</p>
         </div>
         {result && <Button variant="outline" size="sm" onClick={reset} disabled={!!busy}><RotateCcw className="h-4 w-4" />처음부터</Button>}

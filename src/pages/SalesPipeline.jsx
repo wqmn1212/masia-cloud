@@ -139,7 +139,7 @@ export default function SalesPipeline() {
         <DialogContent className="max-w-xl">
           <DialogHeader><DialogTitle className="text-title">엑셀 목록 붙여넣기</DialogTitle></DialogHeader>
           <p className="text-caption text-muted-foreground">엑셀에서 표를 복사해 붙여 넣으세요. 첫 줄 머리글(회사, 담당자, 직함, 이메일, 전화, 업종, 제품, 메모)로 칸을 맞춥니다. 머리글이 없으면 회사·담당자·이메일·전화·업종·제품 순으로 읽습니다. 이미 있는 이메일은 건너뜁니다.</p>
-          <Textarea aria-label="붙여 넣을 목록" rows={8} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={'회사\t담당자\t이메일\t업종\n무니스\t길상현\tkil@example.com\t조명'} className="font-mono text-caption" />
+          <Textarea aria-label="붙여 넣을 목록" rows={8} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={'회사\t담당자\t이메일\t업종\n가나조명\t홍길동\thong@example.com\t조명'} className="font-mono text-caption" />
           <p className="text-caption">{parseProspects(paste).length}곳을 읽었습니다</p>
           <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setPasting(false)}>취소</Button><Button onClick={importRows} disabled={busy || !paste.trim()}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}추가</Button></div>
         </DialogContent>

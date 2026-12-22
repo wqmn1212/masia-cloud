@@ -101,9 +101,9 @@ eq(T.produce(ed.brief, ed.register).ok, true);
 
 // ── 화면 편집: 끌기 → 치수 (뷰 방향 · 1각법 반전 · 범위 · 원통)
 const sp = speaker; const b3 = sp.features[2]; // 버튼3 윗면 x80 y40 Ø8
-eq(T.editKeys(sp, 'btn3'), ['btn3.x', 'btn3.y', 'btn3.d', 'btn3.protrude'], '버튼 편집 키 = 치수표 키');
-eq(T.editKeys(sp, 'body'), ['width', 'depth', 'height', 'corner_r', 'split_z', 'wall'], '몸통 편집 키');
-ok(T.editKeys(sp, 'usb').every((k) => T.requiredKeys(sp).includes(k)), '사각 부품 편집 키도 치수표에 있음');
+eq(T.editKeys(sp, 'btn3'), ['btn3.x', 'btn3.y', 'btn3.d', 'btn3.protrude', 'btn3.edge', 'btn3.nu', 'btn3.nv'], '버튼 편집 키 = 치수표 키 + 세부');
+eq(T.editKeys(sp, 'body'), ['width', 'depth', 'height', 'corner_r', 'edge_top', 'edge_bottom', 'split_z', 'wall'], '몸통 편집 키');
+ok(['x', 'z', 'w', 'h', 'protrude'].every((k) => T.requiredKeys(sp).includes(`usb.${k}`) && T.editKeys(sp, 'usb').includes(`usb.${k}`)), '사각 부품 편집 키도 치수표에 있음');
 eq(T.moveFeature(sp, b3, 'TOP', 10.2, 5.1), [{ key: 'btn3.x', value: 90 }, { key: 'btn3.y', value: 45 }], '3각법 평면도: 오른쪽·위 = X+·Y+, 0.5 단위');
 eq(T.moveFeature(sp, b3, 'FRONT', -3, 50), [{ key: 'btn3.x', value: 77 }], '정면도에서는 윗면 버튼 X 만');
 eq(T.moveFeature(sp, b3, 'SIDE', 7, 0), [{ key: 'btn3.y', value: 47 }], '3각법 측면도: 오른쪽 = Y+');
@@ -232,4 +232,49 @@ eq(ci.register.find((r) => r.key === 'height'), { key: 'height', label: '', valu
 ok(ci.register.some((r) => r.key === 'depth' && r.status === 'derived'), '원통 깊이는 계산값으로 추가');
 ok(T.intakePrompt({ messages: [{ role: 'user', text: '폭 120' }], brief: null, register: [] }).includes('NEVER guess'), '추측 금지 지시');
 
+
+// ── 세부: 테두리 둥글림·모따기 · 부품 R · 끝 둥글림 · 배열
+const pass = (b, m) => { const o = T.produce(b, reg(b)); ok(o.ok, `${m}: ${JSON.stringify(o.errors || '')}`); return o; };
+for (const shape of ['box', 'cylinder']) for (const edge_type of ['round', 'chamfer']) for (const projection of ['third', 'first']) for (const [edge_top, edge_bottom] of [[3, 0], [0, 2], [3, 2], [10, 2]])
+  pass(T.cleanBrief({ ...speaker, shape, depth: shape === 'cylinder' ? 120 : 80, features: [], edge_type, edge_top, edge_bottom, projection }), `${shape} ${edge_type} ${edge_top}/${edge_bottom} ${projection}`);
+const fine = T.cleanBrief({ ...speaker, edge_top: 3, features: [
+  { id: 'cap', name: '버튼', face: 'top', kind: 'round', x: 60, y: 40, d: 10, protrude: 2, edge: 0.8 },
+  { id: 'spk', name: '스피커 구멍', type: 'hole', face: 'front', kind: 'round', x: 60, z: 16, d: 1.6, protrude: -2, nu: 6, nv: 4, pu: 3.2, pv: 3.2 },
+  { id: 'usb', name: 'USB-C', face: 'back', kind: 'rect', x: 60, z: 10, w: 9, h: 3.2, r: 1.6, protrude: -6 } ] });
+const fo = pass(fine, '세부 부품');
+eq(fo.rows.filter((r) => r.view === 'FRONT' && r.t === 'C' && r.tag === 'spk').length, 24, '배열 6×4 = 구멍 24개');
+eq(fo.rows.filter((r) => r.view === 'FRONT' && r.t === 'A' && r.tag === 'usb' && r.layer === 'HIDN').length, 4, 'USB 둥근 모서리 4개 (숨은선)');
+eq(fo.rows.filter((r) => r.view === 'FRONT' && r.t === 'A' && r.tag === 'cap').length, 2, '버튼 끝 둥글림');
+const bad = (patch, word) => { const b = T.cleanBrief({ ...fine, ...patch }); const v = T.validateBrief(b, reg(b)); ok(!v.ok && v.errors.some((e) => e.includes(word)), `${word} 잡음: ${v.errors}`); };
+bad({ edge_top: 45 }, '테두리'); bad({ split_z: 33 }, '나누는 선'); bad({ features: [{ ...fine.features[1], pu: 1.6 }] }, '간격'); bad({ features: [{ ...fine.features[2], r: 2 }] }, '모서리 R'); bad({ features: [{ ...fine.features[0], edge: 3 }] }, '끝 둥글림');
+bad({ features: [{ ...fine.features[0], y: 7 }] }, '');
+const lost = fo.rows.filter((r, i) => i !== fo.rows.findIndex((x) => x.tag === 'spk' && x.t === 'C'));
+ok(T.checkViews(fine, lost).checks.find((c) => c.id === 'copies' && !c.ok), '배열에서 하나 빠지면 잡음');
+ok(T.checkViews(fine, fo.rows.filter((r) => r.tag !== 'edge')).checks.find((c) => c.id === 'edge' && !c.ok), '테두리 경계선이 빠지면 잡음');
+// 예전 자료(세부 값 없음)는 도면이 그대로
+eq(T.buildViews(T.cleanBrief(JSON.parse(JSON.stringify({ ...speaker, edge_top: undefined, features: speaker.features.map(({ id, name, face, kind, x, y, z, d, w, h, protrude }) => ({ id, name, face, kind, x, y, z, d, w, h, protrude })) })))), rows, '세부 값이 없는 예전 자료 = 같은 도면');
+
+// ── 부품 추가·복제·대칭·삭제·맞춤·크기
+for (const b0 of [speaker, T.cleanBrief({ shape: 'cylinder', width: 60, height: 100, features: [] }), T.cleanBrief({ width: 24, depth: 18, height: 10, corner_r: 4, features: [] }), T.cleanBrief({ width: 100, depth: 80, height: 30, corner_r: 10, edge_top: 4, edge_bottom: 4, wall: 2, split_z: 15, features: [] })])
+  for (const k of Object.keys(T.PART_PRESETS)) for (const face of [undefined, 'top', 'bottom', 'front', 'back', 'left', 'right']) {
+    const a = T.addPart(b0, reg(b0), k, face, face ? { x: 999, y: -5, z: 3.3 } : undefined);
+    const v = a.ok ? T.produce(a.brief, a.register) : a;
+    ok(v.ok, `추가 ${k} ${face} ${b0.shape} ${b0.width}: ${JSON.stringify(v.errors || v.error)}`);
+  }
+const dup = T.duplicateFeatures(speaker, r1, ['btn1', 'btn2', 'btn3']);
+ok(dup.ok && T.produce(dup.brief, dup.register).ok && dup.ids.length === 3 && new Set(dup.brief.features.map((f) => f.name)).size === 7, '여러 개 복제: 이름·ID 안 겹침');
+const mir = T.mirrorFeatures(speaker, r1, ['btn1', 'usb'], 'x');
+eq(mir.brief.features.slice(4).map((f) => [f.face, f.x]), [['top', 80]], '좌우 대칭: 버튼은 반대쪽, 한가운데 USB 는 건너뜀');
+const mir2 = T.mirrorFeatures(speaker, r1, ['usb'], 'y'); eq(mir2.brief.features[4].face, 'front', '앞뒤 대칭: 뒷면 → 앞면'); ok(T.produce(mir2.brief, mir2.register).ok);
+const rem = T.removeFeatures(T.groupFeatures(speaker, ['btn1', 'btn2']), r1, ['btn1']);
+eq([rem.brief.features.length, rem.brief.groups.length, rem.register.some((r) => r.key.startsWith('btn1.'))], [3, 0, false], '삭제: 치수표·묶음도 정리');
+eq(T.alignFeatures(speaker, ['btn1'], 'u'), [{ key: 'btn1.x', value: 60 }], '하나 = 한가운데로');
+eq(T.alignFeatures(T.setValue(speaker, r1, 'btn2.x', 45).brief, ['btn1', 'btn2', 'btn3'], 'u', true)[1], { key: 'btn2.x', value: 60 }, '같은 간격');
+eq(T.snapMove(speaker, speaker.features[0], [{ key: 'btn1.x', value: 59.5 }, { key: 'btn1.y', value: 20 }], 1), { changes: [{ key: 'btn1.x', value: 60 }, { key: 'btn1.y', value: 20 }], guides: [{ axis: 'x', at: 60 }] }, '가운데에 붙음');
+eq(T.resizeFeature(fine, fine.features[0], 'd', 1), [{ key: 'cap.d', value: 1 }, { key: 'cap.edge', value: 0.5 }], '줄이면 끝 둥글림도 맞춤');
+eq(T.resizeFeature(speaker, speaker.features[3], 'h', 99)[0].value, 20, '면 밖으로는 못 커짐');
+// AI 가 세부 값을 빠뜨리면 이어받는다
+const kept = T.cleanIntake({ shape: 'box', width: 120, depth: 80, height: 35, corner_r: 8, features: [{ id: 'spk', name: '스피커 구멍', face: 'front', kind: 'round', x: 50, z: 16, d: 1.6, protrude: -2 }], register: [] }, fine);
+eq([kept.brief.edge_top, kept.brief.features[0].nu, kept.brief.features[0].pv], [3, 6, 3.2], 'AI 가 빠뜨린 세부 값 유지');
+ok(!kept.register.some((r) => r.status === 'unknown' && /edge_top|nu|pu/.test(r.key)), '이어받은 값은 모름으로 돌아가지 않음');
 console.log(`check-three-view: ${n}개 통과`);

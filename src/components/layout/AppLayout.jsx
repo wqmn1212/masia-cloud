@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import Sidebar from './Sidebar';
 import TopBar from './TopBar';
+import MenuTabs from './MenuTabs';
 import { cn } from '@/lib/utils';
 import { LanguageProvider } from '@/lib/LanguageContext';
 import { SearchProvider } from '@/lib/SearchContext';
@@ -80,6 +81,7 @@ export default function AppLayout() {
           <TopBar onMenuClick={() => setMobileOpen(true)} user={user} />
           <main className="p-3 md:p-6">
             {viewingClient && <ClientViewBanner />}
+            {!viewingClient && canAccessPath(user, location.pathname) && <MenuTabs user={user} />}
             {canAccessPath(user, location.pathname) || viewingClient ? (
               <Suspense fallback={<div className="flex justify-center py-20"><div className="w-6 h-6 border-4 border-border border-t-foreground rounded-full animate-spin" /></div>}>
                 <Outlet />

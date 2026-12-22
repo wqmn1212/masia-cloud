@@ -27,11 +27,18 @@ type Axis = 'x' | 'y' | 'z';
 export const PART_TYPES = ['button', 'touch', 'led', 'port', 'hole', 'window', 'foot', 'mark', 'other'] as const;
 export type PartType = typeof PART_TYPES[number];
 export const PART_TYPE_LABEL: Record<string, string> = { button: '물리 버튼', touch: '터치 버튼', led: 'LED', port: '포트·단자', hole: '구멍·통풍구', window: '창·디스플레이', foot: '받침', mark: '로고·표시', other: '기타' };
-export type Feature = { id: string; name: string; type: PartType; note: string; face: Face; kind: 'round' | 'rect'; x: number; y: number; z: number; d: number; w: number; h: number; protrude: number };
+export type Feature = { id: string; name: string; type: PartType; note: string; face: Face; kind: 'round' | 'rect'; x: number; y: number; z: number; d: number; w: number; h: number; protrude: number; r: number; edge: number; nu: number; nv: number; pu: number; pv: number; color: string; finish: Finish };
 // 묶음: 여러 부품을 한 덩어리로 (함께 움직이고 함께 분해된다). 도면 선에는 영향 없음
+// 마감: 3D 보기의 재질 (도면 선에는 영향 없음)
+export const FINISHES = ['matte', 'gloss', 'metal', 'rubber', 'clear'] as const;
+export type Finish = typeof FINISHES[number] | '';
+export const FINISH_LABEL: Record<string, string> = { matte: '무광 플라스틱', gloss: '유광 플라스틱', metal: '금속', rubber: '고무', clear: '반투명' };
+export const MAX_COPIES = 400; // 배열 부품 하나의 최대 개수
+// 부품 세부: r 네모 부품 모서리 R · edge 튀어나온 부품 끝 둥글림 · nu×nv 배열 개수(1 = 하나) · pu·pv 배열 간격(중심끼리). 위치는 배열 전체의 가운데
 export type Group = { id: string; name: string; members: string[] };
+// edge_top·edge_bottom: 위·아래 테두리를 둥글리거나(round) 비스듬히 깎는(chamfer) 크기, 0 = 각진 모서리
 // split_z: 상판·하판을 나누는 높이 (0 = 통짜) · wall: 케이스 벽 두께 (0 = 속이 꽉 찬 몸통, 3D·단면에만 보임)
-export type Brief = { title: string; shape: 'box' | 'cylinder'; width: number; depth: number; height: number; corner_r: number; split_z: number; wall: number; projection: 'third' | 'first'; features: Feature[]; groups: Group[] };
+export type Brief = { title: string; shape: 'box' | 'cylinder'; width: number; depth: number; height: number; corner_r: number; split_z: number; wall: number; edge_type: 'round' | 'chamfer'; edge_top: number; edge_bottom: number; color: string; finish: Finish; projection: 'third' | 'first'; features: Feature[]; groups: Group[] };
 export type RegItem = { key: string; label: string; value: number | null; status: 'supplied' | 'derived' | 'unknown'; source: string; formula: string };
 export type Row = { t: 'L' | 'C' | 'A'; layer: string; view: string; tag: string; p: number[]; share?: string[] };
 // share: 다른 부품과 완전히 겹쳐 한 번만 그린 도형이면 그 부품 ID 들 (예: 측면도에서 겹쳐 보이는 같은 줄의 버튼)
@@ -49,7 +56,38 @@ const FACE_DEF: Record<Face, { n: Axis; out: 1 | -1; u: Axis; v: Axis }> = {
 const sizeOf = (b: Brief): Record<Axis, number> => ({ x: b.width, y: b.depth, z: b.height });
 const surfaceAt = (b: Brief, f: Face) => (FACE_DEF[f].out > 0 ? sizeOf(b)[FACE_DEF[f].n] : 0);
 // 부품의 면 위 축별 반폭
-const half = (f: Feature, axis: Axis) => (f.kind === 'round' ? f.d / 2 : axis === FACE_DEF[f.face].u ? f.w / 2 : f.h / 2);
+const unitHalf = (f: Feature, axis: Axis) => (f.kind === 'round' ? f.d / 2 : axis === FACE_DEF[f.face].u ? f.w / 2 : f.h / 2);
+export const copiesOf = (f: Feature) => Math.max(1, f.nu || 1) * Math.max(1, f.nv || 1);
+// 배열이면 전체 범위의 반폭
+const half = (f: Feature, axis: Axis) => { const u = axis === FACE_DEF[f.face].u; return unitHalf(f, axis) + ((Math.max(1, (u ? f.nu : f.nv) || 1) - 1) * ((u ? f.pu : f.pv) || 0)) / 2; };
+// 배열 낱개들의 중심 (배열이 아니면 하나)
+export function copyCentres(f: Feature): Record<Axis, number>[] {
+  const d = FACE_DEF[f.face]; const nu = Math.max(1, f.nu || 1), nv = Math.max(1, f.nv || 1); const out: Record<Axis, number>[] = [];
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const c: Record<Axis, number> = { x: f.x, y: f.y, z: f.z }; c[d.u] += (i - (nu - 1) / 2) * (f.pu || 0); c[d.v] += (j - (nv - 1) / 2) * (f.pv || 0); out.push(c); }
+  return out;
+}
+// 원통 윗면·바닥면: 부품이 원(깎은 테두리 안쪽) 밖으로 나간 길이. 원통이 아니거나 옆면이면 0
+export function diskOver(b: Brief, f: Feature) {
+  if (b.shape !== 'cylinder' || FACE_DEF[f.face].n !== 'z') return 0;
+  const R = b.width / 2;
+  const reach = Math.max(...copyCentres(f).map((c) => (f.kind === 'round' ? Math.hypot(c.x - R, c.y - R) + f.d / 2 : Math.hypot(Math.abs(c.x - R) + f.w / 2, Math.abs(c.y - R) + f.h / 2))));
+  return reach - (R - ((f.face === 'top' ? b.edge_top : b.edge_bottom) || 0));
+}
+// 원 밖으로 나가면 가운데 쪽으로 당긴다 (가운데서도 안 들어가면 가운데에 둔다)
+export function keepInDisk(b: Brief, f: Feature): Feature {
+  if (diskOver(b, f) <= TOL) return f;
+  const R = b.width / 2; const at = (k: number) => ({ ...f, x: Math.trunc((f.x - R) * k * 10) / 10 + R, y: Math.trunc((f.y - R) * k * 10) / 10 + R });
+  let lo = 0, hi = 1; for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (diskOver(b, at(m)) <= 0) lo = m; else hi = m; }
+  return at(lo);
+}
+// 부품을 놓을 수 있는 평평한 구간 (둥근 모서리·깎은 테두리·원통 옆면 제외)
+export function flatRange(b: Brief, face: Face, ax: Axis): [number, number] {
+  const d = FACE_DEF[face]; const size = sizeOf(b)[ax]; let lo = 0, hi = size;
+  if (b.shape === 'box' && b.corner_r > 0 && ax !== 'z' && d.n !== 'z') { lo = b.corner_r; hi = size - b.corner_r; }
+  if (ax === 'z') { lo = b.edge_bottom || 0; hi = size - (b.edge_top || 0); }
+  if (d.n === 'z') { const e = (face === 'top' ? b.edge_top : b.edge_bottom) || 0; lo = e; hi = size - e; }
+  return [r2(lo), r2(hi)];
+}
 
 // ── 뷰 정의 (3각법·1각법): 3D → 뷰 안 좌표 (u, v), 보는 방향 축, 보이는 면
 function viewDefs(b: Brief) {
@@ -77,6 +115,9 @@ export function offsets(b: Brief): Record<string, [number, number]> {
 }
 
 // ── AI 정리 결과 다듬기 ─────────────────────────────────────────────
+const count = (v: unknown) => Math.max(1, Math.min(MAX_COPIES, Math.round(numOr(v, 1)) || 1));
+const hex = (v: unknown) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim().toLowerCase() : '');
+const finishOf = (v: unknown): Finish => ((FINISHES as readonly string[]).includes(v as string) ? v as Finish : '');
 export function cleanFeature(f: any, i: number): Feature {
   const face = (FACES as readonly string[]).includes(f?.face) ? f.face : 'top';
   return {
@@ -84,6 +125,8 @@ export function cleanFeature(f: any, i: number): Feature {
     type: (PART_TYPES as readonly string[]).includes(f?.type) ? f.type : 'other', note: str(f?.note, 300), face,
     kind: f?.kind === 'rect' ? 'rect' : 'round',
     x: numOr(f?.x), y: numOr(f?.y), z: numOr(f?.z), d: numOr(f?.d), w: numOr(f?.w), h: numOr(f?.h), protrude: numOr(f?.protrude),
+    r: Math.max(0, numOr(f?.r)), edge: Math.max(0, numOr(f?.edge)), nu: count(f?.nu), nv: count(f?.nv), pu: Math.max(0, numOr(f?.pu)), pv: Math.max(0, numOr(f?.pv)),
+    color: hex(f?.color), finish: finishOf(f?.finish),
   };
 }
 export function cleanBrief(b: any): Brief {
@@ -97,6 +140,7 @@ export function cleanBrief(b: any): Brief {
     depth: shape === 'cylinder' ? width : numOr(b?.depth), height: numOr(b?.height),
     corner_r: shape === 'cylinder' ? 0 : Math.max(0, numOr(b?.corner_r)),
     split_z: Math.max(0, numOr(b?.split_z)), wall: Math.max(0, numOr(b?.wall)),
+    edge_type: b?.edge_type === 'chamfer' ? 'chamfer' : 'round', edge_top: Math.max(0, numOr(b?.edge_top)), edge_bottom: Math.max(0, numOr(b?.edge_bottom)), color: hex(b?.color), finish: finishOf(b?.finish),
     projection: b?.projection === 'first' ? 'first' : 'third', features: feats, groups: cleanGroups(b?.groups, ids),
   };
 }
@@ -122,15 +166,21 @@ export function cleanRegister(list: any): RegItem[] {
   })).filter((r: RegItem) => r.key);
 }
 
+// 쓰고 있는 세부 값만 (0·1 이면 없는 것)
+const detailKeys = (f: Feature) => [...(f.kind === 'rect' && f.r > 0 ? ['r'] : []), ...(f.edge > 0 ? ['edge'] : []), ...(f.nu > 1 ? ['nu', 'pu'] : []), ...(f.nv > 1 ? ['nv', 'pv'] : [])];
+
 // 형상에 꼭 필요한 값 목록 (치수표 키)
 export function requiredKeys(b: Brief) {
   const keys = ['width', 'height'];
   if (b.shape === 'box') keys.push('depth', 'corner_r');
   if (b.split_z > 0) keys.push('split_z');
   if (b.wall > 0) keys.push('wall');
+  if (b.edge_top > 0) keys.push('edge_top');
+  if (b.edge_bottom > 0) keys.push('edge_bottom');
   for (const f of b.features) {
     const d = FACE_DEF[f.face];
     keys.push(`${f.id}.${d.u}`, `${f.id}.${d.v}`, `${f.id}.protrude`, ...(f.kind === 'round' ? [`${f.id}.d`] : [`${f.id}.w`, `${f.id}.h`]));
+    for (const k of detailKeys(f)) keys.push(`${f.id}.${k}`);
   }
   return keys;
 }
@@ -148,6 +198,11 @@ export function validateBrief(b: Brief, register: RegItem[] = []) {
   if (b.split_z > 0 && !(b.split_z < b.height)) errors.push(`상·하판 나누는 높이 ${b.split_z} 는 0 과 높이 ${b.height} 사이여야 합니다`);
   if (b.wall > 0 && !(b.wall * 2 < Math.min(b.width, b.depth, b.height))) errors.push(`벽 두께 ${b.wall} 가 너무 두껍습니다 (폭·깊이·높이의 절반보다 작아야)`);
   if (b.wall > 0 && b.split_z > 0 && !(b.split_z > b.wall && b.height - b.split_z > b.wall)) errors.push('상·하판 나누는 높이가 바닥·윗면 벽 안쪽에 있어야 합니다');
+  const et = b.edge_top || 0, eb = b.edge_bottom || 0;
+  if (et + eb > 0) {
+    if (Math.max(et, eb) * 2 > Math.min(b.width, b.depth) || et + eb > b.height) errors.push('위·아래 테두리 크기가 몸통보다 큽니다');
+    if (b.split_z > 0 && (eb > b.split_z || et > b.height - b.split_z)) errors.push('위·아래 테두리가 상·하판 나누는 선을 넘습니다');
+  }
   const size = sizeOf(b);
   for (const f of b.features) {
     const d = FACE_DEF[f.face];
@@ -156,18 +211,22 @@ export function validateBrief(b: Brief, register: RegItem[] = []) {
     if (f.kind === 'rect' && !(f.w > 0 && f.h > 0)) errors.push(`${tag}: 가로·세로가 없습니다`);
     if (Math.abs(f.protrude) > MAX_DIM) errors.push(`${tag}: 돌출·깊이가 너무 큽니다`);
     if (f.protrude < 0 && -f.protrude >= size[d.n]) errors.push(`${tag}: 파인 깊이가 제품 두께 이상입니다`);
+    if (f.kind === 'rect' && f.r * 2 > Math.min(f.w, f.h) + TOL) errors.push(`${tag}: 모서리 R ${f.r} 이 가로·세로의 절반보다 큽니다`);
+    if (f.edge > 0 && (f.edge > Math.max(0, f.protrude) + TOL || f.edge * 2 > (f.kind === 'round' ? f.d : Math.min(f.w, f.h)) + TOL)) errors.push(`${tag}: 끝 둥글림 ${f.edge} 이 튀어나온 높이나 크기보다 큽니다`);
+    if (copiesOf(f) > MAX_COPIES) errors.push(`${tag}: 배열은 ${MAX_COPIES}개까지입니다`);
+    if (f.nu > 1 && f.pu <= unitHalf(f, d.u) * 2 + TOL) errors.push(`${tag}: 가로 간격 ${f.pu} 이 부품 크기보다 커야 합니다 (붙거나 겹침)`);
+    if (f.nv > 1 && f.pv <= unitHalf(f, d.v) * 2 + TOL) errors.push(`${tag}: 세로 간격 ${f.pv} 이 부품 크기보다 커야 합니다 (붙거나 겹침)`);
     // 면 안에 들어오는지 (둥근 모서리·원통이면 평평한 구간 안)
     for (const ax of [d.u, d.v]) {
       const c = f[ax], h = half(f, ax);
-      let lo = 0, hi = size[ax];
-      if (b.shape === 'box' && b.corner_r > 0 && ax !== 'z' && d.n !== 'z') { lo = b.corner_r; hi = size[ax] - b.corner_r; }
+      const [lo, hi] = flatRange(b, f.face, ax);
       if (c - h < lo - TOL || c + h > hi + TOL) errors.push(`${tag}: ${ax.toUpperCase()} ${c}±${h} 가 면 범위 ${lo}~${hi} 밖입니다`);
     }
     if (b.shape === 'cylinder') {
       if (d.n === 'z') {
-        const rr = Math.hypot(f.x - b.width / 2, f.y - b.width / 2) + (f.kind === 'round' ? f.d / 2 : Math.hypot(f.w, f.h) / 2);
-        if (rr > b.width / 2 + TOL) errors.push(`${tag}: 원 밖으로 나갑니다`);
+        if (diskOver(b, f) > TOL) errors.push(`${tag}: 원 밖으로 나갑니다`);
       } else if (Math.abs(f[d.u] - b.width / 2) > TOL) errors.push(`${tag}: 원통 옆면 부품은 ${FACE_LABEL[f.face]} 한가운데(${d.u.toUpperCase()}=${b.width / 2})에만 둘 수 있습니다`);
+      else if (f.nu > 1) errors.push(`${tag}: 원통 옆면에서는 가로로 배열할 수 없습니다`);
     }
   }
   const ids = b.features.map((f) => f.id);
@@ -185,59 +244,88 @@ export function buildViews(b: Brief): Row[] {
   };
   const cross = (view: string, tag: string, u: number, v: number, r: number) => { const e = r + 3; L(view, tag, 'CENT', [u - e, v], [u + e, v]); L(view, tag, 'CENT', [u, v - e], [u, v + e]); };
   const { width: W, depth: D, height: H, corner_r: R } = b;
+  const eT = b.edge_top || 0, eB = b.edge_bottom || 0;
+  const same = (a: number[], c: number[]) => r2(a[0]) === r2(c[0]) && r2(a[1]) === r2(c[1]);
+  const line = (view: string, tag: string, layer: string, a: number[], c: number[]) => { if (!same(a, c)) L(view, tag, layer, a, c); };
+  // 90° 호: 중심 c, 양 끝 a·e (방향은 상관없음)
+  const quarter = (view: string, tag: string, layer: string, c: number[], a: number[], e: number[]) => {
+    const deg = (p: number[]) => (Math.round((Math.atan2(p[1] - c[1], p[0] - c[0]) * 180) / Math.PI) + 360) % 360;
+    const da = deg(a), de = deg(e); const from = (de - da + 360) % 360 === 90 ? da : de;
+    rows.push({ t: 'A', layer, view, tag, p: [r2(c[0]), r2(c[1]), r2(Math.hypot(a[0] - c[0], a[1] - c[1])), from, from + 90] });
+  };
+  // 모서리마다 크기가 다른 네모 (아래 rb, 위 rt). bevel 이면 호 대신 빗선
+  const softRect = (view: string, tag: string, layer: string, u0: number, v0: number, u1: number, v1: number, rb: number, rt: number, bevel = false) => {
+    line(view, tag, layer, [u0 + rb, v0], [u1 - rb, v0]); line(view, tag, layer, [u1, v0 + rb], [u1, v1 - rt]); line(view, tag, layer, [u1 - rt, v1], [u0 + rt, v1]); line(view, tag, layer, [u0, v1 - rt], [u0, v0 + rb]);
+    const corner = (r: number, c: number[], a: number[], e: number[]) => { if (r > 0) (bevel ? L(view, tag, layer, a, e) : quarter(view, tag, layer, c, a, e)); };
+    corner(rb, [u0 + rb, v0 + rb], [u0, v0 + rb], [u0 + rb, v0]); corner(rb, [u1 - rb, v0 + rb], [u1 - rb, v0], [u1, v0 + rb]);
+    corner(rt, [u1 - rt, v1 - rt], [u1, v1 - rt], [u1 - rt, v1]); corner(rt, [u0 + rt, v1 - rt], [u0 + rt, v1], [u0, v1 - rt]);
+  };
+  const bevel = b.edge_type === 'chamfer';
 
   // 몸통
   if (b.shape === 'box') {
-    rect('FRONT', 'body', 'OUTL', 0, 0, W, H);
-    rect('SIDE', 'body', 'OUTL', 0, 0, D, H);
+    softRect('FRONT', 'body', 'OUTL', 0, 0, W, H, eB, eT, bevel);
+    softRect('SIDE', 'body', 'OUTL', 0, 0, D, H, eB, eT, bevel);
     if (R > 0) {
-      L('TOP', 'body', 'OUTL', [R, 0], [W - R, 0]); L('TOP', 'body', 'OUTL', [W, R], [W, D - R]);
-      L('TOP', 'body', 'OUTL', [W - R, D], [R, D]); L('TOP', 'body', 'OUTL', [0, D - R], [0, R]);
+      line('TOP', 'body', 'OUTL', [R, 0], [W - R, 0]); line('TOP', 'body', 'OUTL', [W, R], [W, D - R]);
+      line('TOP', 'body', 'OUTL', [W - R, D], [R, D]); line('TOP', 'body', 'OUTL', [0, D - R], [0, R]);
       for (const [cu, cv, a] of [[R, R, 180], [W - R, R, 270], [W - R, D - R, 0], [R, D - R, 90]]) rows.push({ t: 'A', layer: 'OUTL', view: 'TOP', tag: 'body', p: [r2(cu), r2(cv), r2(R), a, a + 90] });
-      for (const u of [R, W - R]) L('FRONT', 'tan', 'OUTL', [u, 0], [u, H]);
-      for (const u of [R, D - R]) L('SIDE', 'tan', 'OUTL', [u, 0], [u, H]);
+      for (const u of [R, W - R]) line('FRONT', 'tan', 'OUTL', [u, eB], [u, H - eT]);
+      for (const u of [R, D - R]) line('SIDE', 'tan', 'OUTL', [u, eB], [u, H - eT]);
     } else rect('TOP', 'body', 'OUTL', 0, 0, W, D);
   } else {
-    rect('FRONT', 'body', 'OUTL', 0, 0, W, H);
-    rect('SIDE', 'body', 'OUTL', 0, 0, D, H);
+    softRect('FRONT', 'body', 'OUTL', 0, 0, W, H, eB, eT, bevel);
+    softRect('SIDE', 'body', 'OUTL', 0, 0, D, H, eB, eT, bevel);
     rows.push({ t: 'C', layer: 'OUTL', view: 'TOP', tag: 'body', p: [r2(W / 2), r2(D / 2), r2(W / 2)] });
     cross('TOP', 'axis', W / 2, D / 2, W / 2);
     L('FRONT', 'axis', 'CENT', [W / 2, -5], [W / 2, H + 5]);
     L('SIDE', 'axis', 'CENT', [D / 2, -5], [D / 2, H + 5]);
   }
 
+  // 위·아래 테두리 경계선 (정면도·측면도 가로선, 평면도 안쪽 선)
+  for (const [view, len] of [['FRONT', W], ['SIDE', D]] as const) { if (eT > 0) L(view, 'edge', 'OUTL', [0, H - eT], [len, H - eT]); if (eB > 0 && r2(eB) !== r2(H - eT)) L(view, 'edge', 'OUTL', [0, eB], [len, eB]); }
+  if (eT > 0) {
+    if (b.shape === 'cylinder') { if (W / 2 - eT > TOL) rows.push({ t: 'C', layer: 'OUTL', view: 'TOP', tag: 'edge', p: [r2(W / 2), r2(D / 2), r2(W / 2 - eT)] }); }
+    else if (W - eT * 2 > TOL && D - eT * 2 > TOL) { const ri = Math.max(0, R - eT); softRect('TOP', 'edge', 'OUTL', eT, eT, W - eT, D - eT, ri, ri); }
+  }
+
   // 상판·하판 나누는 선 (정면도·측면도에 보이는 맞물림 선)
   if (b.split_z > 0 && b.split_z < H) { L('FRONT', 'split', 'OUTL', [0, b.split_z], [W, b.split_z]); L('SIDE', 'split', 'OUTL', [0, b.split_z], [D, b.split_z]); }
 
-  // 부품
+  // 부품 (배열이면 낱개마다)
   for (const f of b.features) {
     const fd = FACE_DEF[f.face];
     const S = surfaceAt(b, f.face);
-    const centre: Record<Axis, number> = { x: f.x, y: f.y, z: f.z };
-    centre[fd.n] = S;
+    const list = copyCentres(f);
+    const manyMarks = list.length > 12; // 촘촘한 배열은 낱개 중심선 대신 전체 가운데에 한 번만
     for (const [name, v] of Object.entries(V)) {
-      if (fd.n === v.axis) {
-        // 정면으로 보이는 면 (또는 반대쪽 면 → 숨은선)
-        const layer = f.face === v.hidden ? 'HIDN' : 'OUTL';
-        const [cu, cv] = v.map(centre);
-        if (f.kind === 'round') {
-          rows.push({ t: 'C', layer, view: name, tag: f.id, p: [r2(cu), r2(cv), r2(f.d / 2)] });
-          if (layer === 'OUTL') cross(name, `${f.id}#cl`, cu, cv, f.d / 2);
-        } else {
-          const p0 = { ...centre }, p1 = { ...centre };
-          p0[fd.u] -= f.w / 2; p0[fd.v] -= f.h / 2; p1[fd.u] += f.w / 2; p1[fd.v] += f.h / 2;
-          const [a0, b0] = v.map(p0), [a1, b1] = v.map(p1);
-          rect(name, f.id, layer, Math.min(a0, a1), Math.min(b0, b1), Math.max(a0, a1), Math.max(b0, b1));
+      for (const centre of list) {
+        centre[fd.n] = S;
+        if (fd.n === v.axis) {
+          // 정면으로 보이는 면 (또는 반대쪽 면 → 숨은선)
+          const layer = f.face === v.hidden ? 'HIDN' : 'OUTL';
+          const [cu, cv] = v.map(centre);
+          if (f.kind === 'round') {
+            rows.push({ t: 'C', layer, view: name, tag: f.id, p: [r2(cu), r2(cv), r2(f.d / 2)] });
+            if (layer === 'OUTL' && !manyMarks) cross(name, `${f.id}#cl`, cu, cv, f.d / 2);
+          } else {
+            const p0 = { ...centre }, p1 = { ...centre };
+            p0[fd.u] -= f.w / 2; p0[fd.v] -= f.h / 2; p1[fd.u] += f.w / 2; p1[fd.v] += f.h / 2;
+            const [a0, b0] = v.map(p0), [a1, b1] = v.map(p1);
+            softRect(name, f.id, layer, Math.min(a0, a1), Math.min(b0, b1), Math.max(a0, a1), Math.max(b0, b1), f.r || 0, f.r || 0);
+          }
+        } else if (f.protrude !== 0) {
+          // 옆에서 보이는 면: 돌출은 외형선, 파인 곳은 숨은선
+          const inPlane = fd.u === v.axis ? fd.v : fd.u;
+          const h = unitHalf(f, inPlane);
+          const q = (off: number, along: number) => { const p = { ...centre }; p[inPlane] = centre[inPlane] + off; p[fd.n] = S + fd.out * along; return v.map(p); };
+          const layer = f.protrude > 0 ? 'OUTL' : 'HIDN';
+          const e = f.protrude > 0 ? Math.min(f.edge || 0, f.protrude) : 0, P = f.protrude;
+          line(name, f.id, layer, q(-h, 0), q(-h, P - e)); line(name, f.id, layer, q(-h + e, P), q(h - e, P)); line(name, f.id, layer, q(h, P - e), q(h, 0));
+          if (e > 0) { quarter(name, f.id, layer, q(-h + e, P - e), q(-h, P - e), q(-h + e, P)); quarter(name, f.id, layer, q(h - e, P - e), q(h, P - e), q(h - e, P)); }
         }
-      } else if (f.protrude !== 0) {
-        // 옆에서 보이는 면: 돌출은 외형선, 파인 곳은 숨은선
-        const inPlane = fd.u === v.axis ? fd.v : fd.u;
-        const h = half(f, inPlane);
-        const q = (s: number, along: number) => { const p = { ...centre }; p[inPlane] = centre[inPlane] + s * h; p[fd.n] = S + fd.out * along; return v.map(p); };
-        const layer = f.protrude > 0 ? 'OUTL' : 'HIDN';
-        const a = q(-1, 0), bb = q(-1, f.protrude), c = q(1, f.protrude), d = q(1, 0);
-        L(name, f.id, layer, a, bb); L(name, f.id, layer, bb, c); L(name, f.id, layer, c, d);
       }
+      if (manyMarks && f.kind === 'round' && fd.n === v.axis && f.face !== v.hidden) { const c: Record<Axis, number> = { x: f.x, y: f.y, z: f.z }; c[fd.n] = S; const [cu, cv] = v.map(c); cross(name, `${f.id}#cl`, cu, cv, Math.max(half(f, fd.u), half(f, fd.v))); }
     }
   }
   // 같은 뷰에서 완전히 겹치는 도형은 한 번만 그리고, 겹친 부품 ID 를 남긴다
@@ -336,7 +424,7 @@ export function checkViews(b: Brief, rows: Row[]) {
   const bad5: string[] = [];
   if (b.shape === 'box' && b.corner_r > 0) {
     for (const [view, len] of [['FRONT', b.width], ['SIDE', b.depth]] as const) for (const u of [b.corner_r, len - b.corner_r]) {
-      if (!of(view, (r) => r.t === 'L' && r.layer === 'OUTL' && near(r.p[0], u) && near(r.p[2], u) && near(Math.min(r.p[1], r.p[3]), 0) && near(Math.max(r.p[1], r.p[3]), b.height)).length) bad5.push(`${VIEW_LABEL[view]} ${r2(u)} 위치 접선 없음`);
+      if (!of(view, (r) => r.t === 'L' && r.layer === 'OUTL' && near(r.p[0], u) && near(r.p[2], u) && near(Math.min(r.p[1], r.p[3]), b.edge_bottom || 0) && near(Math.max(r.p[1], r.p[3]), b.height - (b.edge_top || 0))).length && b.height - (b.edge_top || 0) - (b.edge_bottom || 0) > TOL) bad5.push(`${VIEW_LABEL[view]} ${r2(u)} 위치 접선 없음`);
     }
     const arcs = of('TOP', (r) => r.t === 'A' && r.tag === 'body');
     if (arcs.length !== 4 || !arcs.every((a) => near(a.p[2], b.corner_r))) bad5.push(`평면도 모서리 호 ${arcs.length}개`);
@@ -391,6 +479,24 @@ export function checkViews(b: Brief, rows: Row[]) {
     if (!of(view, (r) => r.tag === 'split' && r.t === 'L' && near(r.p[1], b.split_z) && near(r.p[3], b.split_z) && near(Math.abs(r.p[2] - r.p[0]), len)).length) bad10.push(`${VIEW_LABEL[view]} 높이 ${b.split_z} 선 없음`);
   }
   add('split', '상판·하판 나누는 선', bad10, b.split_z > 0 ? `높이 ${b.split_z} · 정면도·측면도` : '해당 없음 (통짜 몸통)');
+
+  // 11. 위·아래 테두리 · 12. 배열 개수와 부품 세부 모양
+  const bad11: string[] = [];
+  const eT = b.edge_top || 0, eB = b.edge_bottom || 0;
+  for (const [view, len] of [['FRONT', b.width], ['SIDE', b.depth]] as const) for (const [z, e, at] of [[b.height - eT, eT, b.height], [eB, eB, 0]]) {
+    if (!(e > 0)) continue;
+    if (!of(view, (r) => r.tag === 'edge' && near(r.p[1], z) && near(r.p[3], z)).length) bad11.push(`${VIEW_LABEL[view]} 높이 ${r2(z)} 경계선 없음`);
+    const corner = of(view, (r) => r.tag === 'body' && (b.edge_type === 'chamfer' ? r.t === 'L' && !near(r.p[0], r.p[2]) && !near(r.p[1], r.p[3]) : r.t === 'A' && near(r.p[2], e)) && ends(r).some(([, v]) => near(v, at)));
+    if (corner.length !== 2 || !corner.some((r) => ends(r).some(([u]) => near(u, 0))) || !corner.some((r) => ends(r).some(([u]) => near(u, len)))) bad11.push(`${VIEW_LABEL[view]} ${at ? '위' : '아래'} 모서리 ${corner.length}개`);
+  }
+  add('edge', '위·아래 테두리 (둥글림·모따기)', bad11, eT + eB > 0 ? `${b.edge_type === 'chamfer' ? '모따기' : '둥글림'} 위 ${eT} · 아래 ${eB}` : '해당 없음 (각진 모서리)');
+  const bad12: string[] = [];
+  for (const f of b.features) for (const [view, v] of Object.entries(V)) if (FACE_DEF[f.face].n === v.axis) {
+    const mine = of(view, (r) => r.tag === f.id || (r.share || []).includes(f.id)); const n = copiesOf(f);
+    const got = f.kind === 'round' ? mine.filter((r) => r.t === 'C').length : f.r > 0 ? mine.filter((r) => r.t === 'A' && near(r.p[2], f.r)).length / 4 : mine.length / 4;
+    if (got !== n) bad12.push(`${f.name} ${VIEW_LABEL[view]} ${got}개 (기대 ${n}개)`);
+  }
+  add('copies', '부품 낱개 수 · 모서리 R', bad12, `모두 ${b.features.reduce((m, f) => m + copiesOf(f), 0)}개`);
 
   const counts = countRows(rows);
   const status = checks.every((c) => c.ok) ? 'PASS' : 'HOLD';
@@ -461,8 +567,9 @@ export function roundTrip(placed: Row[], text: string) {
 // ── 수정본 차이 ─────────────────────────────────────────────────────
 export function briefDiff(a: Brief, b: Brief) {
   const flat = (x: Brief) => {
-    const m: Record<string, string> = { shape: x.shape, width: String(x.width), depth: String(x.depth), height: String(x.height), corner_r: String(x.corner_r), split_z: String(x.split_z || 0), wall: String(x.wall || 0), projection: x.projection };
+    const m: Record<string, string> = { shape: x.shape, width: String(x.width), depth: String(x.depth), height: String(x.height), corner_r: String(x.corner_r), split_z: String(x.split_z || 0), wall: String(x.wall || 0), projection: x.projection, edge_type: x.edge_type || 'round', edge_top: String(x.edge_top || 0), edge_bottom: String(x.edge_bottom || 0), color: x.color || '', finish: x.finish || '' };
     for (const f of x.features) for (const k of ['name', 'type', 'note', 'face', 'kind', 'x', 'y', 'z', 'd', 'w', 'h', 'protrude'] as const) m[`${f.id}.${k}`] = String(f[k]);
+    for (const f of x.features) for (const [k, d] of [['r', 0], ['edge', 0], ['nu', 1], ['nv', 1], ['pu', 0], ['pv', 0], ['color', ''], ['finish', '']] as const) m[`${f.id}.${k}`] = String(f[k] || d);
     return m;
   };
   const fa = flat(a), fb = flat(b);
@@ -498,10 +605,12 @@ export const INTAKE_SCHEMA = {
     title: { type: 'string' },
     shape: { type: 'string', enum: ['box', 'cylinder'] },
     width: num, depth: num, height: num, corner_r: num, split_z: num, wall: num,
+    edge_type: { type: 'string', enum: ['round', 'chamfer'] }, edge_top: num, edge_bottom: num, color: { type: 'string' }, finish: { type: 'string', enum: [...FINISHES] },
     features: { type: 'array', items: { type: 'object', properties: {
       id: { type: 'string' }, name: { type: 'string' }, type: { type: 'string', enum: [...PART_TYPES] }, note: { type: 'string' },
       face: { type: 'string', enum: [...FACES] }, kind: { type: 'string', enum: ['round', 'rect'] },
       x: num, y: num, z: num, d: num, w: num, h: num, protrude: num,
+      r: num, edge: num, nu: num, nv: num, pu: num, pv: num, color: { type: 'string' }, finish: { type: 'string', enum: [...FINISHES] },
     } } },
     register: { type: 'array', items: { type: 'object', properties: {
       key: { type: 'string' }, label: { type: 'string' }, value: num, status: { type: 'string', enum: ['supplied', 'derived', 'unknown'] }, source: { type: 'string' }, formula: { type: 'string' },
@@ -523,6 +632,11 @@ Features (buttons, ports, holes, feet, logos…) sit on one face: top, bottom, f
 - On a cylinder, side features must be centred (front/back: x = width/2; left/right: y = depth/2).
 Feature ids: short ascii like "btn1", "usb", "foot1", "led1". Keep ids stable between turns. Keep each feature's name exactly as it is in the current values (the user may have renamed it) unless the user asks to rename it.
 Body split and wall (optional): split_z = height (mm from the bottom) where the housing splits into an upper and a lower shell ("상판·하판을 높이 25 에서 나눠줘"); 0 = one-piece body. wall = housing wall thickness for a hollow case ("벽 두께 2"); 0 = solid. Only set them when the user asks; when set, add register entries "split_z" / "wall" like any other value. Keep the current values when the user does not mention them.
+Top/bottom edges (optional): edge_top / edge_bottom = size in mm of the rounding or chamfer around the top / bottom rim; edge_type "round" (fillet, "윗 테두리 R3", "모서리 둥글게") or "chamfer" ("모따기 C2"). 0 = sharp. This is different from corner_r (plan-view corners). If the user wants the rim softened but gives no size, set status "unknown" and ask.
+Part details (optional): r = corner radius of a rect part (0 = sharp; a slot has r = half of the short side), edge = rounding of the outer rim of a protruding part.
+Repeated identical parts in a regular grid (speaker holes, vent slots, four feet, screw holes): use ONE feature with nu × nv copies (nu along the face's first axis, nv along the second; 1 = no repeat) and pu / pv = centre-to-centre pitch. The feature position is then the centre of the whole grid. Do not list many identical features.
+Colour and finish (optional, 3D view only): color "#rrggbb" and finish "matte" | "gloss" | "metal" | "rubber" | "clear" on the body or a part, only when the user mentions them; they need no register entry. "" = default.
+Register keys for the details, only when used: "edge_top", "edge_bottom", "<id>.r", "<id>.edge", "<id>.nu" + "<id>.pu", "<id>.nv" + "<id>.pv".
 Feature type (what the part is): "button" physical push button, "touch" touch/capacitive button (flush), "led" LED or light window, "port" connector/USB/charging port, "hole" hole/vent/speaker grille, "window" display/lens/window, "foot" foot/stand, "mark" logo/printed mark, "other".
 Feature note: one short Korean sentence on what the part does, from the user's words (e.g. "충전 중 빨간불, 완료되면 초록불", "길게 누르면 전원 켜짐"). Empty if the user said nothing about it. Never invent behaviour.
 Adding a part by words (e.g. "LED 하나 추가해줘"): add a new feature with the right type and name; its unknown position/size/protrude go into the register as "unknown" and you ask for the most important one.
@@ -535,7 +649,7 @@ Register: one entry per value the drawing needs, keyed exactly: "width", "depth"
   Common things that are often unknown: corner radius, protrusion heights, exact positions. Ask instead of assuming.
 question: the SINGLE most consequential missing measurement, as one short Korean question (empty string if nothing is unknown).
 reply: 1–3 short Korean sentences to the user: what you understood/changed and what you need next. Plain words, no jargon.
-unsupported: if the request needs something we cannot draw yet (free-form curves, slopes, chamfers, internal parts, dimensions lines, text, sections, more than ${MAX_FEATURES} features), describe briefly in Korean; else "". Electronics behaviour (LED colours, timers, modes) is not drawn but IS kept in the part note — do not list it as unsupported.
+unsupported: if the request needs something we cannot draw yet (free-form curves, slopes, internal parts, dimensions lines, text, sections, more than ${MAX_FEATURES} features), describe briefly in Korean; else "". Electronics behaviour (LED colours, timers, modes) is not drawn but IS kept in the part note — do not list it as unsupported.
 If the user asks to change something, start from the current values and change only what was asked.
 
 Current values (may be empty):
@@ -552,9 +666,20 @@ export function cleanIntake(ai: any, prev: Brief | null = null) {
     if (src.split_z == null) src.split_z = prev.split_z;
     if (src.wall == null) src.wall = prev.wall;
     if (src.groups == null) src.groups = prev.groups;
+    for (const k of ['edge_type', 'edge_top', 'edge_bottom', 'color', 'finish'] as const) if (src[k] == null) src[k] = prev[k];
+    if (Array.isArray(src.features)) src.features = src.features.map((f: any) => {
+      const old = prev.features.find((x) => x.id === f?.id); if (!old) return f;
+      const keep = Object.fromEntries((['r', 'edge', 'nu', 'nv', 'pu', 'pv', 'color', 'finish'] as const).filter((k) => f[k] == null).map((k) => [k, old[k]]));
+      return { ...f, ...keep };
+    });
   }
   const brief = cleanBrief(src);
   const register = cleanRegister(ai?.register);
+  // 이어받은 세부 값은 앞 치수표 줄도 잇는다
+  if (prev) for (const key of requiredKeys(brief)) {
+    const k = key.split('.').pop() as string; if (!['split_z', 'wall', 'edge_top', 'edge_bottom', 'r', 'edge', 'nu', 'nv', 'pu', 'pv'].includes(k) || register.some((r) => r.key === key)) continue;
+    const v = valueOf(brief, key); if (v === valueOf(prev, key)) register.push({ key, label: keyLabel(brief, key), value: v, status: 'derived', source: '앞 값 유지', formula: '' });
+  }
   // 원통은 깊이 = 지름 (치수표에도 계산값으로)
   if (brief.shape === 'cylinder') {
     const w = register.find((r) => r.key === 'width');
@@ -567,26 +692,43 @@ export function cleanIntake(ai: any, prev: Brief | null = null) {
   return { reply: str(ai?.reply, 600), question: str(ai?.question, 300), unsupported: str(ai?.unsupported, 300), brief, register };
 }
 
-const AXIS_LABEL: Record<string, string> = { x: 'X 위치', y: 'Y 위치', z: 'Z 위치', d: '지름', w: '가로', h: '세로', protrude: '돌출(+)/깊이(−)' };
+export const valueOf = (b: Brief, key: string) => { const [id, k] = key.split('.'); return (k ? (b.features.find((f) => f.id === id) as any)?.[k] : (b as any)[key]) as number; };
+const AXIS_LABEL: Record<string, string> = { r: '모서리 R', edge: '끝 둥글림', nu: '가로 개수', nv: '세로 개수', pu: '가로 간격', pv: '세로 간격', color: '색', finish: '마감', x: 'X 위치', y: 'Y 위치', z: 'Z 위치', d: '지름', w: '가로', h: '세로', protrude: '돌출(+)/깊이(−)' };
 export function keyLabel(b: Brief, key: string) {
-  const base: Record<string, string> = { width: b.shape === 'cylinder' ? '지름' : '폭', depth: '깊이', height: '높이', corner_r: '모서리 R', split_z: '상·하판 나누는 높이', wall: '벽 두께' };
+  const base: Record<string, string> = { width: b.shape === 'cylinder' ? '지름' : '폭', depth: '깊이', height: '높이', corner_r: '모서리 R', split_z: '상·하판 나누는 높이', wall: '벽 두께', edge_top: '위 테두리', edge_bottom: '아래 테두리', edge_type: '테두리 모양', color: '몸통 색', finish: '몸통 마감' };
   if (base[key]) return base[key];
   const [id, k] = key.split('.');
   const f = b.features.find((x) => x.id === id);
   return `${f?.name || id} ${AXIS_LABEL[k] || k}`;
 }
 
+// 세부 값·새 부품처럼 화면이 정한 값을 치수표에 채운다 ('계산'으로 남긴다)
+export function fillRegister(b: Brief, register: RegItem[], source: string, ids: string[] | null = null) {
+  const have = new Set(register.map((r) => r.key));
+  const mine = (key: string) => (ids ? ids.includes(key.split('.')[0]) : /(^edge_(top|bottom)|\.(r|edge|nu|nv|pu|pv))$/.test(key));
+  return [...register, ...requiredKeys(b).filter((key) => !have.has(key) && mine(key)).map((key): RegItem => ({ key, label: keyLabel(b, key), value: valueOf(b, key), status: 'derived', source, formula: '' }))];
+}
+
 // 사람이 표에서 값을 고치면: brief 값과 치수표를 함께 바꾸고 '직접 입력'으로 남긴다
 export function setValue(b: Brief, register: RegItem[], key: string, value: number, label = '', source = '직접 입력') {
   const nb: Brief = JSON.parse(JSON.stringify(b));
   const v = r2(value);
-  if (['width', 'depth', 'height', 'corner_r', 'split_z', 'wall'].includes(key)) (nb as any)[key] = Math.max(key === 'corner_r' || key === 'split_z' || key === 'wall' ? 0 : -Infinity, v);
-  else { const [id, k] = key.split('.'); const f = nb.features.find((x) => x.id === id); if (f && ['x', 'y', 'z', 'd', 'w', 'h', 'protrude'].includes(k)) (f as any)[k] = v; }
+  if (['width', 'depth', 'height'].includes(key)) (nb as any)[key] = v;
+  else if (['corner_r', 'split_z', 'wall', 'edge_top', 'edge_bottom'].includes(key)) (nb as any)[key] = Math.max(0, v);
+  else {
+    const [id, k] = key.split('.'); const f = nb.features.find((x) => x.id === id);
+    if (f && ['x', 'y', 'z', 'd', 'w', 'h', 'protrude'].includes(k)) (f as any)[k] = v;
+    if (f && ['r', 'edge', 'pu', 'pv'].includes(k)) (f as any)[k] = Math.max(0, v);
+    if (f && ['nu', 'nv'].includes(k)) {
+      (f as any)[k] = count(v); const p = k === 'nu' ? 'pu' : 'pv';
+      if (f[k as 'nu' | 'nv'] > 1 && !(f[p] > 0)) f[p] = r2(unitHalf(f, k === 'nu' ? FACE_DEF[f.face].u : FACE_DEF[f.face].v) * 4); // 간격이 없으면 부품 크기의 두 배로 시작
+    }
+  }
   if (nb.shape === 'cylinder') nb.depth = nb.width;
   const reg = register.filter((r) => r.key !== key);
   const old = register.find((r) => r.key === key);
-  reg.push({ key, label: old?.label || label || keyLabel(nb, key), value: v, status: 'supplied', source, formula: '' });
-  return { brief: nb, register: reg };
+  reg.push({ key, label: old?.label || label || keyLabel(nb, key), value: valueOf(nb, key) ?? v, status: 'supplied', source, formula: '' });
+  return { brief: nb, register: fillRegister(nb, reg, '화면 기본값') };
 }
 
 // ── 화면 편집 도우미: 도면에서 선·원을 골라 고치고, 부품을 끌어 옮긴다 ──
@@ -602,21 +744,19 @@ export const faceAxes = (face: Face) => ({ n: FACE_DEF[face].n, u: FACE_DEF[face
 // 부품 중심이 놓일 수 있는 범위 (validateBrief 와 같은 규칙: 면 안, 둥근 모서리 옆면은 평평한 구간, 원통 옆면은 한가운데)
 export function featureRange(b: Brief, f: Feature, ax: Axis): [number, number] {
   const d = FACE_DEF[f.face];
-  const size = sizeOf(b);
   if (b.shape === 'cylinder' && d.n !== 'z' && ax === d.u) return [r2(b.width / 2), r2(b.width / 2)];
-  let lo = 0, hi = size[ax];
-  if (b.shape === 'box' && b.corner_r > 0 && ax !== 'z' && d.n !== 'z') { lo = b.corner_r; hi = size[ax] - b.corner_r; }
+  const [lo, hi] = flatRange(b, f.face, ax);
   const h = half(f, ax);
   return lo + h <= hi - h ? [r2(lo + h), r2(hi - h)] : [r2((lo + hi) / 2), r2((lo + hi) / 2)];
 }
 
 // 도면에서 고른 것(태그)의 치수표 키: 'body' = 몸통, 그 밖에는 부품 ID
 export function editKeys(b: Brief, tag: string): string[] {
-  if (tag === 'body') return b.shape === 'box' ? ['width', 'depth', 'height', 'corner_r', 'split_z', 'wall'] : ['width', 'height', 'split_z', 'wall'];
+  if (tag === 'body') return b.shape === 'box' ? ['width', 'depth', 'height', 'corner_r', 'edge_top', 'edge_bottom', 'split_z', 'wall'] : ['width', 'height', 'edge_top', 'edge_bottom', 'split_z', 'wall'];
   const f = b.features.find((x) => x.id === tag);
   if (!f) return [];
   const d = FACE_DEF[f.face];
-  return [`${f.id}.${d.u}`, `${f.id}.${d.v}`, ...(f.kind === 'round' ? [`${f.id}.d`] : [`${f.id}.w`, `${f.id}.h`]), `${f.id}.protrude`];
+  return [`${f.id}.${d.u}`, `${f.id}.${d.v}`, ...(f.kind === 'round' ? [`${f.id}.d`] : [`${f.id}.w`, `${f.id}.h`]), `${f.id}.protrude`, ...(f.kind === 'rect' ? [`${f.id}.r`] : []), ...(f.protrude > 0 ? [`${f.id}.edge`] : []), `${f.id}.nu`, ...(f.nu > 1 ? [`${f.id}.pu`] : []), `${f.id}.nv`, ...(f.nv > 1 ? [`${f.id}.pv`] : [])];
 }
 
 // 뷰 안에서 (du, dv) mm 끌었을 때 부품 위치: 그 뷰에 보이는 면 위 축만 움직이고, step 단위로 맞추고, 범위 안으로 넣는다
@@ -648,15 +788,17 @@ export function faceInfo(b: Brief, face: Face) {
 // 3D 에서 끈 만큼(모델 좌표 x·y·z 변화) 부품을 붙은 면 위에서만 옮긴다 — 법선 방향 움직임은 버리고, step 단위로 맞추고, 범위 안으로 넣는다
 export function moveOnFace(b: Brief, start: Feature, delta: Partial<Record<Axis, number>>, step = 0.5) {
   const d = FACE_DEF[start.face];
-  return [d.u, d.v].map((ax) => {
+  const next = { ...start };
+  for (const ax of [d.u, d.v]) {
     const [lo, hi] = featureRange(b, start, ax);
-    const snapped = Math.round((start[ax] + (delta[ax] || 0)) / step) * step;
-    return { key: `${start.id}.${ax}`, value: r2(Math.min(hi, Math.max(lo, snapped))) };
-  });
+    next[ax] = r2(Math.min(hi, Math.max(lo, Math.round((start[ax] + (delta[ax] || 0)) / step) * step)));
+  }
+  const kept = keepInDisk(b, next);
+  return [d.u, d.v].map((ax) => ({ key: `${start.id}.${ax}`, value: r2(kept[ax]) }));
 }
 
 // ── 부품 이름·종류·기능 바꾸기 (치수표 이름표도 같이) ──
-export function setFeatureMeta(b: Brief, register: RegItem[], id: string, patch: { name?: string; type?: string; note?: string }, source = '직접 입력') {
+export function setFeatureMeta(b: Brief, register: RegItem[], id: string, patch: { name?: string; type?: string; note?: string; color?: string; finish?: string }, source = '직접 입력') {
   let nb: Brief = JSON.parse(JSON.stringify(b));
   let reg = register.map((r) => ({ ...r }));
   const f = nb.features.find((x) => x.id === id);
@@ -665,17 +807,19 @@ export function setFeatureMeta(b: Brief, register: RegItem[], id: string, patch:
   if (patch.name != null && str(patch.name, 60)) f.name = str(patch.name, 60);
   if (patch.type != null && (PART_TYPES as readonly string[]).includes(patch.type)) f.type = patch.type as PartType;
   if (patch.note != null) f.note = str(patch.note, 300);
+  if (patch.color != null) f.color = hex(patch.color);
+  if (patch.finish != null) f.finish = finishOf(patch.finish);
   // 이름이 바뀌면 치수표 이름표도 새 이름으로
   if (f.name !== was.name) reg = reg.map((r) => (r.key.startsWith(`${id}.`) && (!r.label || r.label.startsWith(was.name)) ? { ...r, label: keyLabel(nb, r.key) } : r));
   // 물리 버튼 → 터치 버튼: 솟은 높이는 의미가 없어 면과 같은 높이(0)로
-  if (f.type === 'touch' && was.type !== 'touch' && f.protrude > 0) ({ brief: nb, register: reg } = setValue(nb, reg, `${id}.protrude`, 0, '', '부품 종류 변경 · 터치 버튼은 면과 같은 높이'));
+  if (f.type === 'touch' && was.type !== 'touch' && f.protrude > 0) { f.edge = 0; ({ brief: nb, register: reg } = setValue(nb, reg, `${id}.protrude`, 0, '', '부품 종류 변경 · 터치 버튼은 면과 같은 높이')); }
   return { brief: nb, register: reg };
 }
 
 // ── 변경 기록: 두 상태의 차이를 사람이 읽을 수 있게 ──
 const FIELD_LABEL: Record<string, string> = { name: '이름', type: '종류', note: '기능', face: '면', kind: '모양' };
 const SETTING_LABEL: Record<string, string> = { shape: '몸통 모양', projection: '투상법', title: '도면 이름' };
-const showVal = (k: string, v: any) => (v == null ? '' : k.endsWith('.type') ? PART_TYPE_LABEL[v] || v : k.endsWith('.face') ? FACE_LABEL[v] || v : k === 'projection' ? (v === 'first' ? '1각법' : '3각법') : k === 'shape' ? (v === 'cylinder' ? '원통' : '사각') : String(v));
+const showVal = (k: string, v: any) => (v == null ? '' : k.endsWith('.type') ? PART_TYPE_LABEL[v] || v : k.endsWith('.face') ? FACE_LABEL[v] || v : k.endsWith('finish') ? FINISH_LABEL[v] || v : k === 'edge_type' ? (v === 'chamfer' ? '모따기' : '둥글림') : k === 'projection' ? (v === 'first' ? '1각법' : '3각법') : k === 'shape' ? (v === 'cylinder' ? '원통' : '사각') : String(v));
 export function describeChanges(prev: Brief | null, next: Brief) {
   const before = prev ? cleanBrief(prev) : null;
   const after = cleanBrief(next);
@@ -750,7 +894,7 @@ export function mergeFeatures(b: Brief, register: RegItem[], ids: string[], sour
   const lo = (ax: Axis) => Math.min(...list.map((f) => f[ax] - half(f, ax)));
   const hi = (ax: Axis) => Math.max(...list.map((f) => f[ax] + half(f, ax)));
   const first = list[0];
-  const merged: Feature = { ...first, kind: 'rect', d: 0, w: r2(hi(d.u) - lo(d.u)), h: r2(hi(d.v) - lo(d.v)), protrude: r2(list.reduce((m, f) => (Math.abs(f.protrude) > Math.abs(m) ? f.protrude : m), 0)), note: list.map((f) => f.note).filter(Boolean).join(' / ').slice(0, 300) };
+  const merged: Feature = { ...first, kind: 'rect', d: 0, r: 0, edge: 0, nu: 1, nv: 1, pu: 0, pv: 0, w: r2(hi(d.u) - lo(d.u)), h: r2(hi(d.v) - lo(d.v)), protrude: r2(list.reduce((m, f) => (Math.abs(f.protrude) > Math.abs(m) ? f.protrude : m), 0)), note: list.map((f) => f.note).filter(Boolean).join(' / ').slice(0, 300) };
   merged[d.u] = r2((lo(d.u) + hi(d.u)) / 2); merged[d.v] = r2((lo(d.v) + hi(d.v)) / 2);
   const gone = new Set(list.slice(1).map((f) => f.id));
   const nb: Brief = JSON.parse(JSON.stringify(b));
@@ -770,6 +914,7 @@ export function splitFeature(b: Brief, register: RegItem[], id: string, along: '
   const f = b.features.find((x) => x.id === id);
   if (!f) return { ok: false, error: '부품을 찾을 수 없습니다.' } as const;
   if (f.kind !== 'rect') return { ok: false, error: '둥근 부품은 둘로 나눌 수 없습니다. 네모 부품만 나눌 수 있습니다.' } as const;
+  if (copiesOf(f) > 1) return { ok: false, error: '배열한 부품은 나눌 수 없습니다. 개수를 1로 바꾼 뒤 나누세요.' } as const;
   if (b.features.length >= MAX_FEATURES) return { ok: false, error: `부품은 ${MAX_FEATURES}개까지입니다.` } as const;
   const d = FACE_DEF[f.face];
   const ax = along === 'u' ? d.u : d.v;
@@ -778,8 +923,8 @@ export function splitFeature(b: Brief, register: RegItem[], id: string, along: '
   if (!(half2 > 0)) return { ok: false, error: '크기가 없는 부품입니다.' } as const;
   let nid = `${f.id}_2`;
   while (b.features.some((x) => x.id === nid)) nid = `${nid}_`;
-  const a: Feature = { ...f, name: `${f.name} 1`.slice(0, 60), [sizeKey]: half2, [ax]: r2(f[ax] - half2 / 2) };
-  const c: Feature = { ...f, id: nid, name: `${f.name} 2`.slice(0, 60), [sizeKey]: half2, [ax]: r2(f[ax] + half2 / 2) };
+  const a: Feature = { ...f, name: `${f.name} 1`.slice(0, 60), [sizeKey]: half2, [ax]: r2(f[ax] - half2 / 2), r: Math.min(f.r, half2 / 2), edge: Math.min(f.edge, half2 / 2) };
+  const c: Feature = { ...f, id: nid, name: `${f.name} 2`.slice(0, 60), [sizeKey]: half2, [ax]: r2(f[ax] + half2 / 2), r: Math.min(f.r, half2 / 2), edge: Math.min(f.edge, half2 / 2) };
   const nb: Brief = JSON.parse(JSON.stringify(b));
   const i = nb.features.findIndex((x) => x.id === id);
   nb.features.splice(i, 1, a, c);
@@ -823,4 +968,133 @@ export function shellOf(b: Brief, f: Feature): 'upper' | 'lower' | 'body' {
   if (f.face === 'top') return 'upper';
   if (f.face === 'bottom') return 'lower';
   return f.z >= b.split_z ? 'upper' : 'lower';
+}
+
+// ── 화면에서 부품 추가 · 복제 · 대칭 · 삭제 · 맞춤 · 크기 조절 ──
+// 추가할 때 크기는 '화면 기본값' — 치수표에 '계산'으로 남아 사람이 확인·수정한다 (고객이 준 치수인 척하지 않는다)
+export const PART_PRESETS: Record<string, { label: string; face: Face; part: Partial<Feature> }> = {
+  button: { label: '버튼', face: 'top', part: { type: 'button', kind: 'round', d: 10, protrude: 1.5, edge: 0.5 } },
+  touch: { label: '터치 버튼', face: 'top', part: { type: 'touch', kind: 'round', d: 12, protrude: 0 } },
+  led: { label: 'LED', face: 'front', part: { type: 'led', kind: 'round', d: 3, protrude: 0.5 } },
+  usbc: { label: 'USB-C', face: 'back', part: { type: 'port', kind: 'rect', w: 9, h: 3.2, r: 1.6, protrude: -6 } },
+  dc: { label: 'DC 잭', face: 'back', part: { type: 'port', kind: 'round', d: 6, protrude: -8 } },
+  window: { label: '화면·창', face: 'front', part: { type: 'window', kind: 'rect', w: 36, h: 18, r: 2, protrude: 0 } },
+  speaker: { label: '스피커 구멍', face: 'front', part: { type: 'hole', kind: 'round', d: 1.6, protrude: -2, nu: 6, nv: 4, pu: 3.2, pv: 3.2 } },
+  vent: { label: '통풍구', face: 'back', part: { type: 'hole', kind: 'rect', w: 16, h: 1.6, r: 0.8, protrude: -2, nv: 4, pv: 3.6 } },
+  screw: { label: '나사 구멍', face: 'bottom', part: { type: 'hole', kind: 'round', d: 3, protrude: -6 } },
+  foot: { label: '고무발 4개', face: 'bottom', part: { type: 'foot', kind: 'round', d: 8, protrude: 1.5, edge: 0.5, nu: 2, nv: 2 } },
+  mark: { label: '로고', face: 'front', part: { type: 'mark', kind: 'rect', w: 24, h: 7, protrude: 0 } },
+  slot: { label: '홈', face: 'top', part: { type: 'other', kind: 'rect', w: 24, h: 8, r: 2, protrude: -1.5 } },
+};
+const cloneBrief = (b: Brief): Brief => JSON.parse(JSON.stringify(b));
+const newId = (b: Brief, stem: string) => { const base = stem.replace(/\d+$/, '') || 'part'; let n = 1; while (b.features.some((f) => f.id === `${base}${n}`)) n++; return `${base}${n}`; };
+const newName = (b: Brief, name: string) => { if (!b.features.some((f) => f.name === name)) return name; const base = name.replace(/\s*\d+$/, ''); let n = 2; while (b.features.some((f) => f.name === `${base} ${n}`)) n++; return `${base} ${n}`.slice(0, 60); };
+const clampOn = (b: Brief, f: Feature) => { const d = FACE_DEF[f.face]; for (const ax of [d.u, d.v]) { const [lo, hi] = featureRange(b, f, ax); f[ax] = r2(Math.min(hi, Math.max(lo, f[ax]))); } return Object.assign(f, keepInDisk(b, f)); };
+
+// 새 부품 하나의 값 (놓을 자리 미리보기에도 쓴다). 면보다 크면 비율대로 줄인다
+export function presetPart(b: Brief, preset: string, face?: Face, at?: Partial<Record<Axis, number>>, step = 0.5): Feature | null {
+  const p = PART_PRESETS[preset]; if (!p) return null;
+  const fc = face || p.face; const d = FACE_DEF[fc];
+  const f = cleanFeature({ ...p.part, id: newId(b, preset), name: newName(b, p.label), face: fc }, b.features.length);
+  const mid = (ax: Axis) => { const [lo, hi] = flatRange(b, fc, ax); return { c: (lo + hi) / 2, len: Math.max(0, hi - lo) }; };
+  if (b.shape === 'cylinder' && d.n !== 'z') f.nu = 1;
+  if (preset === 'foot') { // 고무발은 네 모서리로 벌린다
+    const k = b.shape === 'cylinder' ? 0.55 : 0.75;
+    f.pu = r2(mid(d.u).len * k); f.pv = r2(mid(d.v).len * k);
+    if (f.nu > 1 && f.pu <= f.d + 1) f.nu = 1;
+    if (f.pv <= f.d + 1) f.nv = 1;
+  }
+  const k = Math.min(1, ...[d.u, d.v].map((ax) => { const need = half(f, ax) * 2; return need > 0 ? (mid(ax).len * 0.9) / need : 1; }));
+  const shrink = (m: number) => { for (const q of ['d', 'w', 'h', 'r', 'pu', 'pv'] as const) f[q] = Math.floor(f[q] * m * 100) / 100; };
+  if (b.shape === 'cylinder' && d.n === 'z') { f.x = b.width / 2; f.y = b.width / 2; for (let i = 0; i < 40 && diskOver(b, f) > 0; i++) shrink(0.9); }
+  else if (k < 1) shrink(k);
+  if (f.protrude < 0) f.protrude = r2(-Math.min(-f.protrude, sizeOf(b)[d.n] * 0.6));
+  f.edge = Math.min(f.edge, (f.kind === 'round' ? f.d : Math.min(f.w, f.h)) / 2);
+  for (const ax of [d.u, d.v]) f[ax] = at?.[ax] != null ? Math.round((at[ax] as number) / step) * step : r2(mid(ax).c);
+  return clampOn(b, f);
+}
+type PartsOut = { ok: true; brief: Brief; register: RegItem[]; ids: string[] } | { ok: false; error: string };
+const addFeatures = (b: Brief, register: RegItem[], list: Feature[], source: string): PartsOut => {
+  if (b.features.length + list.length > MAX_FEATURES) return { ok: false, error: `부품은 ${MAX_FEATURES}개까지입니다. 같은 부품 여러 개는 배열(가로·세로 개수)로 만드세요.` };
+  const nb = cloneBrief(b); nb.features.push(...list);
+  const ids = list.map((f) => f.id);
+  return { ok: true, brief: nb, register: fillRegister(nb, register.filter((r) => !ids.includes(r.key.split('.')[0])), source, ids), ids };
+};
+export function addPart(b: Brief, register: RegItem[], preset: string, face?: Face, at?: Partial<Record<Axis, number>>, step = 0.5): PartsOut {
+  const f = presetPart(b, preset, face, at, step);
+  return f ? addFeatures(b, register, [f], '화면 기본값 (확인 필요)') : { ok: false, error: '모르는 부품입니다.' };
+}
+// 복제: 바로 옆에 놓는다 (면 끝이면 반대쪽, 그래도 안 되면 다른 축). 여러 개면 모두 같은 거리만큼
+export function duplicateFeatures(b: Brief, register: RegItem[], ids: string[]): PartsOut {
+  const src = b.features.filter((f) => ids.includes(f.id)); if (!src.length) return { ok: false, error: '복제할 부품을 고르세요.' };
+  const shift: Partial<Record<Face, Partial<Record<Axis, number>>>> = {};
+  for (const face of new Set(src.map((f) => f.face))) {
+    const list = src.filter((f) => f.face === face), d = FACE_DEF[face];
+    const tryAx = (ax: Axis) => {
+      const span = Math.max(...list.map((f) => f[ax] + half(f, ax))) - Math.min(...list.map((f) => f[ax] - half(f, ax))); const step = Math.ceil((span + 2) * 2) / 2;
+      for (const s of [step, -step]) if (list.every((f) => { const [lo, hi] = featureRange(b, f, ax); return f[ax] + s >= lo - TOL && f[ax] + s <= hi + TOL; })) return { [ax]: s };
+      return null;
+    };
+    shift[face] = tryAx(d.u) || tryAx(d.v) || { [d.u]: 2, [d.v]: 2 };
+  }
+  const tmp = cloneBrief(b); const out: Feature[] = [];
+  for (const f of src) {
+    const c = { ...f, id: newId(tmp, f.id), name: newName(tmp, f.name) }; const s = shift[f.face] || {};
+    for (const ax of ['x', 'y', 'z'] as const) c[ax] = r2(c[ax] + (s[ax] || 0));
+    clampOn(b, c); tmp.features.push(c); out.push(c);
+  }
+  return addFeatures(b, register, out, `${src.map((f) => f.name).join(', ')} 복제`.slice(0, 200));
+}
+// 대칭 복사: 'x' = 좌우, 'y' = 앞뒤 (몸통 한가운데 기준). 옆면 부품은 맞은편 면으로 간다
+export function mirrorFeatures(b: Brief, register: RegItem[], ids: string[], axis: 'x' | 'y'): PartsOut {
+  const src = b.features.filter((f) => ids.includes(f.id)); if (!src.length) return { ok: false, error: '대칭으로 복사할 부품을 고르세요.' };
+  const swap: Record<string, Face> = axis === 'x' ? { left: 'right', right: 'left' } : { front: 'back', back: 'front' };
+  const size = sizeOf(b)[axis]; const tmp = cloneBrief(b); const out: Feature[] = [];
+  for (const f of src) {
+    const c = { ...f, id: newId(tmp, f.id), name: newName(tmp, f.name), face: swap[f.face] || f.face };
+    if (FACE_DEF[f.face].n !== axis) { if (Math.abs(f[axis] * 2 - size) < TOL) continue; c[axis] = r2(size - f[axis]); } // 한가운데 부품은 자기 자신이라 만들지 않는다
+    tmp.features.push(c); out.push(c);
+  }
+  return out.length ? addFeatures(b, register, out, `${src.map((f) => f.name).join(', ')} ${axis === 'x' ? '좌우' : '앞뒤'} 대칭`.slice(0, 200)) : { ok: false, error: '한가운데 있는 부품이라 대칭 복사할 자리가 같습니다.' };
+}
+export function removeFeatures(b: Brief, register: RegItem[], ids: string[]) {
+  const nb = cloneBrief(b); nb.features = nb.features.filter((f) => !ids.includes(f.id));
+  nb.groups = cleanGroups(nb.groups.map((g) => ({ ...g, members: g.members.filter((m) => !ids.includes(m)) })), new Set(nb.features.map((f) => f.id)));
+  return { brief: nb, register: register.filter((r) => !ids.includes(r.key.split('.')[0])) };
+}
+// 맞춤: 하나면 면 한가운데로, 여러 개면 첫 부품 줄에 맞춤 · spread = 양 끝은 두고 같은 간격으로
+export function alignFeatures(b: Brief, ids: string[], along: 'u' | 'v', spread = false) {
+  const list = ids.map((id) => b.features.find((f) => f.id === id)).filter(Boolean) as Feature[];
+  if (!list.length || list.some((f) => f.face !== list[0].face)) return [];
+  const ax = FACE_DEF[list[0].face][along];
+  const put = (f: Feature, v: number) => { const [lo, hi] = featureRange(b, f, ax); return { key: `${f.id}.${ax}`, value: r2(Math.min(hi, Math.max(lo, v))) }; };
+  if (spread) { const s = [...list].sort((p, q) => p[ax] - q[ax]); const a = s[0][ax], z = s[s.length - 1][ax]; return s.length < 3 ? [] : s.map((f, i) => put(f, a + ((z - a) * i) / (s.length - 1))); }
+  if (list.length === 1) { const [lo, hi] = flatRange(b, list[0].face, ax); return [put(list[0], (lo + hi) / 2)]; }
+  return list.map((f) => put(f, list[0][ax]));
+}
+// 끄는 중 자석: 면 한가운데나 같은 면 다른 부품의 중심에 가까우면 붙는다. guides = 붙은 축과 좌표
+export function snapMove(b: Brief, f: Feature, changes: { key: string; value: number }[], tol: number) {
+  const guides: { axis: Axis; at: number }[] = []; const size = sizeOf(b);
+  const out = changes.map((c) => {
+    const ax = c.key.split('.')[1] as Axis; const [lo, hi] = featureRange(b, f, ax);
+    const near = [size[ax] / 2, ...b.features.filter((o) => o.id !== f.id && o.face === f.face).map((o) => o[ax])].map(r2).filter((v) => v >= lo && v <= hi).sort((p, q) => Math.abs(p - c.value) - Math.abs(q - c.value))[0];
+    if (near == null || lo >= hi || Math.abs(near - c.value) > tol) return c;
+    guides.push({ axis: ax, at: near }); return { ...c, value: near };
+  });
+  if (diskOver(b, { ...f, ...Object.fromEntries(out.map((c) => [c.key.split('.')[1], c.value])) }) > TOL) return { changes, guides: [] };
+  return { changes: out, guides };
+}
+// 크기 손잡이: 중심은 그대로 두고 크기·돌출을 바꾼다. 면 밖으로 나가지 않게 하고, 모서리 R·끝 둥글림은 맞게 줄인다
+export function resizeFeature(b: Brief, f: Feature, field: 'd' | 'w' | 'h' | 'protrude', value: number, step = 0.5) {
+  const d = FACE_DEF[f.face]; const next = { ...f }; let v = Math.round(value / step) * step;
+  if (field === 'protrude') v = Math.max(-sizeOf(b)[d.n] * 0.95, v);
+  else {
+    const room = (ax: Axis) => { const [lo, hi] = flatRange(b, f.face, ax); return Math.min(f[ax] - lo, hi - f[ax]) * 2 - (half(f, ax) - unitHalf(f, ax)) * 2; };
+    v = Math.max(0.5, Math.min(v, ...(field === 'd' ? [room(d.u), room(d.v)] : [room(field === 'w' ? d.u : d.v)])));
+  }
+  next[field] = r2(v);
+  while (field !== 'protrude' && next[field] > step && diskOver(b, next) > TOL) next[field] = r2(next[field] - step);
+  const short = next.kind === 'round' ? next.d : Math.min(next.w, next.h);
+  next.r = r2(Math.min(next.r, short / 2)); next.edge = r2(Math.min(next.edge, short / 2, Math.max(0, next.protrude)));
+  return ([field, 'r', 'edge'] as const).filter((k) => next[k] !== f[k]).map((k) => ({ key: `${f.id}.${k}`, value: next[k] }));
 }
