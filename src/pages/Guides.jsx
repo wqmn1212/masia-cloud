@@ -38,7 +38,7 @@ export default function Guides() {
       <LandingHeader lang={lang} setLang={setLang} isAuthenticated={isAuthenticated} homePath={getHomePath(user)} onLogin={navigateToLogin} />
       <main className="max-w-[1200px] mx-auto px-5 lg:px-8 py-14">
         <h1 className="text-[32px] md:text-[40px] font-extrabold tracking-[-1px]">제조 가이드</h1>
-        <p className="mt-3 text-[16px] text-landing-muted">제품 개발과 중국 제조를 준비할 때 알아 두면 좋은 실무 정보를 정리했습니다. AEGIS 한국 본사와 중국 동관 지사가 제품 개발·양산·QC 현장에서 확인하는 내용을 바탕으로 씁니다.</p>
+        <p className="mt-3 text-[16px] text-landing-muted">제품 개발과 중국 제조를 준비할 때 알아 두면 좋은 실무 정보를 정리했습니다. AEGIS는 한국 본사와 중국 동관 지사에서 제품 개발·양산·QC를 지원합니다.</p>
         <p className="mt-2 text-[13.5px]"><a href={guideTextUrl()} type="text/markdown" className="text-landing-muted hover:underline">전체 목록 텍스트로 읽기</a></p>
         <div className="mt-8 flex flex-wrap gap-2">
           {['', ...GUIDE_CATEGORIES].map((c) => (
