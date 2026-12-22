@@ -1,0 +1,111 @@
+// 제조 가이드 글마다 제목·설명·본문이 들어간 정적 HTML 을 빌드 결과에 추가한다 (dist/guides/<slug>/index.html).
+// 이유: 네이버(Yeti)·다음 로봇은 호스팅의 로봇용 화면 대상이 아니라서, 글마다 같은 공통 제목과 빈 본문만 받는다.
+// 공개(published) 글만 읽고, 글을 못 읽으면 경고만 남기고 빌드는 그대로 끝낸다.
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { fixKoreanBold, GUIDE_GFM_OPTIONS } from '../src/lib/guideMarkdownFix.js';
+
+const SITE = 'https://aegistrade.biz';
+const APP = '6a0c1b56a385588fbd4454f5';
+const SOURCE = `https://aegistrading.base44.app/api/apps/${APP}/entities/GuideArticle?q=${encodeURIComponent('{"status":"published"}')}&sort=-published_at&limit=1000`;
+const LOGO = `https://media.base44.com/images/public/${APP}/6d13f8d25_logo.png`;
+const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const LIST_SEO = {
+  title: '제조 가이드 | AEGIS',
+  description: '금형·사출, MOQ·견적, KC인증, QC·불량, 공장 선정, 물류·통관까지 중국 제조를 준비하는 분을 위한 실무 가이드.',
+};
+
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+export const publicGuides = (rows) => (Array.isArray(rows) ? rows : []).filter((g) => g?.status === 'published' && g.title && SLUG_RE.test(g.slug || ''));
+
+// index.html 의 기존 제목·설명·OG 태그를 빼고 이 페이지 것으로 넣는다
+export function pageHtml(shell, { title, description, url, type, jsonLd, body }) {
+  const head = [
+    `<title>${esc(title)}</title>`,
+    `<meta name="description" content="${esc(description)}" />`,
+    `<link rel="canonical" href="${esc(url)}" />`,
+    `<meta property="og:title" content="${esc(title)}" />`,
+    `<meta property="og:description" content="${esc(description)}" />`,
+    `<meta property="og:type" content="${type}" />`,
+    `<meta property="og:url" content="${esc(url)}" />`,
+    `<meta property="og:locale" content="ko_KR" />`,
+    `<meta property="og:site_name" content="AEGIS Trade" />`,
+    `<meta property="og:image" content="${LOGO}" />`,
+    jsonLd ? `<script type="application/ld+json" data-guide-ld="1">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>` : '',
+    // 앱이 같은 글을 바로 그리므로, 스크립트가 켜진 브라우저에서는 깜빡이지 않게 가린다
+    `<script>document.documentElement.classList.add('js')</script><style>.js #guide-static{display:none}</style>`,
+  ].filter(Boolean).join('\n    ');
+  const cleaned = shell
+    .replace(/[ \t]*<title>[\s\S]*?<\/title>\n?/i, '')
+    .replace(/[ \t]*<meta\s+(?:name="description"|property="og:[^"]*")[^>]*>\n?/gi, '')
+    .replace(/[ \t]*<link\s+rel="canonical"[^>]*>\n?/gi, '');
+  // 본문에 $ 가 있어도 그대로 들어가도록 함수로 바꾼다
+  const out = cleaned
+    .replace('</head>', () => `  ${head}\n  </head>`)
+    .replace('<div id="root"></div>', () => `<div id="root"><div id="guide-static">${body}</div></div>`);
+  if (!out.includes('id="guide-static"')) throw new Error('index.html 에서 root 자리를 찾지 못했습니다');
+  return out;
+}
+
+export function articleHtml(shell, g) {
+  const url = `${SITE}/guides/${g.slug}`;
+  const md = renderToStaticMarkup(React.createElement(ReactMarkdown, { remarkPlugins: [[remarkGfm, GUIDE_GFM_OPTIONS]] }, fixKoreanBold(g.body_markdown)));
+  return pageHtml(shell, {
+    title: `${g.title} | AEGIS 제조 가이드`,
+    description: g.meta_description || '',
+    url,
+    type: 'article',
+    jsonLd: {
+      '@context': 'https://schema.org', '@type': 'Article', headline: g.title,
+      description: g.meta_description || undefined, articleSection: g.category || undefined,
+      keywords: (g.keywords || []).join(', ') || undefined, inLanguage: 'ko-KR',
+      datePublished: g.published_at, dateModified: g.updated_date || g.published_at,
+      author: { '@type': 'Organization', name: 'AEGIS Trade', url: SITE },
+      publisher: { '@type': 'Organization', name: 'AEGIS Trade', url: SITE, logo: { '@type': 'ImageObject', url: LOGO } },
+      image: LOGO, url, mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+    },
+    body: `<p><a href="/guides">제조 가이드</a></p><article><h1>${esc(g.title)}</h1>${md}</article>`,
+  });
+}
+
+export const listHtml = (shell, guides) => pageHtml(shell, {
+  ...LIST_SEO, url: `${SITE}/guides`, type: 'website',
+  body: `<h1>제조 가이드</h1><ul>${guides.map((g) => `<li><a href="/guides/${g.slug}">${esc(g.title)}</a> ${esc(g.meta_description)}</li>`).join('')}</ul>`,
+});
+
+export async function writeGuidePages(outDir, guides) {
+  const shell = await readFile(path.join(outDir, 'index.html'), 'utf8');
+  const put = async (dir, html) => { await mkdir(dir, { recursive: true }); await writeFile(path.join(dir, 'index.html'), html); };
+  await put(path.join(outDir, 'guides'), listHtml(shell, guides));
+  await Promise.all(guides.map((g) => put(path.join(outDir, 'guides', g.slug), articleHtml(shell, g))));
+  return guides.length;
+}
+
+export default function guidePages() {
+  let outDir = 'dist';
+  return {
+    name: 'aegis-guide-pages',
+    apply: 'build',
+    configResolved(c) { outDir = path.resolve(c.root, c.build.outDir); },
+    closeBundle: {
+      order: 'post',
+      sequential: true,
+      async handler() {
+        try {
+          const res = await fetch(SOURCE, { signal: AbortSignal.timeout(20000) });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const guides = publicGuides(await res.json());
+          if (!guides.length) throw new Error('공개 글이 없습니다');
+          console.log(`제조 가이드 정적 페이지 ${await writeGuidePages(outDir, guides)}개`);
+        } catch (e) {
+          console.warn(`제조 가이드 정적 페이지를 만들지 못했습니다 (앱은 그대로 동작): ${e.message}`);
+        }
+      },
+    },
+  };
+}
