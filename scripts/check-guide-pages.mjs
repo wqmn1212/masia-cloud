@@ -38,7 +38,8 @@ assert.ok(naverSitemap([g('')]).includes('<loc>https://aegistrade.biz/read/test-
 
 const base = await readFile('public/llms.txt', 'utf8');
 const llms = llmsText(base, [g('')]);
-assert.ok(llms.startsWith('# AEGIS Trade') && llms.includes('](https://aegistrade.biz/guides/test-guide): 설명 & 요약'));
+assert.ok(llms.startsWith('# AEGIS Trade') && llms.includes('](https://aegistrade.biz/read/test-guide.html): 설명 & 요약'));
+assert.ok(!llms.includes('/guides/'), 'AI 안내의 글 링크는 본문이 든 /read/ 주소여야 함');
 for (const p of ['/leads', '/settlement', '/dashboard', '/client/']) assert.ok(!llms.includes(p), `AI 안내에 내부 화면이 있으면 안 됨: ${p}`);
 const key = (await readFile('base44/shared/indexNow.ts', 'utf8')).match(/INDEXNOW_KEY = '([0-9a-f]{32})'/)[1];
 assert.equal((await readFile(`public/${key}.txt`, 'utf8')).trim(), key, 'IndexNow 키 파일이 코드와 같아야 함');

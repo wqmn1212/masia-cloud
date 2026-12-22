@@ -111,11 +111,12 @@ ${[...['/', '/about', '/pricing', '/portfolio', '/cloud'].map((p) => `<url><loc>
 `;
 
 const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+// AI 로봇은 화면을 실행하지 않는 경우가 많아, 본문이 HTML 에 들어 있는 /read/ 주소로 연결한다.
 export const llmsText = (base, guides) => `${base.trimEnd()}
 
 ## 제조 가이드 (${guides.length}편)
 
-${guides.map((g) => `- [${oneLine(g.title)}](${SITE}/guides/${g.slug}): ${oneLine(g.meta_description)}`).join('\n')}
+${guides.map((g) => `- [${oneLine(g.title)}](${readUrl(g.slug)}): ${oneLine(g.meta_description)}`).join('\n')}
 `;
 
 export async function writeGuidePages(outDir, guides) {
