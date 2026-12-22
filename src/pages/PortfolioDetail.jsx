@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
+import { SITE, usePageSeo } from '@/lib/guides';
 import useLandingLang from '@/lib/useLandingLang';
 import PortfolioDetailBody from '@/components/portfolio/PortfolioDetailBody';
 import { ArrowLeft, Loader2 } from 'lucide-react';
@@ -23,6 +24,13 @@ export default function PortfolioDetail() {
   useEffect(() => {
     if (state.item) base44.analytics.track({ eventName: 'portfolio_page_viewed', properties: { slug } });
   }, [state.item, slug]);
+
+  const name = state.item?.title?.ko || '';
+  usePageSeo({
+    title: name && `${name} 제작 | AEGIS 중국 OEM·ODM`,
+    description: name && [state.item.summary?.ko?.trim(), `${name} 중국 OEM·ODM 제작과 견적은 AEGIS에 문의하세요.`].filter(Boolean).join(' · '),
+    url: `${SITE}/portfolio/${slug}`,
+  });
 
   return (
     <div className="min-h-screen bg-white font-landing">

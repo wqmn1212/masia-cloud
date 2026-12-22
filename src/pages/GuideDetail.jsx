@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import GuideBreadcrumb from '@/components/guides/GuideBreadcrumb';
@@ -18,7 +18,10 @@ import GuideBody from '@/components/guides/GuideBody';
 import '@/components/landing/landingMinimal.css';
 
 export default function GuideDetail() {
-  const { slug } = useParams();
+  // /read/<slug>.html 은 네이버·다음용 주소 (scripts/guide-pages.mjs), 화면은 같다
+  const { slug: rawSlug = '' } = useParams();
+  const isRead = useLocation().pathname.startsWith('/read/');
+  const slug = isRead ? rawSlug.replace(/\.html$/, '') : rawSlug;
   const [lang, setLang] = useLandingLang();
   const { isAuthenticated, user, navigateToLogin } = useAuth();
 
@@ -45,7 +48,7 @@ export default function GuideDetail() {
   });
   const related = guide ? relatedGuides(index, guide) : [];
 
-  const url = `${SITE}/guides/${slug}`;
+  const url = isRead ? `${SITE}/read/${slug}.html` : `${SITE}/guides/${slug}`;
   // BreadcrumbList 는 플랫폼이 페이지마다 하나 넣어 주므로 여기서는 Article 하나만 넣는다 (중복 방지)
   usePageSeo({
     title: guide ? `${guide.title} | AEGIS 제조 가이드` : '',

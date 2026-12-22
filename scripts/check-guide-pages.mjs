@@ -1,7 +1,7 @@
 // 제조 가이드: 굵은 글씨·물결표 서식과, 네이버·다음용 정적 페이지 내용 검산
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { articleHtml, listHtml, publicGuides, LIST_SEO } from './guide-pages.mjs';
+import { articleHtml, listHtml, llmsText, naverSitemap, publicGuides, rssXml, LIST_SEO } from './guide-pages.mjs';
 
 const shell = await readFile('index.html', 'utf8');
 const g = (body, extra = {}) => ({ slug: 'test-guide', title: '단가 "비교" <방법>', meta_description: '설명 & 요약', status: 'published', published_at: '2026-12-22T00:00:00Z', body_markdown: body, ...extra });
@@ -22,10 +22,24 @@ assert.equal(page.match(/<title>/g).length, 1);
 assert.ok(page.includes('<title>단가 &quot;비교&quot; &lt;방법&gt; | AEGIS 제조 가이드</title>'));
 for (const k of ['og:title', 'og:description', 'og:image', 'og:url']) assert.equal(page.split(`property="${k}"`).length, 2, `${k} 는 하나`);
 assert.equal(page.split('name="description"').length, 2);
-assert.ok(page.includes('href="https://aegistrade.biz/guides/test-guide"') && page.includes('/src/main.jsx'));
+assert.ok(page.includes('href="https://aegistrade.biz/read/test-guide.html"') && page.includes('/src/main.jsx'));
 assert.ok(!page.includes('</script><b>'));
 
 assert.equal(publicGuides([g(''), g('', { status: 'draft' }), g('', { slug: '../x' }), null]).length, 1, '공개 글만');
-assert.ok(listHtml(shell, [g('')]).includes('href="/guides/test-guide"'));
+assert.ok(listHtml(shell, [g('')]).includes('href="/read/test-guide.html"'));
 assert.ok((await readFile('src/pages/Guides.jsx', 'utf8')).includes(LIST_SEO.description), '목록 설명이 화면과 같아야 함');
+for (const bot of ['googlebot', 'bingbot']) assert.ok(page.includes(`name="${bot}" content="noindex, follow"`), `${bot} 에는 /guides/ 주소만 보여야 함`);
+assert.ok(!page.includes('name="robots"'), '네이버까지 막으면 안 됨');
+
+const rss = rssXml([g('본문 ]]> **"가"**를', { category: '금형·사출' })]);
+assert.ok(rss.includes('<link>https://aegistrade.biz/read/test-guide.html</link>') && rss.includes('<title>단가 &quot;비교&quot; &lt;방법&gt;</title>'));
+assert.equal(rss.replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, '').includes('본문'), false, '본문은 CDATA 안에만');
+assert.ok(naverSitemap([g('')]).includes('<loc>https://aegistrade.biz/read/test-guide.html</loc><lastmod>2026-12-22</lastmod>'));
+
+const base = await readFile('public/llms.txt', 'utf8');
+const llms = llmsText(base, [g('')]);
+assert.ok(llms.startsWith('# AEGIS Trade') && llms.includes('](https://aegistrade.biz/guides/test-guide): 설명 & 요약'));
+for (const p of ['/leads', '/settlement', '/dashboard', '/client/']) assert.ok(!llms.includes(p), `AI 안내에 내부 화면이 있으면 안 됨: ${p}`);
+const key = (await readFile('base44/shared/indexNow.ts', 'utf8')).match(/INDEXNOW_KEY = '([0-9a-f]{32})'/)[1];
+assert.equal((await readFile(`public/${key}.txt`, 'utf8')).trim(), key, 'IndexNow 키 파일이 코드와 같아야 함');
 console.log('제조 가이드 정적 페이지 검산 통과');
