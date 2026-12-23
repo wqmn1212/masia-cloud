@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
@@ -6,6 +6,7 @@ import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from 'r
 import PageNotFound from './lib/PageNotFound';
 import { appParams } from '@/lib/app-params';
 import { getHomePath } from '@/lib/menuPermissions';
+import { brochurePath } from '@/lib/brochurePath';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import AuthRedirect from '@/components/auth/AuthRedirect';
@@ -102,6 +103,12 @@ const Spinner = () => (
   </div>
 );
 
+// 앱 밖의 정적 HTML 로 옮겨 간다
+const LeaveTo = ({ href }) => {
+  useEffect(() => { window.location.replace(href); }, [href]);
+  return <Spinner />;
+};
+
 const AuthenticatedApp = () => {
   const { user, isAuthenticated, isLoadingAuth, isLoadingPublicSettings, authError, onboardingPath, completeOnboarding, retryInvitation } = useAuth();
   const location = useLocation();
@@ -143,6 +150,8 @@ const AuthenticatedApp = () => {
   if (location.pathname.startsWith('/design/')) return <Suspense fallback={<Spinner />}><DesignReview /></Suspense>;
   // 공개 도면 뷰어 — 검색·가이드에서 로그인 없이 연다. 정적 본문은 scripts/guide-pages.mjs 가 만든다
   if (/^\/tools\/step-viewer(\.html)?\/?$/.test(location.pathname)) return <Suspense fallback={<Spinner />}><StepViewer /></Suspense>;
+  // 웹 소개서 — public/brochure/ 의 HTML 이 본문이다. 짧은 주소로 들어오면 그 파일로 보낸다
+  if (brochurePath(location.pathname)) return <LeaveTo href={`${brochurePath(location.pathname)}${location.search}`} />;
   // 물류비 계산기는 고객 전용 — 예전 공개 주소는 고객 포털로 보낸다 (로그인 필요)
   if (location.pathname === '/tools/landed-cost') return <Navigate to="/client/landed-cost" replace />;
   if (location.pathname === '/cloud-guide') return <Navigate to="/cloud" replace />;
