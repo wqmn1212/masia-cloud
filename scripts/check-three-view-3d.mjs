@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { programFromThreeView } from '../src/lib/cad/fromThreeView.js';
 import { cleanProgramParams } from '../src/lib/cad/program.js';
+import { threeViewStep, verifyStep, screenBody, stepFileName } from '../src/lib/cad/threeViewStep.js';
 import { shellGeometries, partSolid } from '../src/components/quickcad/threeViewMesh.js';
 import { cleanBrief, copiesOf } from '../base44/shared/threeView.ts';
 
@@ -15,6 +16,8 @@ const ocInit = (await import(path.join(root, 'node_modules/replicad-opencascadej
 const R = await import(path.join(root, 'node_modules/replicad/dist/replicad.js'));
 R.setOC(await ocInit({ wasmBinary: fs.readFileSync(path.join(root, 'node_modules/replicad-opencascadejs/dist/replicad_single.wasm')) }));
 const { buildAssembly } = await import('../src/lib/cad/builders.js');
+const { programToStep } = await import('../src/lib/cad/programStep.js');
+const occt = await (await import(path.join(root, 'node_modules/occt-import-js/dist/occt-import-js.js'))).default();
 
 const near = (a, b, tol, m) => assert.ok(Math.abs(a - b) <= tol, `${m}: ${a.toFixed(2)} ≠ ${b.toFixed(2)} (±${tol.toFixed(2)})`);
 // three 메시: 부피와 외곽 상자 (three X, 높이, −Y → 형상 프로그램 좌표)
@@ -112,3 +115,32 @@ assert.ok(many.notes.some((n) => n.includes('종류별로')) && many.notes.some(
 const mv = buildAssembly(R, 'program', { ...many.params, ...NOBOSS }, many.program).parts.filter((p) => /12종/.test(p.name)).reduce((a, p) => a + R.measureVolume(p.shape), 0);
 near(mv, 24 * Math.PI * 9, 5, '묶어도 부품 24개의 부피는 그대로');
 console.log('✓ 부품 24개도 넘어가고, 묶은 것과 고정값이 된 것을 알린다');
+
+// ── 6. STEP 바로 내려받기: 화면에 보이는 그대로 (보강을 더하지 않고, 바닥을 열거나 벽을 두껍게 바꾸지 않는다)
+const run = (program, params) => programToStep(R, program, params);
+async function direct(name, brief, names) {
+  const r = await threeViewStep(brief, run); // 화면·다시 읽기 비교에서 다르면 여기서 멈춘다
+  const f = occt.ReadStepFile(new Uint8Array(r.buffer), null); assert.ok(f.success, `${name}: 다른 읽기 프로그램에서도 열린다`);
+  assert.deepEqual(r.parts, names, `${name}: 부품`);
+  // 배열로 놓인 부품은 묶음이라 읽기 프로그램이 낱개에 이름을 붙이지 않는다 → 파일에 적힌 부품 이름을 본다
+  const text = Buffer.from(r.buffer).toString('utf8');
+  for (const n of names) assert.ok(new RegExp(`PRODUCT\\('[^']* ${n}'`).test(text), `${name}: STEP 안의 부품 이름 ${n}`);
+  assert.ok(!r.notes.some((n) => /보스|턱|넘어갑니다|넘기세요/.test(n)), `${name}: 넘기기용 안내가 섞이면 안 된다`);
+  return r;
+}
+const d1 = await direct('스피커', { ...speaker, features: [...speaker.features, F({ id: 'led', name: '상태 LED', type: 'led', x: 100, y: 60, d: 5, protrude: 1 })] }, ['하판', '상판', '버튼', '왼쪽 스위치', '오른쪽 창', '뒤 버튼', '고무발', '상태 LED']);
+assert.ok(d1.notes.some((n) => n.startsWith('터치') && n.includes('STEP 에 들어가지 않습니다')) && d1.notes.some((n) => n.startsWith('상태 LED')), '담지 못한 것과 바꿔 담은 것을 알린다');
+const d2 = await direct('통짜', { ...box, split_z: 0, features: [] }, ['몸통']);
+assert.ok(d2.notes.some((n) => n.includes('막힌 채로')));
+await direct('얇은 벽', { ...box, wall: 0.4, features: [] }, ['하판', '상판']);
+await direct('원통', { title: '가습기', shape: 'cylinder', width: 90, height: 160, wall: 2, split_z: 120, edge_top: 5, edge_bottom: 3, features: [F({ id: 'p', name: '전원', face: 'front', x: 45, z: 60, d: 10, protrude: 2 })] }, ['하판', '상판', '전원']);
+await direct('원통 통짜', { title: '컵', shape: 'cylinder', width: 60.25, height: 91.7, wall: 1.85, split_z: 0, edge_top: 1, edge_bottom: 4, features: [] }, ['몸통']);
+await direct('큰 모따기', { ...box, edge_type: 'chamfer', edge_top: 10, edge_bottom: 8, features: [] }, ['하판', '상판']);
+await direct('속 찬 덩어리', { ...box, wall: 0, split_z: 0, features: [F({ id: 'h', name: '홈', type: 'hole', x: 60, y: 40, d: 20, protrude: -3 })] }, ['몸통']);
+await direct('두꺼운 벽', { ...box, wall: 17, split_z: 0, features: [] }, ['몸통']);
+await direct('얇은 돌출', { ...box, features: [F({ id: 'a', name: '표시', x: 60, y: 40, d: 6, protrude: 0.05 })] }, ['하판', '상판', '표시']);
+// 모양이 다르면 파일을 주지 않는다: 바닥을 연 형상(넘기기용)을 화면과 비교하면 걸려야 한다
+const wrong = await programToStep(R, solid1.program, solid1.params);
+assert.throws(() => verifyStep(wrong, screenBody(cleanBrief({ ...box, split_z: 0, features: [] })), 1), /화면과 STEP/);
+assert.equal(stepFileName('가습기/시안', 2), '가습기_시안_R02.step'); assert.equal(stepFileName('가습기', null), '가습기_미저장.step');
+console.log('✓ STEP 바로 내려받기: 화면과 같은 모양·이름으로 만들고, 다르면 주지 않는다');
