@@ -17,7 +17,7 @@ export function checkProgram(result) {
 }
 
 /** 길이(mm) 치수인지: 템플릿은 unit 이 mm, 프로그램은 unit 이 mm 이고 살두께가 아닌 것 */
-// 형상 프로그램에서 규격으로 정하는 값(기어 모듈·이 사이 틈·판 두께·굽힘 R)에 쓰인 치수 이름: 사진 크기에 맞춰 늘리면 규격에서 벗어난다
+// 형상 프로그램에서 규격으로 정하는 값(기어 모듈·이 사이 틈·판 두께·굽힘 R·관 두께·나사 구멍)에 쓰인 치수 이름: 사진 크기에 맞춰 늘리면 규격에서 벗어난다
 function standardKeys(program) {
   const out = new Set(), names = (e) => (typeof e === 'string' ? exprNames(e).forEach((k) => out.add(k)) : null);
   const walk = (n) => {
@@ -25,6 +25,7 @@ function standardKeys(program) {
     if (!n || typeof n !== 'object') return;
     if (n.op === 'gear' || n.op === 'rack') { names(n.m); names(n.backlash); }
     if (n.op === 'bracket') { names(n.t); names(n.r); }
+    if (n.op === 'pipe') { names(n.t); names(n.end_hole?.d); names(n.end_hole?.depth); }
     Object.values(n).forEach(walk);
   };
   walk(program?.parts);

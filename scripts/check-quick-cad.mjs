@@ -482,4 +482,41 @@ console.log('✓ 공장 DFM: 요청 정리(모르는 부품·빈 항목 거름) 
   console.log('✓ 기어·랙: 부피·바깥지름 일치 · 한 쌍과 랙은 돌려도 안 겹치고 어긋나면 걸림 · 오른쪽 비틀림 · 못 만드는 값 이유와 범위 · 간섭 검사 · STEP · 배율 제외');
 }
 
+// 16. 배관·손잡이
+{
+  const { SHAPES, shapeDesign } = await import('../src/lib/cad/shapeLibrary.js');
+  const { pipeSpec, makePipe } = await import('../src/lib/cad/pipe.js');
+  const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} / ${b}`);
+  const build = (key, over, mat) => { const d = shapeDesign(key, mat); return buildAssembly(R, 'program', { ...d.params, ...over }, d.program); };
+  const made = (n) => { const s = pipeSpec(n, Number); const o = makePipe(R, s); near(vol(o) / s.volume, 1, 1e-3, `관 부피 ${JSON.stringify(n)}`); assert.equal(o.solids.length, 1); return [s, o]; };
+  // 부피 = 단면적 × 중심선 길이 (손으로 계산한 값과 비교): 작은 값, 보통 값, 큰 값, 입체, 곡선
+  { const [s, o] = made({ path: [[0, 0, 0], [0, 0, 100], [80, 0, 100]], d: 20, t: 1.5, r: 40 }); near(vol(o), (Math.PI / 4) * (400 - 289) * (60 + 40 + 20 * Math.PI), 0.5, 'ㄱ자 배관'); near(s.length, 100 + 20 * Math.PI, 1e-6, '중심선'); }
+  made({ path: [[0, 0, 0], [6, 0, 0], [6, 5, 2]], d: 1, t: 0.2, r: 1.5 });
+  made({ path: [[0, 0, 0], [0, 0, 900], [700, 0, 900], [700, 600, 900]], d: 100, t: 5, r: 200 });
+  { const n = 60, c = { curve: true, path: Array.from({ length: n / 5 + 1 }, (_, i) => { const a = (Math.PI * i * 5) / n; return [50 * Math.cos(a), 50 * Math.sin(a), 0]; }), start: [0, 1, 0], end: [0, -1, 0], d: 8 }; const [s] = made(c); near(s.length, 50 * Math.PI, 0.02, '반원을 지나는 곡선 길이'); near(s.minR, 50, 1, '반원 휨'); }
+  // 모든 고르기: 처음 값은 알림 없이 만들어지고 금형 점검을 하지 않는다
+  for (const s of SHAPES.filter((x) => x.group === 'pipe')) { const a = build(s.key, {}); assert.equal(a.notes.length, 1, `${s.key}: ${a.notes.join(' / ')}`); assert.equal(a.parts[0].mold, false); assert.equal(a.parts[0].shape.solids.length, 1); }
+  // 손잡이: 바닥에 닿고, 바깥 높이와 설치 간격이 넣은 값과 같다
+  for (const key of ['handle_u', 'handle_arc']) { const [a, b] = build(key, {}).parts[0].shape.boundingBox.bounds; near(a[2], 0, 1e-3, '바닥'); near(b[2], key === 'handle_u' ? 35 : 40, 0.02, '높이'); near(b[0] - a[0], 140, 0.05, '폭'); }
+  near(vol(build('handle_u', { eh_d: 0 }).parts[0].shape) - vol(build('handle_u', {}).parts[0].shape), 2 * (Math.PI / 4) * 3.3 ** 2 * 10, 0.05, '끝 구멍');
+  // 못 만드는 값은 이유와 범위
+  assert.throws(() => build('pipe_l', { r: 5 }), /굽힘 R 5 mm 는 바깥지름의 절반보다 커야 합니다\. 10\.2~80 mm/);
+  assert.throws(() => build('pipe_l', { r: 90 }), /점 2·3 사이에 들어가지 않습니다\. 10\.2~80 mm/);
+  assert.throws(() => build('pipe_l', { t: 15 }), /관 두께 15 mm .*0\.1~9\.9 mm/);
+  assert.throws(() => build('handle_u', { eh_depth: 30 }), /끝의 곧은 부분보다 깊습니다\. 15 mm 이하/);
+  assert.throws(() => build('handle_arc', { span: 20, height: 100 }), /봉끼리 겹칩니다/);
+  assert.throws(() => build('pipe_points', { n: 5, x4: 80, y4: 0, z4: 0, x5: -60, y5: 0, z5: 20, r: 10 }), /스스로 부딪힙니다|되돌아갑니다/);
+  assert.throws(() => pipeSpec({ path: [[0, 0, 0], [100, 0, 0], [100, 50, 0], [50, 50, 0], [50, -50, 0]], d: 12, r: 15 }, Number), /스스로 부딪힙니다/);
+  assert.throws(() => pipeSpec({ path: [[0, 0, 0], [50, 0, 0], [10, 0, 0]], d: 5, r: 5 }, Number), /되돌아갑니다/);
+  assert.ok(build('pipe_l', { r: 25 }).notes.some((n) => /1\.5배\(30 mm\)보다 작아 굽힐 때 관이 찌그러지거나/.test(n)));
+  assert.match(cleanProgram({ params: [], parts: [{ name: 'x', shape: { op: 'pipe', path: [[0, 0, 0]], d: 5 } }] }).errors.join(), /관 치수가 빠졌습니다/);
+  assert.match(cleanProgram({ params: [], parts: [{ name: 'x', shape: { op: 'pipe', path: [[0, 0, 0], [0, 0, 'nope'], [9, 0, 9]], d: 5, r: 5 } }] }).errors.join(), /정의되지 않은 치수 이름: nope/);
+  // 점 수 줄이기 · 저장했다 여는 형태(JSON) · STEP
+  assert.match(build('pipe_points', { n: 2 }).notes[0], /중심선 길이 60 mm$/); assert.match(build('pipe_points', { n: 6 }).notes[0], /굽힘 4곳/);
+  const saved = JSON.parse(JSON.stringify(shapeDesign('handle_arc'))); assert.deepEqual(cleanProgram(saved.program).errors, []);
+  const step = await R.exportSTEP([{ shape: build('handle_arc', {}).parts[0].shape, name: 'handle' }]).arrayBuffer();
+  const back = await quiet(() => occt.ReadStepFile(new Uint8Array(step), null)); assert.ok(back.success); assert.equal(back.meshes.length, 1);
+  console.log('✓ 배관·손잡이: 부피·중심선 길이 일치 · 곡선 · 끝 나사 구멍 · 못 만드는 값 이유와 범위 · 스스로 부딪히는 길 · STEP');
+}
+
 console.log('\nquick-cad ok');

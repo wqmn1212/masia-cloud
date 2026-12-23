@@ -3,11 +3,13 @@ import { cleanProgram, cleanProgramParams } from './program.js';
 
 export const SHEET_MATERIALS = ['강판', '스테인리스', '알루미늄'];
 export const GEAR_MATERIALS = ['POM', '나일론', '황동', '강철'];
+export const PIPE_MATERIALS = ['스테인리스', '강철', '알루미늄', '구리'];
 const MOLDED = new Set(['POM', '나일론']); // 사출하는 재질만 금형 점검을 한다
 /** 화면에 묶어 보여 주는 순서 */
 export const SHAPE_GROUPS = [
   { key: 'sheet', label: '굽힌 판', materials: SHEET_MATERIALS },
   { key: 'gear', label: '기어·랙', materials: GEAR_MATERIALS },
+  { key: 'pipe', label: '배관·손잡이', materials: PIPE_MATERIALS },
 ];
 
 const p = (key, label, def, min, max, group, unit = 'mm') => ({ key, label, def, min, max, group, unit });
@@ -23,6 +25,14 @@ const thick = p('h', '두께', 8, 0.5, 100, '기어');
 const base = p('base', '받침 높이 (이 아래)', 5, 0.5, 50, '랙');
 const gear = (n, bore, more) => ({ op: 'gear', m: 'm', z: n, h: 'h', bore, helix: 'helix', backlash: 'gap', ...more });
 const rack = (more) => ({ op: 'rack', m: 'm', len: 'len', h: 'h', base: 'base', backlash: 'gap', ...more });
+
+// 관·손잡이: 길이는 모두 중심선 기준
+const od = (def, label = '바깥지름') => p('d', label, def, 1, 200, '관');
+const tube = (d, t, r) => [od(d), p('t', '관 두께 (0 = 속이 찬 봉)', t, 0, 20, '관'), p('r', '굽힘 R (중심선)', r, 1, 500, '관')];
+const pipe = (path, more) => ({ op: 'pipe', path, d: 'd', t: 't', r: 'r', ...more });
+const screw = [p('eh_d', '끝 나사 밑구멍 지름 (M4 탭 3.3, 0 = 없음)', 3.3, 0, 30, '설치'), p('eh_depth', '끝 구멍 깊이', 10, 1, 100, '설치')];
+const grip = { t: 0, end_hole: { d: 'eh_d', depth: 'eh_depth' } };
+const spots = [[0, 0, 0], [0, 0, 60], [80, 0, 60], [80, 70, 60], [80, 70, 0], [140, 70, 0]];
 
 export const SHAPES = [
   {
@@ -62,6 +72,32 @@ export const SHAPES = [
     key: 'gear_rack', group: 'gear', name: '랙과 기어', desc: '도는 움직임을 곧은 움직임으로 바꾸는 한 쌍',
     params: [module_, z('z1', '기어 잇수', 20), p('bore1', '기어 축 구멍 지름', 5, 0, 200, '기어'), p('len', '랙 길이', 80, 4, 1000, '랙'), base, { ...thick, label: '두께 (둘 다)' }, slack],
     parts: [{ id: 'gear', name: '기어', shape: gear('z1', 'bore1', { helix: 0 }) }, { id: 'rack', name: '랙', color: '#D9B36C', shape: rack({ mate: 'z1' }) }],
+  },
+  {
+    key: 'handle_u', group: 'pipe', name: 'ㄷ자 손잡이', desc: '문·서랍·기기에 다는 굽힌 봉. 양 끝 나사 구멍',
+    params: [p('span', '설치 간격 (구멍 가운데)', 128, 20, 1000, '크기'), p('height', '높이 (바깥 끝까지)', 35, 8, 300, '크기'), od(12, '봉 지름'), p('r', '굽힘 R (중심선)', 14, 1, 200, '관'), ...screw],
+    parts: [{ id: 'handle', shape: pipe([['-span/2', 0, 0], ['-span/2', 0, 'height-d/2'], ['span/2', 0, 'height-d/2'], ['span/2', 0, 0]], grip) }],
+  },
+  {
+    key: 'handle_arc', group: 'pipe', name: '활 손잡이', desc: '끊김 없는 곡선 손잡이. 양 끝 나사 구멍',
+    params: [p('span', '설치 간격 (구멍 가운데)', 128, 20, 1000, '크기'), p('height', '높이 (바깥 끝까지)', 40, 8, 300, '크기'), od(12, '봉 지름'), ...screw],
+    parts: [{ id: 'handle', shape: pipe([['-span/2', 0, 0], [0, 0, 'height-d/2'], ['span/2', 0, 0]], { ...grip, r: undefined, curve: true, start: [0, 0, 1], end: [0, 0, -1] }) }],
+  },
+  {
+    key: 'pipe_l', group: 'pipe', name: 'ㄱ자 배관', desc: '한 번 직각으로 굽힌 관',
+    params: [p('a', '세로 길이 (꺾이는 점까지)', 100, 5, 1000, '크기'), p('b', '가로 길이 (꺾이는 점까지)', 80, 5, 1000, '크기'), ...tube(20, 1.5, 40)],
+    parts: [{ id: 'pipe', shape: pipe([[0, 0, 0], [0, 0, 'a'], ['b', 0, 'a']]) }],
+  },
+  {
+    key: 'pipe_s', group: 'pipe', name: '단차 배관', desc: '두 번 굽혀 옆으로 비켜 가는 관',
+    params: [p('a', '앞 곧은 길이', 60, 5, 1000, '크기'), p('run', '비스듬한 구간 길이', 60, 0, 1000, '크기'), p('rise', '단차 (높이 차이)', 40, 1, 1000, '크기'), p('b', '뒤 곧은 길이', 60, 5, 1000, '크기'), ...tube(16, 1.2, 32)],
+    parts: [{ id: 'pipe', shape: pipe([[0, 0, 0], ['a', 0, 0], ['a+run', 0, 'rise'], ['a+run+b', 0, 'rise']]) }],
+  },
+  {
+    key: 'pipe_points', group: 'pipe', name: '점으로 만드는 배관', desc: '지나는 점의 좌표를 넣어 입체로 굽힌 관 (점 6개까지)',
+    params: [...tube(12, 1, 20), p('n', '쓸 점의 수', 4, 2, 6, '관', '개'),
+      ...spots.flatMap((q, i) => ['x', 'y', 'z'].map((k, j) => p(`${k}${i + 1}`, `점 ${i + 1} ${k.toUpperCase()}`, q[j], -1000, 1000, `점 ${i + 1}`)))],
+    parts: [{ id: 'pipe', shape: pipe(spots.map((_, i) => [`x${i + 1}`, `y${i + 1}`, `z${i + 1}`]), { n: 'n' }) }],
   },
 ];
 
