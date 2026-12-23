@@ -30,6 +30,8 @@
     "check:settlement-rule": "node scripts/check-settlement-rule.mjs",
     "check:video-timeline": "node scripts/check-video-timeline.mjs",
     "check:brochure": "node scripts/check-brochure.mjs",
+    "check:quote-check": "node --import ./scripts/fnmock/register.mjs scripts/check-quote-check.mjs",
+    "check:inquiry-estimate": "node --import ./scripts/fnmock/register.mjs scripts/check-inquiry-estimate.mjs",
     "check:step-viewer": "node --import ./scripts/fnmock/register.mjs scripts/check-step-viewer.mjs",
     "check:guide-pages": "node scripts/check-guide-pages.mjs",
     "check:guide": "node scripts/check-guide.mjs",

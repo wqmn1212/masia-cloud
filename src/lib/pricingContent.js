@@ -1,7 +1,7 @@
 // 상세 요금 비교 (/pricing) — 모든 문구 [ko, en, zh], VAT 별도
 // 상품 구조: 턴키 납품(기본, 제품별 납품가 견적) + 제조팀 구독(추가 옵션, 월 관리 비용) + 단건 상품. 계약 기간은 모두 12개월.
 // 턴키 마진율 같은 내부 기준은 이 파일에 적지 않는다 (고객 공개 화면).
-import { PLAN_KEYS } from '@/lib/planTheme';
+import { PLAN_KEYS } from './planTheme.js'; // 빌드 스크립트(guide-pages.mjs)도 읽으므로 상대 주소로 둔다
 const T = (ko, en, zh) => [ko, en, zh];
 const TEAM = T('한국 PM 1 + 중국 현지 QC·PM 2', 'Korea PM 1 + China QC·PM 2', '韩国 PM 1 + 中国现场 QC·PM 2');
 const INC = T('포함', 'Included', '包含');

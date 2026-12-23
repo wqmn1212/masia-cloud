@@ -106,7 +106,7 @@ export default function StepViewer() {
 
   const ready = st.kind === 'ready';
   const weight = ready ? weightOf(st.sum.volume, material) : null;
-  const facts = useMemo(() => (ready && file ? drawingFacts(file.name, st.sum, material) : null), [ready, file, st, material]);
+  const facts = useMemo(() => (ready && file ? drawingFacts(file.name, st.sum, material, st.parts) : null), [ready, file, st, material]);
   const many = ready && st.parts.length > 1;
 
   return (

@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { LEAD_STATUS, retentionOver, sourceLabel } from './leadMeta';
 import LeadAttachments from './LeadAttachments';
+import LeadEstimatePanel from './LeadEstimatePanel';
 import LeadSketchTrial from './LeadSketchTrial';
 import LeadProvisionPanel from './LeadProvisionPanel';
 
@@ -93,6 +94,8 @@ export default function LeadDetailDialog({ lead, open, onClose, onSave, saving }
         <Field label="첨부 (NNN 적용 · 비공개 저장)">
           <div className="mt-1"><LeadAttachments attachments={lead.attachments} /></div>
         </Field>
+
+        <LeadEstimatePanel key={lead.id} lead={lead} />
 
         <LeadProvisionPanel lead={lead} />
 
