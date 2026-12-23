@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { evalExpr } from '../src/lib/cad/expr.js';
 import { cleanProgram } from '../src/lib/cad/program.js';
-import { TEMPLATES, templateOf } from '../src/lib/cad/catalog.js';
+import { TEMPLATES, templateOf, cleanAnyParams } from '../src/lib/cad/catalog.js';
 import { designFrom, scaleFactor, checkProgram } from '../src/lib/quickCad.js';
 import { TEMPLATE_GUIDE, QUICK_TEMPLATES, cleanQuick, cleanQuickInput, quickPrompt, PROGRAM_GUIDE } from '../base44/shared/quickCad.ts';
 
@@ -355,5 +355,168 @@ assert.equal(sd.status, 200); assert.equal(sd.body.dfm.items.length, 3); assert.
 const sr = await call({ action: 'dfm_reply', title: '손난로', items: ri });
 assert.equal(sr.status, 200); assert.equal(sr.body.reply.items[0].reply_zh, '已修改');
 console.log('✓ 공장 DFM: 요청 정리(모르는 부품·빈 항목 거름) · 적용 → 수정 기록 vN · 반영/보류/반영 안 함 · 중국어 회신서 · 기록표 · 서버');
+
+// 14. 굽힌 브래킷(모양 고르기) · 늘어놓기 한도 · 떨어진 조각 알림
+{
+  const { SHAPES, shapeDesign } = await import('../src/lib/cad/shapeLibrary.js');
+  const { bracketSpec } = await import('../src/lib/cad/bracket.js');
+  const size = (s) => { const [a, b] = s.boundingBox.bounds; return [0, 1, 2].map((i) => Math.round((b[i] - a[i]) * 100) / 100); };
+  const NOHOLE = { bh_n: 0, sh_n: 0 };
+  const cases = [
+    ['bracket_l', { t: 0.5, r_in: 0.3, base: 8, side: 8, width: 5, corner: 0, ...NOHOLE }],
+    ['bracket_l', {}],
+    ['bracket_l', { t: 6, r_in: 9, base: 200, side: 300, width: 150, corner: 20, bh_d: 13, bh_pitch: 80, bh_pos: 120, sh_d: 13, sh_pitch: 80, sh_pos: 220 }],
+    ['bracket_l', { r_in: 0 }],
+    ['bracket_u', { t: 0.5, r_in: 0.5, base: 10, side: 6, side2: 6, width: 5, corner: 0, ...NOHOLE }],
+    ['bracket_u', {}],
+    ['bracket_u', { t: 5, r_in: 8, base: 300, side: 120, side2: 200, width: 160, corner: 15, bh_n: 4, bh_d: 11, bh_pitch: 60, sh_n: 3, sh_d: 11, sh_pitch: 45, sh_pos: 70 }],
+  ];
+  for (const [key, over] of cases) {
+    const d = shapeDesign(key, '스테인리스');
+    const p = cleanAnyParams('program', { ...d.params, ...over }, d.program);
+    for (const [k, v] of Object.entries(over)) assert.equal(p[k], v, `${key} ${k} 범위 안`);
+    const a = buildAssembly(R, 'program', p, d.program), s = a.parts[0].shape;
+    const want = bracketSpec(d.program.parts[0].shape, (x) => evalExpr(x, p));
+    assert.ok(Math.abs(vol(s) / want.volume - 1) < 1e-4, `${key} 부피 ${vol(s)} / ${want.volume}`);
+    assert.deepEqual(size(s), [p.base, p.width, key === 'bracket_u' ? Math.max(p.side, p.side2) : p.side], `${key} 크기`);
+    assert.equal(a.parts.length, 1); assert.equal(a.parts[0].mold, false); assert.equal(a.parts[0].material, '스테인리스');
+    assert.ok(!a.notes.some((n) => /떨어진 조각/.test(n)));
+  }
+  // 처음 값은 알릴 것이 없어야 하고, 만들 수 없는 값은 이유와 가능한 범위를 알려 준다
+  const build = (key, over) => { const d = shapeDesign(key); return buildAssembly(R, 'program', { ...d.params, ...over }, d.program); };
+  for (const s of SHAPES.filter((x) => x.group === 'sheet')) assert.deepEqual(build(s.key, {}).notes, []);
+  assert.throws(() => build('bracket_l', { side: 5, r_in: 5, ...NOHOLE }), /세운 판 높이 5 mm 가 너무 짧습니다 \(굽힌 곳이 7 mm 를 차지합니다\)\. 8 mm 이상/);
+  assert.throws(() => build('bracket_u', { base: 8, r_in: 5, ...NOHOLE }), /밑판 길이 8 mm .* 15 mm 이상/);
+  assert.throws(() => build('bracket_l', { bh_pos: 5 }), /굽힌 곳에 걸립니다\. 6\.25~37\.65 mm/);
+  assert.throws(() => build('bracket_l', { bh_pos: 39 }), /판 밖으로 나갑니다/);
+  assert.throws(() => build('bracket_l', { sh_n: 5 }), /폭 40 mm 를 벗어납니다/);
+  assert.throws(() => build('bracket_l', { corner: 30 }), /끝 모서리 R 30 mm 가 너무 큽니다/);
+  assert.ok(build('bracket_l', { bh_pos: 8 }).notes.some((n) => /구멍이 늘어날 수 있습니다/.test(n)), '굽힘에 가까운 구멍');
+  assert.ok(build('bracket_l', { r_in: 0.5 }).notes.some((n) => /갈라질 수/.test(n)));
+  assert.match(cleanProgram({ params: [], parts: [{ name: 'x', shape: { op: 'bracket', kind: 'Z', t: 1, r: 1, w: 10, base: 20, side: 20 } }] }).errors.join(), /브래킷 종류/);
+  assert.match(cleanProgram({ params: [], parts: [{ name: 'x', shape: { op: 'bracket', kind: 'L', t: 1, w: 10, base: 20 } }] }).errors.join(), /치수가 빠졌습니다 \(r, side\)/);
+  // 케이스에 붙이기 + STEP 다시 읽기
+  const shape = { op: 'bracket', kind: 'L', t: 2, r: 2, w: 20, base: 25, side: 30, base_hole: { d: 4.5, pos: 16 } };
+  const withCase = cleanProgram({ params: [], parts: [{ name: '케이스', shape: { op: 'box', w: 100, d: 60, h: 20, at: [0, 0, 30] } }, { name: '브래킷', material: '강판', mold: false, multi: true, shape: { op: 'array', count: 2, step: [60, 0, 0], of: { op: 'move', by: [-30, 0, 0], of: shape } } }] }).program;
+  assert.equal(withCase.parts[1].multi, true);
+  const wa = buildAssembly(R, 'program', {}, withCase);
+  assert.deepEqual(wa.notes.filter((n) => /떨어진/.test(n)), []);
+  const one = await R.exportSTEP([{ shape: build('bracket_u', {}).parts[0].shape, name: 'bracket' }]).arrayBuffer();
+  const back = await quiet(() => occt.ReadStepFile(new Uint8Array(one), null)); assert.ok(back.success); assert.equal(back.meshes.length, 1);
+  // 늘어놓기: 25개 이상도 그대로, 한도(60)를 넘으면 알린다
+  const holes = (count) => ({ params: [], parts: [{ name: '판', shape: { op: 'cut', from: { op: 'box', w: 400, d: 10, h: 2 }, tools: [{ op: 'array', count, step: [5, 0, 0], of: { op: 'cylinder', d: 2, h: 4, at: [-190, 0, -1] } }] } }] });
+  const cutVol = (n) => Math.round((8000 - vol(buildAssembly(R, 'program', {}, holes(n)).parts[0].shape)) / (Math.PI * 2));
+  assert.equal(cutVol(30), 30); assert.equal(cutVol(60), 60);
+  const over = buildAssembly(R, 'program', {}, holes(70));
+  assert.ok(over.notes.some((n) => /늘어놓기 70개는 한도를 넘어 60개만/.test(n)));
+  // 떨어진 조각: 알린다. multi 면 알리지 않는다
+  const two2 = (multi) => ({ params: [], parts: [{ name: '블록', ...(multi ? { multi } : {}), shape: { op: 'union', of: [{ op: 'box', w: 5, d: 5, h: 5 }, { op: 'box', w: 5, d: 5, h: 5, at: [20, 0, 0] }] } }] });
+  assert.ok(buildAssembly(R, 'program', {}, two2(false)).notes.some((n) => /블록: 서로 떨어진 조각 2개/.test(n)));
+  assert.deepEqual(buildAssembly(R, 'program', {}, two2(true)).notes, []);
+  console.log('✓ 굽힌 브래킷 ㄱ자·ㄷ자: 부피·크기 일치 · 못 만드는 치수는 이유와 범위 · 케이스에 붙이기 · STEP · 늘어놓기 60개 · 떨어진 조각 알림');
+}
+
+// 15. 기어·랙
+{
+  const { SHAPES, shapeDesign } = await import('../src/lib/cad/shapeLibrary.js');
+  const { gearSpec, makeGear, rackSpec, meshGears, meshRack, toothForm } = await import('../src/lib/cad/gear.js');
+  const N = Number, near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} / ${b}`);
+  const build = (key, over, mat) => { const d = shapeDesign(key, mat); return buildAssembly(R, 'program', { ...d.params, ...over }, d.program); };
+  const dist = (n) => Number(/중심거리 ([\d.]+) mm/.exec(n.join())?.[1]);
+  const span = (s) => { const [a, b] = s.boundingBox.bounds; return [0, 1, 2].map((i) => b[i] - a[i]); };
+  // 부피(공식)·바깥지름: 작은 값, 보통 값, 큰 값, 비틀린 것
+  for (const [m, z, h, helix, bore] of [[0.3, 10, 1, 0, 0], [1, 20, 8, 0, 5], [5, 150, 40, 0, 60], [1, 24, 10, 20, 5]]) {
+    const s = gearSpec({ m, z, h, helix, bore }, N), o = makeGear(R, s);
+    near(vol(o) / s.volume, 1, 1e-3, `기어 ${m}/${z} 부피`); near(span(o)[0], m * z / Math.cos(helix * Math.PI / 180) + 2 * m, 1e-3, '바깥지름'); near(span(o)[2], h, 1e-6, '두께');
+    assert.equal(o.solids.length, 1);
+  }
+  // 비틀림 +는 오른쪽: 앞에서 보아 위로 갈수록 이가 오른쪽(+X)으로 간다
+  {
+    const s = gearSpec({ m: 1, z: 20, h: 2.3, helix: 20 }, N), o = makeGear(R, s), a = -Math.PI / 2 + s.twist; // -90° 에도 이가 있다 (잇수 20)
+    const at = (t) => { try { return vol(o.clone().intersect(R.makeCylinder(0.05, 0.02, [Math.cos(t) * 10.8, Math.sin(t) * 10.8, 2.27]))); } catch { return 0; } };
+    assert.ok(s.twist > 0 && at(a) > 1e-4 && at(-Math.PI / 2 - s.twist) < 1e-6, '오른쪽 비틀림');
+  }
+  // 한 쌍: 중심거리, 3D 로 돌려도 겹치지 않는다. 좁히거나 이가 어긋나면 걸린다
+  const hit = (a, b) => { try { return vol(a.clone().intersect(b)); } catch { return 0; } };
+  for (const [z1, z2, helix] of [[20, 40, 0], [15, 21, -25]]) {
+    const a = build('gear_pair', { z1, z2, helix, h: 4 }), [g1, g2] = a.parts.map((p) => p.shape), c = (z1 + z2) / 2 / Math.cos(helix * Math.PI / 180);
+    near(dist(a.notes), c, 0.001, '중심거리'); assert.ok(a.notes.some((n) => /이 하나만큼 돌려 보아 겹치지 않습니다/.test(n)));
+    for (const k of [0, 0.3, 0.6]) assert.ok(hit(g1.clone().rotate((360 / z1) * k, [0, 0, 0], [0, 0, 1]), g2.clone().rotate((-360 / z2) * k, [c, 0, 0], [0, 0, 1])) < 1e-6, `${z1}:${z2} 겹침`);
+    assert.ok(hit(g1, g2.clone().translate([-0.3, 0, 0])) > 0.01); assert.ok(hit(g1, g2.clone().rotate(180 / z2, [c, 0, 0], [0, 0, 1])) > 0.5);
+  }
+  const f20 = toothForm(1, 20, 0, 0.1), f40 = toothForm(1, 40, 0, 0.1);
+  assert.equal(meshGears(f20, f40, 30).ok, true); assert.equal(meshGears(f20, f40, 29.8).ok, false); near(meshGears(f20, f40, 29.8).depth, 0.0205, 0.002, '0.2 mm 좁힌 깊이');
+  assert.equal(meshGears(f20, { ...f40, ra: NaN }, 30).failed, true, '계산 실패를 겹침 없음으로 넘기지 않는다');
+  assert.ok(build('gear_pair', { m: 3, z1: 10, z2: 150, bore1: 0, h: 2 }).notes.some((n) => /mm 파고듭니다/.test(n)), '큰 톱니에 적은 잇수');
+  // 랙: 어떤 잇수에서도 이가 골에 들어간다
+  for (const z1 of [20, 21, 22, 23]) {
+    const a = build('gear_rack', { z1, h: 2, len: 40 }), [g, k] = a.parts.map((p) => p.shape);
+    assert.ok(hit(g, k) < 1e-6 && hit(g, k.clone().translate([0, 0.3, 0])) > 0.01, `랙 ${z1}`);
+    assert.ok(hit(g.clone().rotate(180 / z1, [0, 0, 0], [0, 0, 1]), k.clone().translate([Math.PI / 2, 0, 0])) < 1e-6, '반 이 굴림');
+    assert.ok(a.notes.some((n) => /랙과 기어.*겹치지 않습니다/.test(n)));
+  }
+  { const s = rackSpec({ m: 1, len: 60, h: 3, base: 3, mate: 20 }, N); assert.equal(meshRack(s.partner, s, 9.8).ok, false); }
+  // 못 만드는 값은 이유와 범위
+  assert.throws(() => gearSpec({ m: 1, z: 8, h: 5 }, N), /잇수 8 로는 만들 수 없습니다\. 10~150/);
+  assert.throws(() => gearSpec({ m: 20, z: 20, h: 5 }, N), /모듈 20 .*0\.3~10/);
+  assert.throws(() => build('gear', { bore1: 17 }), /축 구멍 17 mm 가 너무 큽니다\. 16\.5 mm 이하/);
+  assert.throws(() => build('gear', { gap: 0.8 }), /이 사이 틈 0\.8 mm .*0~0\.4 mm/);
+  assert.throws(() => build('rack', { m: 5, len: 10 }), /랙 길이 10 mm/);
+  assert.ok(build('gear', { z1: 12 }).notes.some((n) => /잇수 12 는 적은 편/.test(n)));
+  { const a = build('gear', { z1: 5 }); assert.equal(a.params.z1, 10); assert.ok(a.notes.some((n) => /잇수 5 은\(는\) 범위\(10~150\)를 벗어나 10 으로/.test(n))); }
+  assert.match(cleanProgram({ params: [], parts: [{ name: 'x', shape: { op: 'gear', m: 1, z: 20 } }] }).errors.join(), /기어 치수가 빠졌습니다 \(h\)/);
+  // 처음 값: 주의가 없고 화면의 간섭 검사에서도 걸리지 않는다. 플라스틱만 금형 점검
+  const { checkInterference } = await import('../src/lib/cad/interference.js');
+  for (const s of SHAPES.filter((x) => x.group === 'gear')) {
+    const a = build(s.key, {}, 'POM'); assert.equal(a.notes.length, a.parts.length + 1, `${s.key}: ${a.notes.join(' / ')}`); assert.ok(a.parts.every((p) => p.mold));
+    { const b = build(s.key, {}, '강철'); assert.ok(b.parts.every((p) => !p.mold)); assert.equal(b.notes.length, b.parts.length); }
+    const mesh = a.parts.map((p) => { const m = p.shape.mesh({ tolerance: 0.08, angularTolerance: 0.2 }); return { id: p.id, name: p.name, V: Float32Array.from(m.vertices), F: Uint32Array.from(m.triangles) }; });
+    if (mesh.length > 1) assert.deepEqual(checkInterference(mesh, {}).overlaps, [], `${s.key} 간섭`);
+  }
+  const step = await R.exportSTEP(build('gear_pair', {}).parts.map((p) => ({ shape: p.shape, name: p.name }))).arrayBuffer();
+  const back = await quiet(() => occt.ReadStepFile(new Uint8Array(step), null)); assert.ok(back.success); assert.equal(back.meshes.length, 2);
+  assert.ok(build('gear', { helix: 20 }, 'POM').notes.some((n) => /돌려서 뺍니다/.test(n)));
+  // 사진 배율로 모듈·틈을 늘리지 않는다
+  const gp = shapeDesign('gear_pair').program, d2 = designFrom({ dims: [{ key: 'h', value_mm: 8, basis: 'GUESS' }], program: gp }, 'program', { h: 16 }, gp);
+  assert.equal(d2.params.m, 1); assert.equal(d2.params.gap, 0.1); assert.equal(d2.params.h, 16); assert.equal(d2.params.bore2, 16);
+  console.log('✓ 기어·랙: 부피·바깥지름 일치 · 한 쌍과 랙은 돌려도 안 겹치고 어긋나면 걸림 · 오른쪽 비틀림 · 못 만드는 값 이유와 범위 · 간섭 검사 · STEP · 배율 제외');
+}
+
+// 16. 배관·손잡이
+{
+  const { SHAPES, shapeDesign } = await import('../src/lib/cad/shapeLibrary.js');
+  const { pipeSpec, makePipe } = await import('../src/lib/cad/pipe.js');
+  const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} / ${b}`);
+  const build = (key, over, mat) => { const d = shapeDesign(key, mat); return buildAssembly(R, 'program', { ...d.params, ...over }, d.program); };
+  const made = (n) => { const s = pipeSpec(n, Number); const o = makePipe(R, s); near(vol(o) / s.volume, 1, 1e-3, `관 부피 ${JSON.stringify(n)}`); assert.equal(o.solids.length, 1); return [s, o]; };
+  // 부피 = 단면적 × 중심선 길이 (손으로 계산한 값과 비교): 작은 값, 보통 값, 큰 값, 입체, 곡선
+  { const [s, o] = made({ path: [[0, 0, 0], [0, 0, 100], [80, 0, 100]], d: 20, t: 1.5, r: 40 }); near(vol(o), (Math.PI / 4) * (400 - 289) * (60 + 40 + 20 * Math.PI), 0.5, 'ㄱ자 배관'); near(s.length, 100 + 20 * Math.PI, 1e-6, '중심선'); }
+  made({ path: [[0, 0, 0], [6, 0, 0], [6, 5, 2]], d: 1, t: 0.2, r: 1.5 });
+  made({ path: [[0, 0, 0], [0, 0, 900], [700, 0, 900], [700, 600, 900]], d: 100, t: 5, r: 200 });
+  { const n = 60, c = { curve: true, path: Array.from({ length: n / 5 + 1 }, (_, i) => { const a = (Math.PI * i * 5) / n; return [50 * Math.cos(a), 50 * Math.sin(a), 0]; }), start: [0, 1, 0], end: [0, -1, 0], d: 8 }; const [s] = made(c); near(s.length, 50 * Math.PI, 0.02, '반원을 지나는 곡선 길이'); near(s.minR, 50, 1, '반원 휨'); }
+  // 모든 고르기: 처음 값은 알림 없이 만들어지고 금형 점검을 하지 않는다
+  for (const s of SHAPES.filter((x) => x.group === 'pipe')) { const a = build(s.key, {}); assert.equal(a.notes.length, 1, `${s.key}: ${a.notes.join(' / ')}`); assert.equal(a.parts[0].mold, false); assert.equal(a.parts[0].shape.solids.length, 1); }
+  // 손잡이: 바닥에 닿고, 바깥 높이와 설치 간격이 넣은 값과 같다
+  for (const key of ['handle_u', 'handle_arc']) { const [a, b] = build(key, {}).parts[0].shape.boundingBox.bounds; near(a[2], 0, 1e-3, '바닥'); near(b[2], key === 'handle_u' ? 35 : 40, 0.02, '높이'); near(b[0] - a[0], 140, 0.05, '폭'); }
+  near(vol(build('handle_u', { eh_d: 0 }).parts[0].shape) - vol(build('handle_u', {}).parts[0].shape), 2 * (Math.PI / 4) * 3.3 ** 2 * 10, 0.05, '끝 구멍');
+  // 못 만드는 값은 이유와 범위
+  assert.throws(() => build('pipe_l', { r: 5 }), /굽힘 R 5 mm 는 바깥지름의 절반보다 커야 합니다\. 10\.2~80 mm/);
+  assert.throws(() => build('pipe_l', { r: 90 }), /점 2·3 사이에 들어가지 않습니다\. 10\.2~80 mm/);
+  assert.throws(() => build('pipe_l', { t: 15 }), /관 두께 15 mm .*0\.1~9\.9 mm/);
+  assert.throws(() => build('handle_u', { eh_depth: 30 }), /끝의 곧은 부분보다 깊습니다\. 15 mm 이하/);
+  assert.throws(() => build('handle_arc', { span: 20, height: 100 }), /봉끼리 겹칩니다/);
+  assert.throws(() => build('pipe_points', { n: 5, x4: 80, y4: 0, z4: 0, x5: -60, y5: 0, z5: 20, r: 10 }), /스스로 부딪힙니다|되돌아갑니다/);
+  assert.throws(() => pipeSpec({ path: [[0, 0, 0], [100, 0, 0], [100, 50, 0], [50, 50, 0], [50, -50, 0]], d: 12, r: 15 }, Number), /스스로 부딪힙니다/);
+  assert.throws(() => pipeSpec({ path: [[0, 0, 0], [50, 0, 0], [10, 0, 0]], d: 5, r: 5 }, Number), /되돌아갑니다/);
+  assert.ok(build('pipe_l', { r: 25 }).notes.some((n) => /1\.5배\(30 mm\)보다 작아 굽힐 때 관이 찌그러지거나/.test(n)));
+  assert.match(cleanProgram({ params: [], parts: [{ name: 'x', shape: { op: 'pipe', path: [[0, 0, 0]], d: 5 } }] }).errors.join(), /관 치수가 빠졌습니다/);
+  assert.match(cleanProgram({ params: [], parts: [{ name: 'x', shape: { op: 'pipe', path: [[0, 0, 0], [0, 0, 'nope'], [9, 0, 9]], d: 5, r: 5 } }] }).errors.join(), /정의되지 않은 치수 이름: nope/);
+  // 점 수 줄이기 · 저장했다 여는 형태(JSON) · STEP
+  assert.match(build('pipe_points', { n: 2 }).notes[0], /중심선 길이 60 mm$/); assert.match(build('pipe_points', { n: 6 }).notes[0], /굽힘 4곳/);
+  const saved = JSON.parse(JSON.stringify(shapeDesign('handle_arc'))); assert.deepEqual(cleanProgram(saved.program).errors, []);
+  const step = await R.exportSTEP([{ shape: build('handle_arc', {}).parts[0].shape, name: 'handle' }]).arrayBuffer();
+  const back = await quiet(() => occt.ReadStepFile(new Uint8Array(step), null)); assert.ok(back.success); assert.equal(back.meshes.length, 1);
+  console.log('✓ 배관·손잡이: 부피·중심선 길이 일치 · 곡선 · 끝 나사 구멍 · 못 만드는 값 이유와 범위 · 스스로 부딪히는 길 · STEP');
+}
 
 console.log('\nquick-cad ok');

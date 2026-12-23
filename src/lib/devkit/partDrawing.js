@@ -17,7 +17,7 @@ export function generalTol(size) {
 }
 
 const SHRINK = Object.fromEntries(Object.values(MATERIALS).map((m) => [m.label, m.shrink]));
-export const shrinkOf = (material) => SHRINK[material] ?? (/PC\/ABS/i.test(material) ? 0.5 : /^PC/i.test(material) ? 0.6 : /^PP/i.test(material) ? 1.5 : /ABS/i.test(material) ? 0.5 : null);
+export const shrinkOf = (material) => SHRINK[material] ?? (/PC\/ABS/i.test(material) ? 0.5 : /^PC/i.test(material) ? 0.6 : /^PP/i.test(material) ? 1.5 : /^POM/i.test(material) ? 2 : /^(PA|NYLON|나일론)/i.test(material) ? 1.5 : /ABS/i.test(material) ? 0.5 : null);
 
 /**
  * 설계에서 정해진 맞춤 치수 (구멍·턱·살두께·구배). 금형 업체가 꼭 지켜야 하는 값

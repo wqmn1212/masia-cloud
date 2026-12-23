@@ -17,6 +17,8 @@ import ProjectSelect from '@/components/prototype/ProjectSelect';
 import SketchPad from '@/components/quickcad/SketchPad';
 import DimOverlay from '@/components/quickcad/DimOverlay';
 import MoldDesignStep from '@/components/prototype/develop/MoldDesignStep';
+import ShapePicker from '@/components/quickcad/ShapePicker';
+import { shapeDesign } from '@/lib/cad/shapeLibrary';
 import ThreeViewDrawing from '@/components/quickcad/ThreeViewDrawing';
 
 const MAX_IMAGES = 4;
@@ -136,6 +138,15 @@ function QuickCad3D({ handoff, startProject = '', onThreeView }) {
     } catch (e) { setResult(null); setDev(null); setError(errorText(e)); }
   }, [handoff]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 모양 고르기: AI 분석 없이 정해진 모양으로 시작
+  const pickShape = (key, material) => {
+    const c = shapeDesign(key, material);
+    setImages([]); setError(''); setTpl('program'); setMeasured({}); setTitle(c.title);
+    setResult({ title: c.title, template: 'program', program: c.program, dims: [], features: [], unknowns: [], summary: '', scale_basis: 'WRITTEN', scale_note: '모양 고르기에서 넣은 치수', confidence: 1, picked: true });
+    setApplied((v) => ({ measured: {}, n: v.n + 1 }));
+    startDesign({ template: 'program', params: c.params, program: c.program }, c.title);
+  };
+
   const change = (fn) => setDev((d) => { const patch = fn(d); return { ...d, ...patch }; });
   const reset = () => { setResult(null); setDev(null); setTpl(null); setMeasured({}); setApplied({ measured: {}, n: 0 }); setError(''); setProjectId(startProject); };
 
@@ -144,6 +155,9 @@ function QuickCad3D({ handoff, startProject = '', onThreeView }) {
     setBusy('save');
     try {
       const md = dev.mold_design;
+      // 지금 치수로 만들지 못한 형상은 저장하지 않는다 (엔진을 못 불러온 경우는 설계 값만이라도 저장한다)
+      let step = null, stepError = null;
+      try { step = await cadCall('step', {}, () => {}); } catch (e) { stepError = e; if (/먼저 형상을/.test(e?.message || '')) throw new Error('지금 치수로는 형상을 만들지 못해 저장하지 않았습니다. 위 3D 의 빨간 안내를 보고 치수를 고쳐 주세요'); }
       const res = (await base44.functions.invoke('quickCad', {
         action: 'save', title: title.trim(), project_id: projectId || null, mold_design: md,
         uploads: images.map(({ name, type, data }) => ({ name, type, data })),
@@ -152,9 +166,9 @@ function QuickCad3D({ handoff, startProject = '', onThreeView }) {
       const project = res.project;
       // 지금 화면의 솔리드를 STEP 으로 같이 넣는다 (실패해도 시제품은 만들어졌다)
       try {
-        const buf = await cadCall('step', {}, () => {});
+        if (stepError) throw stepError;
         const name = `${String(title || project.title).replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40)}-${md.template}-${stamp()}.step`;
-        const f = await uploadProtoFile(new File([buf], name, { type: 'application/step' }), user, { category: 'MODEL3D', note: result.threeView ? `3면도 ‘${result.threeView.title}’${result.threeView.rev ? ` R${String(result.threeView.rev).padStart(2, '0')}` : ''} 에서 만든 STEP (설계 초안)` : '바로 설계에서 만든 STEP (설계 초안)' });
+        const f = await uploadProtoFile(new File([step], name, { type: 'application/step' }), user, { category: 'MODEL3D', note: result.threeView ? `3면도 ‘${result.threeView.title}’${result.threeView.rev ? ` R${String(result.threeView.rev).padStart(2, '0')}` : ''} 에서 만든 STEP (설계 초안)` : '바로 설계에서 만든 STEP (설계 초안)' });
         await addProtoFiles(project.id, [f]);
       } catch (e) { toast({ title: 'STEP 은 저장하지 못했습니다', description: `${errorText(e)} — 워크벤치에서 다시 저장할 수 있습니다`, variant: 'destructive' }); }
       qc.invalidateQueries({ queryKey: protoKeys.list }); qc.removeQueries({ queryKey: protoKeys.project(project.id) }); // 워크벤치가 앞 설계를 잠깐이라도 열지 않게
@@ -181,9 +195,11 @@ function QuickCad3D({ handoff, startProject = '', onThreeView }) {
         {result && <Button variant="outline" size="sm" onClick={reset} disabled={!!busy}><RotateCcw className="h-4 w-4" />처음부터</Button>}
       </div>
 
+      {!result && <ShapePicker onPick={pickShape} disabled={!!busy} />}
+
       {!result && (
         <section className="space-y-4 rounded-xl border bg-card p-4">
-          <p className="text-body font-bold">1. 무엇을 만들까요?</p>
+          <p className="text-body font-bold">사진·문장으로 만들기</p>
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="space-y-2">
               <p className="text-label font-semibold">사진 · 손그림 <span className="font-normal text-muted-foreground">(최대 4장, 정면·옆면을 같이 넣으면 더 정확합니다)</span></p>
@@ -243,7 +259,7 @@ function QuickCad3D({ handoff, startProject = '', onThreeView }) {
         </section>
       )}
 
-      {result && !result.threeView && (
+      {result && !result.threeView && !result.picked && (
         <section className="space-y-3 rounded-xl border bg-card p-4">
           <div className="flex flex-wrap items-start gap-3">
             <div className="min-w-0 flex-1 space-y-1">
@@ -310,7 +326,7 @@ function QuickCad3D({ handoff, startProject = '', onThreeView }) {
 
       {result && dev && (
         <section className="space-y-3">
-          <p className="text-body font-bold">{result.threeView ? '' : '3. '}3D · STEP · 금형 점검 <span className="ml-1 text-caption font-normal text-muted-foreground">치수 칸을 움직이면 바로 다시 만들어집니다</span></p>
+          <p className="text-body font-bold">{result.threeView || result.picked ? '' : '3. '}3D · STEP · 금형 점검 <span className="ml-1 text-caption font-normal text-muted-foreground">치수 칸을 움직이면 바로 다시 만들어집니다</span></p>
           <MoldDesignStep key={`${tpl}-${applied.n}`} project={{ id: null, title: title || result.title }} concept={null} dev={dev} change={change} user={user} standalone />
           <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3">
             <span className="text-label font-semibold">시제품에 저장</span>

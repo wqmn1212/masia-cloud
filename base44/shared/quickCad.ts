@@ -58,13 +58,27 @@ NODE is one of:
   {"op":"fillet"|"chamfer","of":NODE,"r":..,"edges":"all"|"top"|"bottom"|"vertical"}
   {"op":"move","of":NODE,"by":[x,y,z]}  {"op":"rotate","of":NODE,"axis":"x"|"y"|"z","deg":..,"about":[x,y,z]}
   {"op":"mirror","of":NODE,"plane":"YZ"|"XZ"|"XY"}  (keeps the original and adds the mirror)
-  {"op":"array","of":NODE,"count":n,"step":[dx,dy,dz]}  {"op":"polar","of":NODE,"count":n,"deg":360}
+  {"op":"array","of":NODE,"count":n,"step":[dx,dy,dz]}  {"op":"polar","of":NODE,"count":n,"deg":360}   (count up to 60)
+  {"op":"bracket","kind":"L"|"U","t":sheet thickness,"r":inside bend radius,"w":width along Y,"base":outside length along X,"side":outside height,"side2":right side height (U only),"corner":free corner radius,
+   "base_hole":HOLE,"side_hole":HOLE,"at":[x,y,z]}   bent sheet-metal bracket. Outer face of the base on z = 0, centered on x,y. L: the upright is at the -X end. U: uprights at both X ends, side_hole goes through both
+   HOLE: {"d":diameter,"n":count,"pitch":spacing,"pos":distance from the outer face of the bend to the hole centers}   holes are spaced along the width; the base holes of a U run along its length and are always centered (no pos)
+  {"op":"gear","m":normal module,"z":teeth 10-150,"h":face width,"bore":shaft hole diameter,"helix":helix angle deg (0 = spur),"backlash":total play of the pair (default 0.1),"mate":teeth of the partner gear,"at":[x,y,z]}   real 20 deg involute gear, axis Z, bottom at z
+   Without "mate" the gear sits at "at". With "mate" it places itself to mesh with the gear of that many teeth standing at "at": center distance m*(z+mate)/2 (divided by cos(helix)) toward +X, tooth phase and opposite helix are automatic, so give both gears the same m, h, helix, backlash and "at"
+  {"op":"rack","m":module,"len":length along X,"h":face width,"base":height under the teeth,"backlash":0.1,"mate":teeth of the partner gear,"at":[x,y,z]}   straight rack, teeth toward +Y. With "mate" it places itself on the -Y side of the spur gear standing at "at"
+  {"op":"pipe","path":[[x,y,z],...],"d":outside diameter,"t":tube wall (0 or omitted = solid bar),"r":bend radius at the centerline,"at":[x,y,z]}   round tube or bar along 2-24 corner points, every corner rounded with r (r > d/2; use r >= 1.5*d for tubes)
+   Smooth curve instead of bends: "curve":true (no r), optional end directions "start":[dx,dy,dz], "end":[dx,dy,dz]. Solid bars may have "end_hole":{"d":..,"depth":..}: a screw hole in both ends
 PROFILE: {"shape":"rrect","w":..,"d":..,"r":..} | {"shape":"circle","d":..} | {"shape":"ellipse","w":..,"d":..} | {"shape":"slot","w":..,"d":..} | {"shape":"polygon","points":[[x,y],...]}
 Automatic reinforcement: a part with both "split" and "hollow" automatically gets M2.6 screw bosses (lower: through hole and head recess from below, upper: pilot hole) and a tongue-and-groove lip at the split. They are controlled by the params "_bosses" (count 0, 2, 4 or 6, default 4) and "_lip" (mm, 0 = none, default 1.2); you may add these params to change the defaults, but never model bosses or lips yourself.
 A program that came from a three-view drawing may also have "hollow.inner" (the inner cavity as a NODE). Keep it, and when you change the outer shape change "inner" the same way (smaller by the wall on every side), or remove "inner".
 Rules: "shape" is only the closed outer form (proportions from the image); put every opening (buttons, ports, vents, windows) in "cuts", never inside "shape", because hollowing fails on shapes that already have holes. Keep it under 60 nodes,
 use fillet edges "all" with a radius smaller than half the thinnest dimension, split molded housings at a natural parting line and hollow them with "wall" (1.5-2.5 mm for ABS/PC),
-make separate parts for separately molded or bought pieces (lid, button, lens, base). Never write code, only this JSON.`;
+make separate parts for separately molded or bought pieces (lid, button, lens, base).
+Bent sheet metal (ㄱ자/ㄷ자 브래킷, 고정쇠, 받침쇠): always use the "bracket" op as its own part with "mold": false and material "강판", "스테인리스" or "알루미늄"; never build the bend from boxes or polygons, never add "split" or "hollow" to it. Make t, r, w, base, side and the hole sizes params. Default inside radius = sheet thickness. Rotate or move the bracket node to place it; repeat it with array or polar and set "multi": true on that part.
+Gears and racks (기어, 톱니바퀴, 랙): always use the "gear" and "rack" ops, one part per gear or rack; never draw teeth with polygons, polar or array, and never compute the center distance or phase yourself, use "mate". Make the module, tooth counts, width, bores and backlash params (module param key "m", unit "mm"; tooth counts unit "개"). Plastic gears: material "POM" or "나일론" with "mold": true; metal: "황동" or "강철" with "mold": false. To put a meshing pair elsewhere, change "at" of both or wrap both in the same move/rotate.
+Pipes, tubes, bent bars, wire forms and grab handles (배관, 파이프, 손잡이, 굽힌 봉): always use one "pipe" op with the centerline points; never build bends from cylinders and spheres. Metal tube or bar: "mold": false, material "스테인리스", "강철", "알루미늄" or "구리". A pull handle is a solid bar whose first and last path segments are perpendicular to the mounting face, with "end_hole". Make d, t, r and the main lengths params.
+Threads are never modeled: make the hole or shaft and write the size (e.g. M4) in the part name or param label.
+A part made on purpose of separate pieces (rubber feet, a pair of brackets) needs "multi": true, otherwise the app warns about loose pieces.
+Never model weapons, weapon parts, accessories for weapons, or replicas of them; if asked, leave the shape program empty or unchanged and say in Korean that it cannot be made. Never write code, only this JSON.`;
 
 const num = { type: 'number' };
 const pt = { type: 'array', items: num };

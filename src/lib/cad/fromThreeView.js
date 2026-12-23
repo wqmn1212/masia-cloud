@@ -2,11 +2,10 @@
 // 좌표: 3면도는 왼쪽·앞·바닥 모서리가 0, 형상 프로그램은 바닥 한가운데가 0 (앞 = −Y). 위치 기준(왼쪽·앞·바닥에서 잰 거리)은 그대로 지킨다.
 // 값은 새로 만들지 않는다. 옮기지 못하거나 바꿔 옮긴 것은 notes 에 모두 적어 화면에 보여 준다.
 import { cleanBrief, copiesOf, faceInfo, FACE_LABEL, PART_TYPE_LABEL } from '../../../base44/shared/threeView.ts';
-import { cleanProgram, cleanProgramParams } from './program.js';
+import { cleanProgram, cleanProgramParams, MAX_COPIES } from './program.js';
 
 const MAX_PARAMS = 24;   // program.js 와 같은 한도
 const MAX_PARTS = 12;
-const MAX_COPIES = 24;   // 형상 프로그램의 배열 하나에 넣을 수 있는 개수
 const OUTSIDE = 0.6;     // 파내는 도형을 면 밖으로 내미는 길이 (얇은 막이 남지 않게)
 const COLOR = { button: '#f08c4a', touch: '#22b8cf', led: '#ffe066', port: '#343a40', hole: '#343a40', window: '#10161d', foot: '#343a40', mark: '#495057', other: '#f08c4a' };
 // 부품 종류 → 재질과 사출 여부 (LED·단자는 사는 부품)
@@ -143,7 +142,7 @@ export function programFromThreeView(raw, { exact = false } = {}) {
   if (merged) notes.push(`부품이 ${MAX_PARTS}개까지라 튀어나온 부품 ${out.length}개를 종류별로 한 덩어리씩 묶었습니다.`);
   for (const list of rows) {
     const f = list[0]; const [material, mold] = MAKE[f.type] || MAKE.other;
-    parts.push({ id: `p${parts.length}`, name: list.length > 1 ? `${PART_TYPE_LABEL[f.type]} ${list.length}종` : f.name, material: f.finish === 'rubber' ? '실리콘' : f.finish === 'clear' ? 'PC' : material, mold, color: colorOf(f), shape: list.length > 1 ? { op: 'union', of: list.map(node) } : node(f) });
+    parts.push({ id: `p${parts.length}`, name: list.length > 1 ? `${PART_TYPE_LABEL[f.type]} ${list.length}종` : f.name, material: f.finish === 'rubber' ? '실리콘' : f.finish === 'clear' ? 'PC' : material, mold, multi: true, color: colorOf(f), shape: list.length > 1 ? { op: 'union', of: list.map(node) } : node(f) });
   }
   if (out.length) notes.push(`버튼처럼 튀어나온 부품은 케이스 바깥면에 얹힌 별도 부품입니다. 케이스를 뚫는 구멍과 눌리는 구조는 ${exact ? '들어 있지 않습니다' : '아직 없습니다'}.`);
 

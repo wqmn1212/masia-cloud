@@ -2,6 +2,7 @@
 // 사진만으로는 실제 크기를 모르므로, 잰 치수가 하나라도 있으면 그 비율로 어림 치수 전체를 맞추고, 잰 치수는 그 값 그대로 쓴다.
 import { TEMPLATES, defaultParams, cleanParams } from '@/lib/cad/catalog';
 import { cleanProgram, cleanProgramParams } from '@/lib/cad/program';
+import { exprNames } from '@/lib/cad/expr';
 
 // 비율로 늘리고 줄이지 않는 치수: 살두께·구배·각도·개수·비율·재질 (실제 제품에서 크기와 상관없이 정하는 값)
 const FIXED = new Set(['_bosses', '_lip', 'wall', 'draft', 'plate_t', 'tilt', 'face_tilt', 'rim_open', 'split', 'buttons', 'bosses', 'material', 'usb', 'hole_style']);
@@ -16,8 +17,23 @@ export function checkProgram(result) {
 }
 
 /** 길이(mm) 치수인지: 템플릿은 unit 이 mm, 프로그램은 unit 이 mm 이고 살두께가 아닌 것 */
+// 형상 프로그램에서 규격으로 정하는 값(기어 모듈·이 사이 틈·판 두께·굽힘 R·관 두께·나사 구멍)에 쓰인 치수 이름: 사진 크기에 맞춰 늘리면 규격에서 벗어난다
+function standardKeys(program) {
+  const out = new Set(), names = (e) => (typeof e === 'string' ? exprNames(e).forEach((k) => out.add(k)) : null);
+  const walk = (n) => {
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    if (!n || typeof n !== 'object') return;
+    if (n.op === 'gear' || n.op === 'rack') { names(n.m); names(n.backlash); }
+    if (n.op === 'bracket') { names(n.t); names(n.r); }
+    if (n.op === 'pipe') { names(n.t); names(n.end_hole?.d); names(n.end_hole?.depth); }
+    Object.values(n).forEach(walk);
+  };
+  walk(program?.parts);
+  return out;
+}
 function lengthKeys(template, program) {
-  if (template === 'program') return new Set((program?.params || []).filter((q) => (q.unit || 'mm') === 'mm' && !FIXED.has(q.key)).map((q) => q.key));
+  const std = template === 'program' ? standardKeys(program) : null;
+  if (std) return new Set((program?.params || []).filter((q) => (q.unit || 'mm') === 'mm' && !FIXED.has(q.key) && !std.has(q.key)).map((q) => q.key));
   return new Set((TEMPLATES[template]?.params || []).filter((q) => q.unit === 'mm' && !FIXED.has(q.key)).map((q) => q.key));
 }
 
