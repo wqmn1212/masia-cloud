@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Box, Camera, Download, Focus, MousePointer2, Move3d, Ruler, Scissors, Sun } from 'lucide-react';
+import { Box, Camera, Download, Focus, Loader2, MousePointer2, Move3d, Ruler, Scissors, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/use-toast';
 import { faceInfo, moveOnFace, moveGroup, featureRange, groupOf, shellOf, snapMove, resizeFeature, presetPart, copiesOf, PART_PRESETS, FACE_LABEL } from '../../../base44/shared/threeView.ts';
@@ -38,7 +38,7 @@ const lineOf = (mats, pts, color, dashed = false) => {
   l.renderOrder = 19; return l;
 };
 
-export default function ThreeView3D({ brief, selected, highlight = [], hidden = [], step = 0.5, placing = '', heightClass = 'h-[560px]', onSelect, onDrag, onDrop, onPlace, onPlaceEnd }) {
+export default function ThreeView3D({ brief, selected, highlight = [], hidden = [], step = 0.5, placing = '', heightClass = 'h-[560px]', onSelect, onDrag, onDrop, onPlace, onPlaceEnd, onStep = null, stepBusy = '' }) {
   const hostRef = useRef(null);
   const ctx = useRef(null);
   const cb = useRef({});
@@ -437,6 +437,7 @@ export default function ThreeView3D({ brief, selected, highlight = [], hidden = 
         <Button type="button" size="icon" variant="secondary" className="h-7 w-7" onClick={() => doExport('png')} aria-label="그림으로 저장" title="그림(PNG)으로 저장"><Camera className="h-3.5 w-3.5" /></Button>
         <Button type="button" size="sm" variant="secondary" className="h-7 px-2" onClick={() => doExport('stl')} title="3D 프린트·확인용 (mm)"><Download className="h-3.5 w-3.5" />STL</Button>
         <Button type="button" size="sm" variant="secondary" className="h-7 px-2" onClick={() => doExport('glb')} title="색이 들어간 3D 파일"><Download className="h-3.5 w-3.5" />GLB</Button>
+        {onStep && <Button type="button" size="sm" variant="secondary" className="h-7 px-2" onClick={onStep} disabled={!!stepBusy} title="공장 전달용 CAD 파일 (화면 모양 그대로, mm)">{stepBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}{stepBusy || 'STEP'}</Button>}
         <span className="flex basis-full items-center gap-1"><span className="flex items-center gap-1 rounded-md bg-black/65 px-2 py-1 text-micro text-white" aria-live="polite"><MousePointer2 className="h-3.5 w-3.5" />{info || hint}</span></span>
       </div>
       <div ref={hostRef} className={`${heightClass} w-full overflow-hidden rounded-lg border`} role="img" aria-label="3D 편집 화면" data-testid="three-view-3d" />

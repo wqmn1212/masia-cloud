@@ -11,6 +11,7 @@ import parseDxf from '@/components/cad2d/dxf';
 import ThreeViewEditor from './ThreeViewEditor';
 const ThreeView3D = React.lazy(() => import('./ThreeView3D')); // three.js 는 3D 탭을 열 때만 불러온다
 import WorkHistory from './WorkHistory';
+import { useStepExport, StepNotice } from './StepExport';
 import { PartToolbar, PartActions, LookPicker, PartList } from './PartTools';
 import { produce, setValue, editKeys, keyLabel, setFeatureMeta, describeChanges, changeLine, PART_TYPES, PART_TYPE_LABEL, groupOf, groupFeatures, ungroup, renameGroup, mergeFeatures, splitFeature, requiredKeys, addPart, duplicateFeatures, mirrorFeatures, removeFeatures, alignFeatures, moveOnFace, moveGroup, faceInfo, cleanBrief } from '../../../base44/shared/threeView.ts';
 
@@ -350,6 +351,9 @@ export default function ThreeViewDrawing({ onSend3D, openId = '' }) {
     if (d) onSend3D({ brief: cleanBrief(d.brief), drawing: { id: d.id, title: d.title, rev: d.rev }, projectId: d.project_id || '' });
     else { flush(); onSend3D({ brief, drawing: base?.brief && same(base) ? { id: base.id, title: base.title, rev: base.rev } : { id: '', title: brief.title, rev: null }, projectId }); }
   };
+  // STEP 바로 내려받기: 저장한 번호와 모양이 같을 때만 파일 이름에 번호를 붙인다
+  const step3d = useStepExport();
+  const stepNow = () => { flush(); step3d.run('edit', brief, base?.brief && same(base) ? base.rev : null); };
   const openWork = async (wid) => {
     flush();
     await queue.current;
@@ -472,10 +476,11 @@ export default function ThreeViewDrawing({ onSend3D, openId = '' }) {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
             <div className={`min-w-0 self-start lg:sticky ${full ? 'lg:top-0' : 'lg:top-20'}`}>
               {viewMode === '3d'
-                ? <View3DSafe brief={draft || brief} selected={selected} highlight={highlight} hidden={hidden} step={step} placing={placing} heightClass={full ? 'h-[calc(100vh-170px)] min-h-[420px]' : 'h-[560px]'} onSelect={select} onDrag={onDrag} onDrop={onDrop} onPlace={place} onPlaceEnd={() => setPlacing('')} />
+                ? <View3DSafe brief={draft || brief} selected={selected} highlight={highlight} hidden={hidden} step={step} placing={placing} heightClass={full ? 'h-[calc(100vh-170px)] min-h-[420px]' : 'h-[560px]'} onSelect={select} onDrag={onDrag} onDrop={onDrop} onPlace={place} onPlaceEnd={() => setPlacing('')} onStep={made.ok ? stepNow : null} stepBusy={step3d.busy ? (step3d.busy.at === 'edit' ? step3d.busy.text : 'STEP') : ''} />
                 : viewMode === 'edit' || !made.ok
                 ? <EditorSafe brief={draft || brief} selected={selected} highlight={highlight} onSelect={select} onDrag={onDrag} onDrop={onDrop} />
                 : <div className="min-h-[320px] rounded-lg border bg-white text-black">{drawing ? <DxfCanvas drawing={drawing} /> : <p className="p-4 text-caption">미리보기를 그리지 못했습니다. 파일은 정상일 수 있습니다.</p>}</div>}
+              {viewMode === '3d' && step3d.info?.at === 'edit' && <div className="mt-2"><StepNotice info={step3d.info} at="edit" onClose={step3d.close} /></div>}
             </div>
             <div className="space-y-3 text-caption">
               <PartList brief={brief} picked={picked} selected={selected} hidden={hidden} onSelect={select} onHidden={setHidden} />
@@ -603,8 +608,10 @@ export default function ThreeViewDrawing({ onSend3D, openId = '' }) {
                 <span className="text-muted-foreground">{d.projection === 'first' ? '1각법' : '3각법'} · {d.check_report?.counts?.total ?? '-'}개 · {(d.created_date || '').slice(0, 10)} · {d.created_by_name}</span>
                 {d.change_note && <span className="w-full text-micro text-muted-foreground">바꾼 내용: {d.change_note}{d.diff?.values?.length ? ` (값 ${d.diff.values.length}개 · 도형 +${d.diff.added} −${d.diff.removed})` : ''}</span>}
                 <Button variant="outline" size="sm" onClick={() => download(d)}><Download className="h-3.5 w-3.5" />DXF</Button>
+                <Button variant="outline" size="sm" onClick={() => step3d.run(d.id, { ...cleanBrief(d.brief), title: d.title }, d.rev)} disabled={!!step3d.busy} title="공장 전달용 CAD 파일 (3D 화면 모양 그대로, mm)">{step3d.busy?.at === d.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}{step3d.busy?.at === d.id ? step3d.busy.text : 'STEP'}</Button>
                 <Button variant="outline" size="sm" onClick={() => revise(d)} disabled={!!busy}><GitBranch className="h-3.5 w-3.5" />고쳐서 새 번호</Button>
                 {onSend3D && <Button variant="outline" size="sm" onClick={() => send3D(d)} disabled={!!busy}><Box className="h-3.5 w-3.5" />3D 설계로</Button>}
+                <StepNotice info={step3d.info} at={d.id} onClose={step3d.close} />
               </li>
             ))}
           </ul>

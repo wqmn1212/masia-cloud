@@ -20,14 +20,15 @@ const add = (a, b) => (!b || b === '0' ? a : !a || a === '0' ? b : `${a}+${b}`);
 
 /**
  * @param raw 3면도 brief (검사를 통과한 것)
+ * @param opts.exact true = 3D 화면에 보이는 그대로 (STEP 바로 내려받기용). 금형 보강을 더하지 않고, 바닥을 열거나 벽을 두껍게 바꾸지 않는다
  * @returns {{ program, params, title, notes: string[], carried: string[] }}  실패하면 Error
  */
-export function programFromThreeView(raw) {
+export function programFromThreeView(raw, { exact = false } = {}) {
   const b = cleanBrief(raw);
   const cyl = b.shape === 'cylinder';
   const notes = [], params = [];
   const param = (key, label, def, group, min, max) => { params.push({ key, label, def, min: r3(min), max: r3(max), unit: 'mm', group }); return key; };
-  const scale = (v) => [Math.max(0.1, v * 0.3), v * 3];
+  const scale = (v) => [exact ? v * 0.3 : Math.max(0.1, v * 0.3), v * 3];
 
   // ── 몸통
   const least = Math.min(b.width, b.depth);
@@ -35,8 +36,8 @@ export function programFromThreeView(raw) {
   if (!cyl) param('depth', '깊이 (Y)', b.depth, '몸통', ...scale(b.depth));
   param('height', '높이 (Z)', b.height, '몸통', ...scale(b.height));
   if (!cyl) param('corner_r', '모서리 R', b.corner_r, '몸통', 0, Math.max(b.corner_r, least / 2));
-  if (b.split_z > 0) param('split', '상·하판 나누는 높이', b.split_z, '몸통', 0.5, b.height);
-  if (b.wall > 0) param('wall', '벽 두께', b.wall, '몸통', 0.6, Math.max(b.wall, least / 4));
+  if (b.split_z > 0) param('split', '상·하판 나누는 높이', b.split_z, '몸통', exact ? 0 : 0.5, b.height);
+  if (b.wall > 0) param('wall', '벽 두께', b.wall, '몸통', exact ? 0 : 0.6, Math.max(b.wall, least / 4));
   // 원통은 깊이 = 지름
   const dim = (s) => (cyl ? s.replace(/depth/g, 'width') : s);
 
@@ -55,25 +56,33 @@ export function programFromThreeView(raw) {
   const body = { id: 'body', name: b.split_z > 0 ? '케이스' : '몸통', material: 'ABS', mold: true, ...(b.color ? { color: b.color } : {}), shape };
   if (b.split_z > 0) body.split = { at: 'split', lower: '하판', upper: '상판' };
   if (b.wall > 0) {
-    // 안쪽 빈 공간: 3면도 3D 와 같은 규칙 (벽만큼 줄이고, 모서리·테두리도 벽만큼 작게). 통짜면 바닥까지 연다
-    const open = !(b.split_z > 0), h = open ? 'height-wall+1' : 'height-2*wall', at = [0, 0, open ? -1 : 'wall'];
+    // 안쪽 빈 공간: 3면도 3D 와 같은 규칙 (벽만큼 줄이고, 모서리·테두리도 벽만큼 작게). 통짜면 바닥까지 연다 (exact 는 화면처럼 막힌 채로)
+    const open = !exact && !(b.split_z > 0), h = open ? 'height-wall+1' : 'height-2*wall', at = [0, 0, open ? -1 : 'wall'];
     let inner = cyl ? { op: 'cylinder', d: 'width-2*wall', h, at } : { op: 'box', w: 'width-2*wall', d: 'depth-2*wall', h, ...(b.corner_r > 0 ? { r: 'max(0,corner_r-wall)' } : {}), at };
     const core = inner;
     if (steep) inner = { ...core, r: 0 };
     for (const [k, edges] of [['edge_top', 'top'], ['edge_bottom', 'bottom']]) if (b[k] > 0 && !(open && edges === 'bottom')) inner = { op: rim, r: `max(0,${k}-wall)`, edges, of: inner };
     if (steep) inner = { op: 'intersect', of: [inner, core] };
-    body.hollow = { wall: 'wall', open: 'bottom', inner };
-    if (!(b.split_z > 0)) notes.push('나누는 높이가 없는 통짜 몸통이라 바닥을 열어 속을 비웠습니다. 상판·하판으로 만들려면 3면도에서 나누는 높이를 넣고 다시 넘기세요.');
+    const rimIn = (e) => Math.max(0, e - b.wall);
+    if (exact) {
+      // 화면과 같은 조건에서만 속을 비운다
+      if (b.height - b.wall * 2 > rimIn(b.edge_top) + rimIn(b.edge_bottom) && least > b.wall * 2 + 0.1) {
+        body.shape = { op: 'cut', from: shape, tools: [inner] };
+        if (!(b.split_z > 0)) notes.push('나누는 높이가 없는 통짜 몸통이라, 속 빈 공간이 화면처럼 막힌 채로 들어갑니다.');
+      } else notes.push('벽이 두꺼워 속 빈 공간이 없습니다. 화면처럼 속이 찬 덩어리로 들어갑니다.');
+    } else body.hollow = { wall: 'wall', open: 'bottom', inner };
+    if (exact) { /* 위에서 알렸다 */ } else if (!(b.split_z > 0)) notes.push('나누는 높이가 없는 통짜 몸통이라 바닥을 열어 속을 비웠습니다. 상판·하판으로 만들려면 3면도에서 나누는 높이를 넣고 다시 넘기세요.');
     else notes.push('나사 보스 4개와 맞물림 턱 1.2 mm 는 3면도에 없던 값으로, 3D 설계가 금형용으로 더했습니다. 치수 칸의 ‘금형 보강’에서 0 으로 두면 빠집니다.');
-    if (b.wall < 0.6) notes.push(`벽 두께 ${b.wall} mm 는 사출 하한보다 얇아 0.6 mm 로 만듭니다.`);
-  } else notes.push('벽 두께가 없어 속이 찬 덩어리로 넘어갑니다. 케이스로 만들려면 3면도에서 벽 두께를 넣고 다시 넘기세요.');
-  if (b.finish === 'metal') notes.push('몸통 마감이 금속이지만 재질은 ABS 로 넘어갑니다. ‘말로 고치기’에서 재질을 바꾸세요.');
+    if (!exact && b.wall < 0.6) notes.push(`벽 두께 ${b.wall} mm 는 사출 하한보다 얇아 0.6 mm 로 만듭니다.`);
+  } else if (exact) notes.push('벽 두께가 없어 속이 찬 덩어리로 들어갑니다.');
+  else notes.push('벽 두께가 없어 속이 찬 덩어리로 넘어갑니다. 케이스로 만들려면 3면도에서 벽 두께를 넣고 다시 넘기세요.');
+  if (!exact && b.finish === 'metal') notes.push('몸통 마감이 금속이지만 재질은 ABS 로 넘어갑니다. ‘말로 고치기’에서 재질을 바꾸세요.');
 
   // ── 부품: 크기·돌출은 치수 칸으로(자리가 있는 만큼), 나머지는 값으로
   const solid = b.features.filter((f) => f.protrude !== 0);
   for (const f of b.features) {
-    if (f.protrude === 0) notes.push(`${f.name} (${FACE_LABEL[f.face]}): 튀어나오거나 파인 깊이가 0 이라 형상이 없습니다. ${f.type === 'hole' || f.type === 'port' ? '구멍을 내려면 3면도에서 깊이를 음수로 넣으세요.' : '위치는 3면도에 남아 있습니다.'}`);
-    if (f.type === 'led' && f.kind === 'round' && f.protrude > 0) notes.push(`${f.name}: 3면도의 둥근 렌즈 모양은 표시용이라, 원기둥으로 넘어갑니다.`);
+    if (f.protrude === 0) notes.push(`${f.name} (${FACE_LABEL[f.face]}): 튀어나오거나 파인 깊이가 0 이라 ${exact ? 'STEP 에 들어가지 않습니다' : '형상이 없습니다'}. ${f.type === 'hole' || f.type === 'port' ? '구멍을 내려면 3면도에서 깊이를 음수로 넣으세요.' : '위치는 3면도에 남아 있습니다.'}`);
+    if (f.type === 'led' && f.kind === 'round' && f.protrude > 0) notes.push(`${f.name}: 3면도의 둥근 렌즈 모양은 표시용이라, 원기둥으로 ${exact ? '들어갑니다' : '넘어갑니다'}.`);
   }
   const budget = MAX_PARAMS - params.length;
   const need = (f) => (f.kind === 'round' ? 2 : 3);
@@ -86,7 +95,7 @@ export function programFromThreeView(raw) {
     return [f.id, { ...(f.kind === 'round' ? { d: size('d', '지름', f.d) } : { w: size('w', '가로', f.w), h: size('h', '세로', f.h) }), p: size('p', f.protrude > 0 ? '돌출' : '깊이', deep) }];
   }));
   const fixed = solid.filter((f) => typeof vals.get(f.id).p === 'number');
-  if (fixed.length) notes.push(`치수 칸이 ${MAX_PARAMS}개까지라 ${fixed.map((f) => f.name).join(', ')} 의 크기는 고정값으로 넘어갑니다. 바꾸려면 3면도에서 고쳐 다시 넘기거나 ‘말로 고치기’를 쓰세요.`);
+  if (!exact && fixed.length) notes.push(`치수 칸이 ${MAX_PARAMS}개까지라 ${fixed.map((f) => f.name).join(', ')} 의 크기는 고정값으로 넘어갑니다. 바꾸려면 3면도에서 고쳐 다시 넘기거나 ‘말로 고치기’를 쓰세요.`);
 
   const node = (f) => {
     const fi = faceInfo(b, f.face), v = vals.get(f.id), side = fi.n === 'x', cutIn = f.protrude < 0;
@@ -136,7 +145,7 @@ export function programFromThreeView(raw) {
     const f = list[0]; const [material, mold] = MAKE[f.type] || MAKE.other;
     parts.push({ id: `p${parts.length}`, name: list.length > 1 ? `${PART_TYPE_LABEL[f.type]} ${list.length}종` : f.name, material: f.finish === 'rubber' ? '실리콘' : f.finish === 'clear' ? 'PC' : material, mold, color: colorOf(f), shape: list.length > 1 ? { op: 'union', of: list.map(node) } : node(f) });
   }
-  if (out.length) notes.push('버튼처럼 튀어나온 부품은 케이스 바깥면에 얹힌 별도 부품입니다. 케이스를 뚫는 구멍과 눌리는 구조는 아직 없습니다.');
+  if (out.length) notes.push(`버튼처럼 튀어나온 부품은 케이스 바깥면에 얹힌 별도 부품입니다. 케이스를 뚫는 구멍과 눌리는 구조는 ${exact ? '들어 있지 않습니다' : '아직 없습니다'}.`);
 
   const { program, errors } = cleanProgram({ params, parts });
   if (errors.length) throw new Error(`3D 설계로 바꾸지 못했습니다: ${errors.slice(0, 2).join(' / ')}`);

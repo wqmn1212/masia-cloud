@@ -8,6 +8,7 @@ import { checkInterference } from './interference.js';
 import { skipPcbPair } from './pcbParts.js';
 import { MATERIALS, stepName, DRAWING_VIEWS } from './catalog.js';
 import { buildStdParts } from './stdParts.js';
+import { programToStep } from './programStep.js';
 
 let ready = null;
 let current = null; // 마지막으로 만든 조립 { parts: [{... shape}], motion, view: [{id, V, F}] }
@@ -62,6 +63,15 @@ self.onmessage = async (event) => {
       // 화면에 넘긴 메시는 옮겨져 사라지므로 간섭 검사용 사본을 먼저 둔다
       current.view = view.map((v) => ({ ...v, V: v.V.slice(), F: v.F.slice() }));
       post({ id, done: true, result: { template: asm.template, params: asm.params, parts, motion: asm.motion, overall: asm.overall, notes: asm.notes, ms: Date.now() - t0 } }, transfer);
+      return;
+    }
+    if (cmd === 'programStep') {
+      // 3면도 → STEP 바로 만들기. 3D 설계 탭이 쓰는 current 는 건드리지 않는다
+      post({ id, progress: '3D 엔진 불러오는 중' });
+      await init();
+      post({ id, progress: 'STEP 만드는 중' });
+      const r = await programToStep(R, data.program, data.params);
+      post({ id, done: true, result: r }, [r.buffer]);
       return;
     }
     if (!current) throw new Error('먼저 형상을 만들어 주세요');
