@@ -13,15 +13,20 @@ export const DEFAULT_DEFLECTION_MM = 0.1;
  * @param {object} [options]
  * @param {(progress: {phase: string, percent: number}) => void} [options.onProgress]
  * @param {number} [options.deflection] - 테셀레이션 정밀도(mm). 기본 0.1
+ * @param {number} [options.angular] - 곡면을 나누는 각도(라디안). 기본 0.25. 크면 빠르고 거칠다
+ * @param {AbortSignal} [options.signal] - 취소하면 작업 스레드를 바로 끝낸다 (AbortError)
  * @returns {Promise<{parts: Array, elapsed_ms: number}>}
  *   parts[i] = { part_name, volume_cm3, bbox_x_mm, bbox_y_mm, bbox_z_mm,
  *                projected_area_cm2, triangle_count, mesh }
  */
 export function parseStepFile(buffer, options = {}) {
-  const { onProgress, deflection = DEFAULT_DEFLECTION_MM } = options;
+  const { onProgress, deflection = DEFAULT_DEFLECTION_MM, angular, signal } = options;
 
   return new Promise((resolve, reject) => {
+    const aborted = () => new DOMException('취소했습니다', 'AbortError');
+    if (signal?.aborted) { reject(aborted()); return; }
     const worker = new Worker(new URL('./stepWorker.js', import.meta.url), { type: 'module' });
+    signal?.addEventListener('abort', () => { worker.terminate(); reject(aborted()); }, { once: true });
 
     worker.onmessage = (event) => {
       const msg = event.data || {};
@@ -52,7 +57,7 @@ export function parseStepFile(buffer, options = {}) {
     };
 
     worker.postMessage(
-      { buffer, deflection, maxParts: MAX_PART_COUNT },
+      { buffer, deflection, angular, maxParts: MAX_PART_COUNT },
       [buffer]
     );
   });

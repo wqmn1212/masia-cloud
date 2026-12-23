@@ -59,17 +59,17 @@ function describe(e) {
   return msg || '원인 불명';
 }
 
-function readStep(occt, bytes, deflection) {
+function readStep(occt, bytes, deflection, angular) {
   return occt.ReadStepFile(bytes, {
     linearUnit: 'millimeter',
     linearDeflectionType: 'absolute_value',
     linearDeflection: deflection,
-    angularDeflection: 0.25,
+    angularDeflection: angular,
   });
 }
 
 self.onmessage = async (event) => {
-  const { buffer, deflection = 0.1, maxParts = 500 } = event.data || {};
+  const { buffer, deflection = 0.1, angular = 0.25, maxParts = 500 } = event.data || {};
 
   try {
     const startedAt = performance.now();
@@ -82,7 +82,7 @@ self.onmessage = async (event) => {
     let result = null;
     let failure = '';
     try {
-      result = readStep(occt, bytes, deflection);
+      result = readStep(occt, bytes, deflection, angular);
     } catch (e) {
       failure = describe(e);
     }
@@ -91,7 +91,7 @@ self.onmessage = async (event) => {
       occtPromise = null;
       occt = await loadOcct();
       try {
-        result = readStep(occt, bytes, Math.max(deflection * 5, 0.5));
+        result = readStep(occt, bytes, Math.max(deflection * 5, 0.5), angular);
       } catch (e) {
         failure = describe(e);
         result = null;
@@ -128,6 +128,7 @@ self.onmessage = async (event) => {
       parts.push({
         part_name: mesh.name || `PART_${i + 1}`,
         ...metrics,
+        ...(Array.isArray(mesh.color) ? { color: mesh.color } : {}), // 도면에 저장된 색 (0~1 RGB)
         mesh: { positions, indices },
       });
       transfers.push(positions.buffer, indices.buffer);

@@ -45,7 +45,8 @@ export function makeZip(files) {
   const entries = files.map((f) => {
     const name = enc.encode(f.name);
     const d = f.date instanceof Date && !Number.isNaN(f.date.getTime()) && f.date.getFullYear() >= 1980 ? f.date : new Date();
-    return { name, data: f.data, crc: crc32(f.data), time: dosTime(d), date: dosDate(d) };
+    // packed: 미리 압축한 내용 (deflate-raw). 없으면 압축하지 않고 담는다
+    return { name, data: f.packed || f.data, size: f.data.length, method: f.packed ? 8 : 0, crc: crc32(f.data), time: dosTime(d), date: dosDate(d) };
   });
   const localSize = entries.reduce((n, e) => n + 30 + e.name.length + e.data.length, 0);
   const centralSize = entries.reduce((n, e) => n + 46 + e.name.length, 0);
@@ -58,17 +59,28 @@ export function makeZip(files) {
   const offsets = [];
   for (const e of entries) {
     offsets.push(p);
-    u32(0x04034b50); u16(20); u16(0x0800); u16(0); u16(e.time); u16(e.date);
-    u32(e.crc); u32(e.data.length); u32(e.data.length); u16(e.name.length); u16(0);
+    u32(0x04034b50); u16(20); u16(0x0800); u16(e.method); u16(e.time); u16(e.date);
+    u32(e.crc); u32(e.data.length); u32(e.size); u16(e.name.length); u16(0);
     bytes(e.name); bytes(e.data);
   }
   const centralStart = p;
   entries.forEach((e, i) => {
-    u32(0x02014b50); u16(20); u16(20); u16(0x0800); u16(0); u16(e.time); u16(e.date);
-    u32(e.crc); u32(e.data.length); u32(e.data.length); u16(e.name.length); u16(0); u16(0); u16(0); u16(0); u32(0); u32(offsets[i]);
+    u32(0x02014b50); u16(20); u16(20); u16(0x0800); u16(e.method); u16(e.time); u16(e.date);
+    u32(e.crc); u32(e.data.length); u32(e.size); u16(e.name.length); u16(0); u16(0); u16(0); u16(0); u32(0); u32(offsets[i]);
     bytes(e.name);
   });
   const centralLength = p - centralStart;
   u32(0x06054b50); u16(0); u16(0); u16(entries.length); u16(entries.length); u32(centralLength); u32(centralStart); u16(0);
   return out;
+}
+
+/** 브라우저 압축 기능(deflate)으로 줄여 담은 ZIP. 기능이 없는 브라우저면 null */
+export async function makeDeflatedZip(files) {
+  if (typeof CompressionStream === 'undefined') return null;
+  try {
+    const packed = await Promise.all(files.map(async (f) => ({
+      ...f, packed: new Uint8Array(await new Response(new Blob([f.data]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()),
+    })));
+    return makeZip(packed);
+  } catch { return null; } // deflate-raw 를 모르는 예전 브라우저
 }

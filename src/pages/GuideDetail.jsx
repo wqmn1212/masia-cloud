@@ -9,7 +9,8 @@ import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import useLandingLang from '@/lib/useLandingLang';
 import { getHomePath } from '@/lib/menuPermissions';
-import { SITE, formatDate, usePageSeo, relatedGuides, guideTextUrl, GUIDE_INDEX_FIELDS } from '@/lib/guides';
+import { SITE, formatDate, usePageSeo, relatedGuides, guideTextUrl, rememberGuideTouch, GUIDE_INDEX_FIELDS } from '@/lib/guides';
+import { mentionsStep, VIEWER_PATH } from '@/lib/stepViewerContent';
 
 const LOGO = 'https://media.base44.com/images/public/6a0c1b56a385588fbd4454f5/6d13f8d25_logo.png';
 import LandingHeader from '@/components/landing/LandingHeader';
@@ -89,6 +90,11 @@ export default function GuideDetail() {
             <h1 className="mt-4 text-[30px] md:text-[38px] font-extrabold leading-tight tracking-[-1px]">{guide.title}</h1>
             <p className="mt-3 text-[14px] text-landing-muted2">{guide.author || 'AEGIS'} · <time dateTime={guide.published_at}>{formatDate(guide.published_at)}</time></p>
             <div className="mt-8"><GuideBody guide={guide} isAuthenticated={isAuthenticated} /></div>
+            {mentionsStep(guide) && (
+              <a href={VIEWER_PATH} onClick={() => rememberGuideTouch(guide.slug)} className="mt-8 block rounded-xl border border-landing-tint-border bg-landing-tint-soft p-5 text-[15px] font-semibold leading-[1.6] text-landing-ink hover:border-landing-brand">
+                STEP 도면이 있다면 <span className="text-landing-brand">3D로 열어 크기와 부피를 확인하고 바로 문의</span>할 수 있습니다. 설치와 로그인은 필요 없습니다.
+              </a>
+            )}
             <GuideRelated guides={related} />
             <GuideAboutAegis slug={guide.slug} />
           </article>

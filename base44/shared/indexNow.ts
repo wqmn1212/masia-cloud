@@ -4,7 +4,7 @@ import { appUrl } from './emailLayout.ts';
 // 키는 비밀이 아니다. 사이트 주인임을 보이려고 public/<키>.txt 로 공개해 둔다.
 export const INDEXNOW_KEY = '9852f7bdb8bddc06ae12aab355929f0d';
 const ENGINES = { naver: 'https://searchadvisor.naver.com/indexnow', bing: 'https://www.bing.com/indexnow' };
-const STATIC = ['/', '/about', '/pricing', '/portfolio', '/cloud'];
+const STATIC = ['/', '/about', '/pricing', '/portfolio', '/cloud', '/tools/step-viewer.html'];
 
 // 네이버는 본문이 든 /read/<slug>.html, 빙은 /guides/<slug> 를 쓴다 (scripts/guide-pages.mjs)
 export function indexNowUrls(slugs: string[], withPages = false) {
