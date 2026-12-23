@@ -120,6 +120,7 @@ assert.ok(page.includes(`<h1>${VIEWER_H1}</h1>`) && VIEWER_FAQ.every(([q]) => pa
 assert.ok(naverSitemap([]).includes('/tools/step-viewer.html') && (await readFile('base44/functions/guideSitemap/entry.ts', 'utf8')).includes('/tools/step-viewer.html'));
 const g = { slug: 'x', title: 't', body_markdown: 'STEP 파일' };
 assert.ok(articleHtml(shell, g).includes('/tools/step-viewer.html') && !articleHtml(shell, { ...g, body_markdown: '두 번째 Step' }).includes('/tools/step-viewer.html') && mentionsStep(g));
+assert.ok((await readFile('src/lib/landingContent.js', 'utf8')).split('export const header')[0].includes("href: '/tools/step-viewer.html'"), '위쪽 메뉴에 뷰어가 있어야 한다');
 // 방문 기록에 파일 이름·치수를 넣지 않는다
 const src = await readFile('src/pages/StepViewer.jsx', 'utf8');
 const props = src.match(/eventName: 'step_viewer_open', properties: \{([^}]*)\}/)[1];
