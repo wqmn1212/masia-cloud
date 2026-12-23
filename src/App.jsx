@@ -64,6 +64,7 @@ const OutreachPublic = lazy(() => import('@/pages/OutreachPublic'));
 const LeadMagnetPublic = lazy(() => import('@/pages/LeadMagnetPublic'));
 const Showroom = lazy(() => import('@/pages/Showroom'));
 const StepViewer = lazy(() => import('@/pages/StepViewer'));
+const QuoteCheck = lazy(() => import('@/pages/QuoteCheck'));
 const ClientPortalDashboard = lazy(() => import('@/pages/ClientPortalDashboard'));
 const ClientBoard = lazy(() => import('@/pages/ClientBoard'));
 const ClientDocuments = lazy(() => import('@/pages/ClientDocuments'));
@@ -150,6 +151,8 @@ const AuthenticatedApp = () => {
   if (location.pathname.startsWith('/design/')) return <Suspense fallback={<Spinner />}><DesignReview /></Suspense>;
   // 공개 도면 뷰어 — 검색·가이드에서 로그인 없이 연다. 정적 본문은 scripts/guide-pages.mjs 가 만든다
   if (/^\/tools\/step-viewer(\.html)?\/?$/.test(location.pathname)) return <Suspense fallback={<Spinner />}><StepViewer /></Suspense>;
+  // 견적 검증 신청 — 광고·소개서 링크로 로그인 없이 연다. 정적 본문은 scripts/guide-pages.mjs 가 만든다
+  if (/^\/quote-check(\.html)?\/?$/.test(location.pathname)) return <Suspense fallback={<Spinner />}><QuoteCheck /></Suspense>;
   // 웹 소개서 — public/brochure/ 의 HTML 이 본문이다. 짧은 주소로 들어오면 그 파일로 보낸다
   if (brochurePath(location.pathname)) return <LeaveTo href={`${brochurePath(location.pathname)}${location.search}`} />;
   // 물류비 계산기는 고객 전용 — 예전 공개 주소는 고객 포털로 보낸다 (로그인 필요)

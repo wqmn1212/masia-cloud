@@ -8,9 +8,12 @@ export const SLOW_MB = 10; // 이보다 크면 곡면을 거칠게 읽고 기다
 export const ATTACH_MAX_BYTES = 10 * 1024 * 1024; // 서버(privateAttachments.ts)의 파일당 한도와 같게
 export const ATTACH_MAX_FILES = 5;
 export const ATTACH_ACCEPT = '.step,.stp,.dwg,.pdf,.jpg,.jpeg,.png,.zip';
+export const QUOTE_ACCEPT = `.xlsx,.xls,.csv,.doc,.docx,${ATTACH_ACCEPT}`; // 견적 검증은 견적서 파일도 받는다
 
 // 동의 문구·보관 기간은 base44/shared/viewerInquiry.ts 와 같아야 한다 (검산이 비교)
 export const VIEWER_CONSENT = '[필수] 개인정보 수집·이용 동의 — (주)이지스는 제조 문의 상담과 견적 안내를 위해 회사명, 이름, 전화번호, 이메일, 문의 내용과 첨부한 도면을 수집하며, 문의한 날부터 2년 동안 보관한 뒤 파기합니다 (동의를 철회하면 바로 파기). 거래로 이어진 문의는 계약과 법령에 따라 보관합니다. 동의를 거부할 수 있으나, 거부하면 문의를 접수할 수 없습니다.';
+
+export const QUOTE_CONSENT = '[필수] 개인정보 수집·이용 동의 — (주)이지스는 견적 검증 상담과 진행을 위해 회사명, 이름, 전화번호, 이메일, 신청 내용과 첨부한 견적서·도면을 수집하며, 신청한 날부터 2년 동안 보관한 뒤 파기합니다 (동의를 철회하면 바로 파기). 거래로 이어진 신청은 계약과 법령에 따라 보관합니다. 동의를 거부할 수 있으나, 거부하면 신청을 접수할 수 없습니다.';
 
 // 무게를 어림할 재질 (g/cm³)
 export const VIEWER_MATERIALS = [
@@ -113,12 +116,12 @@ export const drawingFacts = (fileName, sum, material) => ({
 });
 
 /** 붙일 파일 고르기: 종류·개수를 보고, 못 붙인 이유를 돌려준다 */
-export function addAttachments(prev, list) {
+export function addAttachments(prev, list, accept = ATTACH_ACCEPT) {
   const files = [...prev];
   const refused = [];
   for (const f of Array.from(list || [])) {
     const ext = `.${(f.name.split('.').pop() || '').toLowerCase()}`;
-    if (!ATTACH_ACCEPT.split(',').includes(ext)) refused.push(`${f.name}: 붙일 수 없는 형식입니다`);
+    if (!accept.split(',').includes(ext)) refused.push(`${f.name}: 붙일 수 없는 형식입니다`);
     else if (!f.size) refused.push(`${f.name}: 빈 파일입니다`);
     else if (f.size > PC_LIMIT_MB * MB) refused.push(`${f.name}: ${PC_LIMIT_MB}MB 를 넘습니다`);
     else if (files.some((x) => x.name === f.name && x.size === f.size)) continue;

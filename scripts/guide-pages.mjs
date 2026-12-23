@@ -2,6 +2,7 @@
 //   /read/<slug>.html  글마다 제목·설명·본문이 든 HTML, /read/index.html 은 목록
 //   /rss.xml · /sitemap-naver.xml  네이버 서치어드바이저에 제출할 주소
 //   /tools/step-viewer.html  공개 도면 뷰어의 글 (모든 검색엔진에 보인다. 가이드 글을 못 읽어도 만든다)
+//   /quote-check.html  견적 검증 신청 페이지의 글과 카카오톡·메일 미리보기 태그
 //   /llms.txt  AI 용 안내 (public/llms.txt 뒤에 공개 글 목록을 붙인다)
 // 이유: 네이버(Yeti)·다음 로봇은 호스팅의 로봇용 화면 대상이 아니라서, /guides/<slug> 에서는 공통 제목과 빈 본문만 받는다.
 // 구글·빙은 /guides/<slug> 를 쓰므로 /read/ 는 두 검색엔진에서만 숨긴다 (같은 글이 두 번 잡히지 않게).
@@ -14,6 +15,8 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { fixKoreanBold, GUIDE_GFM_OPTIONS } from '../src/lib/guideMarkdownFix.js';
 import { mentionsStep, VIEWER_FAQ, VIEWER_H1, VIEWER_LEAD, VIEWER_PATH, VIEWER_PRIVACY, VIEWER_SECTIONS, VIEWER_SEO } from '../src/lib/stepViewerContent.js';
+
+import { QC_FAQ, QC_FREE, QC_H1, QC_LEAD, QC_PATH, QC_POINTS, QC_PRICE, QC_SEO, QC_STEPS } from '../src/lib/quoteCheckContent.js';
 
 const SITE = 'https://aegistrade.biz';
 const APP = '6a0c1b56a385588fbd4454f5';
@@ -30,7 +33,7 @@ const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
 export const publicGuides = (rows) => (Array.isArray(rows) ? rows : []).filter((g) => g?.status === 'published' && g.title && SLUG_RE.test(g.slug || ''));
 
 // index.html 의 기존 제목·설명·OG 태그를 빼고 이 페이지 것으로 넣는다
-export function pageHtml(shell, { title, description, url, type, jsonLd, body, hideFromGoogle = true }) {
+export function pageHtml(shell, { title, description, url, type, jsonLd, body, image = LOGO, hideFromGoogle = true }) {
   const head = [
     ...(hideFromGoogle ? ['<meta name="googlebot" content="noindex, follow" />', '<meta name="bingbot" content="noindex, follow" />'] : []),
     `<link rel="alternate" type="application/rss+xml" title="AEGIS 제조 가이드" href="${SITE}/rss.xml" />`,
@@ -43,7 +46,7 @@ export function pageHtml(shell, { title, description, url, type, jsonLd, body, h
     `<meta property="og:url" content="${esc(url)}" />`,
     `<meta property="og:locale" content="ko_KR" />`,
     `<meta property="og:site_name" content="AEGIS Trade" />`,
-    `<meta property="og:image" content="${LOGO}" />`,
+    `<meta property="og:image" content="${esc(image)}" />`,
     jsonLd ? `<script type="application/ld+json" data-guide-ld="1">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>` : '',
     // 앱이 같은 글을 바로 그리므로, 스크립트가 켜진 브라우저에서는 깜빡이지 않게 가린다
     `<script>document.documentElement.classList.add('js')</script><style>.js #guide-static{display:none}</style>`,
@@ -93,6 +96,12 @@ export const listHtml = (shell, guides) => pageHtml(shell, {
 export const viewerHtml = (shell) => pageHtml(shell, {
   ...VIEWER_SEO, url: `${SITE}${VIEWER_PATH}`, type: 'website', hideFromGoogle: false,
   body: `<h1>${esc(VIEWER_H1)}</h1><p>${esc(VIEWER_LEAD)}</p><p>${esc(VIEWER_PRIVACY)}</p>${VIEWER_SECTIONS.map((s) => `<h2>${esc(s.h)}</h2><ul>${s.items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`).join('')}<h2>자주 묻는 질문</h2>${VIEWER_FAQ.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('')}<p><a href="/#contact">제조 문의</a> <a href="/read/index.html">제조 가이드</a></p>`,
+});
+
+// 견적 검증 신청: 광고와 소개서에서 연다. 화면과 같은 글을 HTML 에 넣는다
+export const quoteCheckHtml = (shell) => pageHtml(shell, {
+  ...QC_SEO, url: `${SITE}${QC_PATH}`, type: 'website', hideFromGoogle: false, image: `${SITE}/og-quote-check.jpg`,
+  body: `<h1>${esc(QC_H1.join(' '))}</h1><p>${esc(QC_LEAD)}</p><p>1건 ${esc(QC_PRICE)}, 부가세 별도. ${esc(QC_FREE)}</p>${[...QC_POINTS, ...QC_STEPS, ...QC_FAQ].map(([h, d]) => `<h2>${esc(h)}</h2><p>${esc(d)}</p>`).join('')}<p><a href="/#contact">제조 문의하기</a></p>`,
 });
 
 const cdata = (s) => `<![CDATA[${String(s).replace(/]]>/g, ']]]]><![CDATA[>')}]]>`;
@@ -153,6 +162,7 @@ export default function guidePages() {
         const shell = await readFile(path.join(outDir, 'index.html'), 'utf8');
         await mkdir(path.join(outDir, 'tools'), { recursive: true });
         await writeFile(path.join(outDir, VIEWER_PATH), viewerHtml(shell));
+        await writeFile(path.join(outDir, QC_PATH), quoteCheckHtml(shell));
         try {
           const res = await fetch(SOURCE, { signal: AbortSignal.timeout(20000) });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);

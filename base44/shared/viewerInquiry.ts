@@ -1,17 +1,19 @@
-// 공개 도면 뷰어(/tools/step-viewer.html)에서 온 문의 규칙. 화면 쪽 사본: src/lib/stepViewer.js (검산이 비교)
+// 로그인 없이 보내는 문의(도면 뷰어 /tools/step-viewer.html, 견적 검증 /quote-check.html) 규칙. 화면 쪽 사본: src/lib/stepViewer.js (검산이 비교)
 export const VIEWER_SOURCE = 'step_viewer';
+export const QUOTE_SOURCE = 'quote_check';
 export const VIEWER_RETENTION_MONTHS = 24;
 export const VIEWER_PER_IP_DAY = 5;
 export const VIEWER_PER_DAY = 100;
 export const VIEWER_CONSENT = '[필수] 개인정보 수집·이용 동의 — (주)이지스는 제조 문의 상담과 견적 안내를 위해 회사명, 이름, 전화번호, 이메일, 문의 내용과 첨부한 도면을 수집하며, 문의한 날부터 2년 동안 보관한 뒤 파기합니다 (동의를 철회하면 바로 파기). 거래로 이어진 문의는 계약과 법령에 따라 보관합니다. 동의를 거부할 수 있으나, 거부하면 문의를 접수할 수 없습니다.';
+export const QUOTE_CONSENT = '[필수] 개인정보 수집·이용 동의 — (주)이지스는 견적 검증 상담과 진행을 위해 회사명, 이름, 전화번호, 이메일, 신청 내용과 첨부한 견적서·도면을 수집하며, 신청한 날부터 2년 동안 보관한 뒤 파기합니다 (동의를 철회하면 바로 파기). 거래로 이어진 신청은 계약과 법령에 따라 보관합니다. 동의를 거부할 수 있으나, 거부하면 신청을 접수할 수 없습니다.';
 
 const DAY = 24 * 3600 * 1000;
 const clip = (v: unknown, max: number) => (typeof v === 'string' || typeof v === 'number' ? String(v).replace(/[\r\n\t]+/g, ' ').trim().slice(0, max) : '');
 
-/** 뷰어 문의에만 더 보는 조건. 문제가 있으면 { error, code } */
+/** 두 양식에만 더 보는 조건. 문제가 있으면 { error, code }. 수량은 도면 뷰어만 묻는다 */
 export function checkViewerInquiry(body: any) {
   if (clip(body?.website, 10)) return { error: '자동 입력으로 보여 접수하지 않았습니다', code: 'bot' }; // 사람 눈에 안 보이는 칸
-  if (!clip(body?.quantity, 200)) return { error: '예상 수량을 적어 주세요', code: 'quantity' };
+  if (body?.form !== QUOTE_SOURCE && !clip(body?.quantity, 200)) return { error: '예상 수량을 적어 주세요', code: 'quantity' };
   if (body?.privacy !== true) return { error: '개인정보 수집·이용에 동의해야 문의를 보낼 수 있습니다', code: 'privacy' };
   return null;
 }

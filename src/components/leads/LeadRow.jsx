@@ -3,7 +3,7 @@ import { format } from 'date-fns';
 import { Paperclip } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { TableRow, TableCell } from '@/components/ui/table';
-import { retentionOver, statusMeta } from './leadMeta';
+import { retentionOver, statusMeta, sourceLabel } from './leadMeta';
 
 export default function LeadRow({ lead, onClick }) {
   const s = statusMeta(lead.status);
@@ -15,7 +15,7 @@ export default function LeadRow({ lead, onClick }) {
       <TableCell className="font-medium">
         {lead.company}
         {lead.utm_source === 'guide' && <Badge className="ml-2 border-0 bg-primary/10 text-primary hover:bg-primary/10 text-micro">가이드: {lead.utm_campaign}</Badge>}
-        {lead.source === 'step_viewer' && <Badge className="ml-2 border-0 bg-primary/10 text-primary hover:bg-primary/10 text-micro">도면 뷰어</Badge>}
+        {['step_viewer', 'quote_check'].includes(lead.source) && <Badge className="ml-2 border-0 bg-primary/10 text-primary hover:bg-primary/10 text-micro">{sourceLabel(lead)}</Badge>}
         {retentionOver(lead) && <Badge className="ml-2 border-0 bg-warning/15 text-warning-text hover:bg-warning/15 text-micro">보관 기간 지남</Badge>}
         {lead.source === 'sketch_tool' && <Badge className="ml-2 border-0 bg-primary/10 text-primary hover:bg-primary/10 text-micro">스케치 시안{lead.sketch_trial?.inquired_at ? ' · 견적 문의' : ''}</Badge>}
       </TableCell>
