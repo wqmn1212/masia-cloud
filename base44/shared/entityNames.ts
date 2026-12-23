@@ -41,6 +41,7 @@ export const ENTITY_NAMES: string[] = [
   'FinancialLedger',
   'GroupIssue',
   'GuideArticle',
+  'InquiryEstimate',
   'LandedCostRecord',
   'LandingSetting',
   'LeadMagnet',

@@ -1,0 +1,119 @@
+{
+  "name": "InquiryEstimate",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "소속 팀 ID (데이터 격리 키)"
+    },
+    "lead_id": {
+      "type": "string",
+      "description": "ManufacturingLead ID"
+    },
+    "card_id": {
+      "type": "string",
+      "description": "TaskCard ID"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "DRAFT",
+        "CHECKED",
+        "NOT_ENOUGH",
+        "NOT_MOLDED"
+      ],
+      "description": "DRAFT 자동 초안 / CHECKED 담당자 확인 / NOT_ENOUGH 자료 부족 / NOT_MOLDED 성형품이 아님"
+    },
+    "reason": {
+      "type": "string",
+      "description": "부품을 정하지 못한 이유"
+    },
+    "parts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "description": "계산에 넣은 부품 (공장 금액 포함 · 내부용)"
+    },
+    "qtys": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    },
+    "mold_margin": {
+      "type": "number",
+      "description": "금형 마진 %"
+    },
+    "unit_margin": {
+      "type": "number",
+      "description": "단가 마진 %"
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "저장할 때의 고객 금액 범위(원)"
+    },
+    "checked_by_name": {
+      "type": "string"
+    },
+    "checked_at": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "lead_id"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.account_tier": "master"
+          }
+        },
+        {
+          "$and": [
+            {
+              "data.tenant_id": "{{user.data.tenant_id}}"
+            },
+            {
+              "user_condition": {
+                "data.account_tier": "service"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

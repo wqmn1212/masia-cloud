@@ -108,12 +108,16 @@ export const weightOf = (volume, material) => {
 };
 
 /** 문의에 함께 적을 도면 정보 (서버가 다시 정리한다) */
-export const drawingFacts = (fileName, sum, material) => ({
+export const drawingFacts = (fileName, sum, material, parts = []) => ({
   name: fileName, size: fmtSize(sum.size), parts: sum.count,
   volume: sum.volume == null ? '' : fmtVolume(sum.volume),
   material: material || '',
   weight: weightOf(sum.volume, material) == null ? '' : fmtWeight(weightOf(sum.volume, material)),
+  measured: measuredParts(parts),
 });
+
+/** 가견적 계산에 쓰는 부품 수치. 닫히지 않은 도형은 부피를 0 으로 둔다 */
+export const measuredParts = (parts) => parts.slice(0, 30).map((p) => ({ name: p.name, size: p.size, volume_cm3: p.closed ? p.volume : 0 }));
 
 /** 붙일 파일 고르기: 종류·개수를 보고, 못 붙인 이유를 돌려준다 */
 export function addAttachments(prev, list, accept = ATTACH_ACCEPT) {

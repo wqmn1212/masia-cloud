@@ -6,6 +6,7 @@ import { emailLayout, p, facts, esc, heading, textToHtml, button } from '../../s
 import { inquiryReceivedEmail } from '../../shared/inquiryEmail.ts';
 import { allowPublicMail, clientIp } from '../../shared/publicMailGuard.ts';
 import { QUOTE_CONSENT, QUOTE_SOURCE, VIEWER_CONSENT, VIEWER_PER_DAY, VIEWER_SOURCE, checkViewerInquiry, drawingText, retentionUntil, viewerIpHash, viewerLimited } from '../../shared/viewerInquiry.ts';
+import { cleanDrawingParts } from '../../shared/inquiryEstimate.ts';
 
 // 랜딩 페이지 공개 문의 접수 — 비로그인 호출. 사용자 토큰을 신뢰하지 않고 서버가 tenant_id 를 결정한다.
 const REQUIRED = ['company', 'contact_name', 'phone', 'email'];
@@ -90,6 +91,7 @@ export default async function (req) {
       lang,
       source: openForm || clean(body.utm_source, 100) || 'landing',
       ...(viewerInquiry ? { viewer_inquiry: viewerInquiry } : {}),
+      ...(viewer ? { drawing_parts: cleanDrawingParts(body.drawings) } : {}),
       referrer: clean(body.referrer, 500),
       utm_source: clean(body.utm_source, 100),
       utm_medium: clean(body.utm_medium, 100),

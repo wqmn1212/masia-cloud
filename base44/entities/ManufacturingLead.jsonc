@@ -177,6 +177,11 @@
       "additionalProperties": true,
       "description": "\uc2a4\ucf00\uce58 \uc2dc\uc548 \uccb4\ud5d8 \uacb0\uacfc: status(PENDING/READY/FAILED), variants[{label,style,url}], chosen, inquired_at"
     },
+    "drawing_parts": {
+      "type": "array",
+      "items": { "type": "object", "additionalProperties": true },
+      "description": "도면 뷰어가 잰 부품 수치 (file, name, size[3] mm, volume_cm3, material) — 가견적 계산용"
+    },
     "viewer_inquiry": {
       "type": "object",
       "additionalProperties": true,
