@@ -50,7 +50,9 @@ export default function ChatTab({ card, user, viewLang = 'KR' }) {
   }, [card.id, queryClient]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    // 대화 칸 안에서만 내린다 (카드 창까지 같이 밀리지 않게)
+    const box = bottomRef.current?.parentElement;
+    box?.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
   }, [messages]);
 
   const sendMutation = useMutation({
