@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -59,7 +59,7 @@ const CAT_LABEL = {
 
 // 탭 안의 묶음 제목 (구역으로 바로 갈 수 있게 id 를 단다)
 const Section = ({ id, title, children }) => (
-  <section id={id} className="scroll-mt-4 space-y-2">
+  <section id={id} className="scroll-mt-16 space-y-2">
     <h3 className="border-b pb-1 text-label font-semibold text-muted-foreground">{title}</h3>
     {children}
   </section>
@@ -72,12 +72,14 @@ export default function CardModal({ card: initialCard, open, onClose, initialTab
   const viewLang = lang === 'zh' ? 'CN' : 'KR';
   const [recordingBusy, setRecordingBusy] = useState(false);
   const [reorderOpen, setReorderOpen] = useState(false);
+  const scroller = useRef(null);
   const [activeTab, setActiveTab] = useState(() => resolveCardTab(initialTab).tab);
   const isStaff = ['master', 'service', 'sub'].includes(user?.account_tier);
+  const pickTab = (tab) => { setActiveTab(tab); scroller.current?.scrollTo({ top: 0 }); };
   // 'quality#qc-precheck' 처럼 탭과 그 안의 구역으로 간다 (예전 탭 이름도 받는다)
   const go = (value) => {
     const { tab, section } = resolveCardTab(value);
-    setActiveTab(tab);
+    pickTab(tab);
     if (section) setTimeout(() => document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
   };
   const openPrecheck = () => go('quality#qc-precheck');
@@ -93,13 +95,17 @@ export default function CardModal({ card: initialCard, open, onClose, initialTab
 
   return (
     <Dialog open={open} onOpenChange={value => { if (!value) onClose(); }}>
-      <DialogContent className="max-w-4xl w-[95vw] max-h-[92vh] overflow-y-auto p-4 sm:p-6">
-        <DialogHeader className="pb-0">
-          <div className="flex items-start gap-2 sm:gap-3 flex-wrap">
-            <DialogTitle className="text-title sm:text-title flex-1 min-w-0 pr-6">
+      {/* 휴대폰: 화면 전체를 쓰고 제목·닫기·탭은 위에 붙어 있다. 넓은 화면: 가운데 창 */}
+      <DialogContent
+        onOpenAutoFocus={(e) => { e.preventDefault(); e.currentTarget?.focus?.(); }}
+        className="touch-form flex h-[100dvh] max-h-[100dvh] w-full max-w-4xl flex-col gap-0 overflow-hidden border-0 p-0 outline-none sm:h-auto sm:max-h-[92vh] sm:w-[95vw] sm:border [&>button]:right-2 [&>button]:top-2 [&>button]:z-30 [&>button]:p-2.5"
+      >
+        <DialogHeader className="shrink-0 space-y-1.5 border-b px-4 py-3 pr-12 text-left sm:border-0 sm:pb-1 sm:pl-6 sm:pr-14 sm:pt-6">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
+            <DialogTitle className="line-clamp-2 min-w-0 flex-1 break-words text-title sm:line-clamp-none">
               {content(card, 'title')}
             </DialogTitle>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
 
               {card.target_machine_category && (
                 <Badge variant="outline" className="text-micro">{CAT_LABEL[card.target_machine_category]}</Badge>
@@ -110,24 +116,26 @@ export default function CardModal({ card: initialCard, open, onClose, initialTab
               )}
             </div>
           </div>
+        </DialogHeader>
+        <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8 sm:px-6">
           {card.reorder_of && (
             <p className="mt-1 text-caption text-muted-foreground">🔁 재주문 프로젝트 · <a className="text-primary underline-offset-2 hover:underline" href={`/task-board?card=${card.reorder_of}`}>원 프로젝트 보기 (이전 견적·검수 기록)</a></p>
           )}
           {(card.client_name || card.factory_name) && (
-            <p className="text-caption text-muted-foreground mt-1">
+            <p className="mt-2 break-words text-caption text-muted-foreground sm:mt-0">
               {card.client_name && `🏢 ${card.client_name}`}
               {card.client_name && card.factory_name && '  ·  '}
               {card.factory_name && `🏭 ${card.factory_name}`}
             </p>
           )}
-          <CardOwnerBar card={card} user={user} />
+          {/* 휴대폰에서는 '지금' 탭에서만 책임자·다음 할 일을 보여 견적·생산 내용이 바로 보이게 한다 */}
+          <div className={activeTab === 'now' ? '' : 'hidden sm:block'}><CardOwnerBar card={card} user={user} /></div>
           {card.client_id && <ClientApprovalBanner cardId={card.id} />}
-        </DialogHeader>
         <ReorderDialog open={reorderOpen} onOpenChange={setReorderOpen} card={card} />
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-4">
-          <TabsList className="grid w-full grid-cols-4 sm:grid-cols-7 h-auto gap-0.5">
-            {CARD_TABS.map((tb) => <TabsTrigger key={tb.key} value={tb.key} className="text-caption sm:text-body py-1.5">{lang === 'zh' ? tb.cn : tb.ko}</TabsTrigger>)}
+        <Tabs value={activeTab} onValueChange={pickTab} className="mt-2 sm:mt-4">
+          <TabsList className="sticky top-0 z-20 -mx-4 flex h-auto justify-between gap-0 rounded-none border-b bg-background px-2 py-1 sm:mx-0 sm:grid sm:grid-cols-7 sm:gap-0.5 sm:rounded-lg sm:border-0 sm:bg-muted sm:p-1">
+            {CARD_TABS.map((tb) => <TabsTrigger key={tb.key} value={tb.key} className="min-h-[40px] min-w-0 flex-auto px-1.5 py-1.5 text-label data-[state=active]:bg-primary/10 data-[state=active]:font-semibold data-[state=active]:text-primary data-[state=active]:shadow-none sm:min-h-0 sm:px-3 sm:text-body sm:data-[state=active]:bg-background sm:data-[state=active]:font-medium sm:data-[state=active]:text-foreground sm:data-[state=active]:shadow">{lang === 'zh' ? tb.cn : tb.ko}</TabsTrigger>)}
           </TabsList>
 
           {/* 지금: 단계·챙길 일 → 할 일 → 기본 정보 */}
@@ -143,8 +151,11 @@ export default function CardModal({ card: initialCard, open, onClose, initialTab
           {/* 견적: 사전 점검 요약 → 승인·발송 → 견적서·비교 → BOM */}
           <TabsContent value="quote" className="mt-4 space-y-5">
             <QCPrecheckSummary card={card} onOpen={openPrecheck} />
-            <QuotationPublishPanel card={card} />
-            <QuotationTab card={card} user={user} />
+            {/* 휴대폰에서는 견적서를 먼저, 넓은 화면에서는 승인·발송을 먼저 */}
+            <div className="flex flex-col gap-5">
+              <div className="order-2 min-w-0 sm:order-1"><QuotationPublishPanel card={card} /></div>
+              <div className="order-1 min-w-0 sm:order-2"><QuotationTab card={card} user={user} /></div>
+            </div>
             <Section id="card-bom" title="BOM"><BomTab card={card} /></Section>
             {isStaff && <Section id="card-mfg-report" title="BOM · 금형 · 사출 검토 보고서"><MfgReportPanel card={card} /></Section>}
           </TabsContent>
@@ -196,6 +207,7 @@ export default function CardModal({ card: initialCard, open, onClose, initialTab
             <FilesTab card={card} user={user} />
           </TabsContent>
         </Tabs>
+        </div>
       </DialogContent>
     </Dialog>
   );

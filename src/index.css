@@ -160,6 +160,16 @@
   .touch-roomy input[type='range'] { height: 32px; }
 }
 
+/* 휴대폰 입력창: 글자가 16px 보다 작으면 아이폰이 화면을 확대해 버린다. 누르는 칸도 40px 로 */
+@media (max-width: 639px) {
+  .touch-form input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  .touch-form select,
+  .touch-form textarea { font-size: 16px; }
+  .touch-form input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  .touch-form select,
+  .touch-form [role='combobox'] { min-height: 40px; }
+}
+
 /* 3D 작업대 무대 배경 (테마와 상관없이 같은 스튜디오 빛 — 바닥 매트가 이 색으로 녹아든다) */
 .stage-bg {
   background: radial-gradient(120% 80% at 50% 0%, #fbf7f0 0%, #eef0f3 45%, #dde3ea 100%);

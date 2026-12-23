@@ -64,11 +64,11 @@ export default function OverviewTab({ card, viewLang = 'KR', user, onOpenTab }) 
       <QCPrecheckSummary card={card} onOpen={() => onOpenTab?.('tasks')} />
 
       <div className="grid grid-cols-2 gap-3">
-      <div>
+      <div className="col-span-2 min-w-0 sm:col-span-1">
         <Label className="text-caption">업무 제목 *</Label>
         <BilingualField record={form} field="title" onChange={(key, value) => setForm(p => editBilingual(p, key, value))} />
       </div>
-      <div>
+      <div className="col-span-2 min-w-0 sm:col-span-1">
         <Label className="text-caption">장비 카테고리</Label>
         <CategorySelect
           value={form.target_machine_category}

@@ -26,6 +26,9 @@ function DraftNumber({ display, onValue, ...props }) {
   );
 }
 
+// 휴대폰에서는 칸 이름을 위에 붙이고, 넓은 화면에서는 표 머리글이 있으니 칸만 보인다
+const Cell = ({ label, wide, children }) => <div className={`min-w-0 space-y-0.5 sm:contents ${wide ? 'col-span-2' : ''}`}><span className="block text-micro text-muted-foreground sm:hidden">{label}</span>{children}</div>;
+
 export default function QuoteOptionsEditor({ options = [], onChange, usdToKrw = 0, usdToCny = 0, calc, form }) {
   const [bulkMargin, setBulkMargin] = useState('');
 
@@ -80,11 +83,11 @@ export default function QuoteOptionsEditor({ options = [], onChange, usdToKrw = 
         </div>
         <div className="flex items-center gap-1.5">
           <Input type="number" min="0" step="0.1" value={bulkMargin} onChange={(e) => setBulkMargin(e.target.value)}
-            placeholder="마진 %" className="h-6 text-micro w-16 px-2" />
-          <Button type="button" size="sm" variant="outline" className="h-6 text-micro px-2" onClick={applyBulkMargin}>
+            placeholder="마진 %" className="h-8 text-micro w-20 px-2 sm:h-6 sm:w-16" />
+          <Button type="button" size="sm" variant="outline" className="h-10 text-micro px-2 sm:h-6" onClick={applyBulkMargin}>
             전체 적용
           </Button>
-          <Button type="button" size="sm" variant="outline" className="h-6 text-micro gap-1 px-2" onClick={add}>
+          <Button type="button" size="sm" variant="outline" className="h-10 text-micro gap-1 px-2 sm:h-6" onClick={add}>
             <Plus className="w-3 h-3" />옵션 추가
           </Button>
         </div>
@@ -96,32 +99,32 @@ export default function QuoteOptionsEditor({ options = [], onChange, usdToKrw = 
         </p>
       ) : (
         <div className="space-y-1.5">
-          <div className="hidden sm:grid grid-cols-[1fr_1fr_44px_40px_88px_68px_64px_96px_80px_30px_20px] gap-1.5 px-1 text-micro text-muted-foreground font-medium">
+          <div className="hidden sm:grid grid-cols-[1fr_1fr_56px_36px_80px_68px_56px_92px_96px_30px_20px] gap-1.5 px-1 text-micro text-muted-foreground font-medium">
             <span>항목명</span><span>세부 사양</span><span>수량</span><span>단위</span><span>공급가 (단가)</span><span>통화</span><span title="공급가에 얹는 비율. 최종 단가를 고치면 자동으로 바뀝니다">마진 %</span><span title="고객에게 제시할 단가. 고치면 마진 %가 거꾸로 계산됩니다">최종 단가 ({CURRENCY_SYMBOL[cur] || cur})</span><span className="text-right">금액 ({cur})</span><span className="text-center" title="합계에 넣지 않고 견적서에 선택 사양으로 따로 표시">선택</span><span />
           </div>
           {options.map((o, i) => (
-            <div key={i} className={`grid grid-cols-2 sm:grid-cols-[1fr_1fr_44px_40px_88px_68px_64px_96px_80px_30px_20px] gap-1.5 items-center ${o.optional ? 'rounded-md bg-muted/50 opacity-80' : ''}`}>
-              <Input value={o.option_name || ''} onChange={(e) => update(i, 'option_name', e.target.value)} placeholder="옵션명" className="h-7 text-caption" title={o.option_name_cn ? `공장 원문: ${o.option_name_cn}` : undefined} />
-              <Input value={o.specification || ''} onChange={(e) => update(i, 'specification', e.target.value)} placeholder="사양" className="h-7 text-caption" title={o.specification || undefined} />
-              <Input type="number" min="0" value={o.quantity} onChange={(e) => update(i, 'quantity', e.target.value)} placeholder="수량" className={NUM} />
-              <Input value={o.unit_label || ''} onChange={(e) => update(i, 'unit_label', e.target.value)} placeholder="개" className="h-7 text-caption px-1.5" aria-label="단위" />
-              <Input type="number" min="0" step="0.00001" value={o.unit_price} onChange={(e) => update(i, 'unit_price', e.target.value)}
-                placeholder={o.currency === 'KRW' ? '₩' : o.currency === 'CNY' ? '¥' : '$'} className={NUM} />
-              <Select value={o.currency || 'CNY'} onValueChange={(v) => update(i, 'currency', v)}>
+            <div key={i} className={`grid grid-cols-2 sm:grid-cols-[1fr_1fr_56px_36px_80px_68px_56px_92px_96px_30px_20px] gap-2 rounded-lg border p-2.5 sm:gap-1.5 sm:rounded-md sm:border-0 sm:p-0 items-center ${o.optional ? 'bg-muted/50 opacity-80' : ''}`}>
+              <Cell label="항목명" wide><Input value={o.option_name || ''} onChange={(e) => update(i, 'option_name', e.target.value)} placeholder="옵션명" className="h-7 text-caption" title={o.option_name_cn ? `공장 원문: ${o.option_name_cn}` : undefined} /></Cell>
+              <Cell label="세부 사양" wide><Input value={o.specification || ''} onChange={(e) => update(i, 'specification', e.target.value)} placeholder="사양" className="h-7 text-caption" title={o.specification || undefined} /></Cell>
+              <Cell label="수량"><Input type="number" min="0" value={o.quantity} onChange={(e) => update(i, 'quantity', e.target.value)} placeholder="수량" className={NUM} /></Cell>
+              <Cell label="단위"><Input value={o.unit_label || ''} onChange={(e) => update(i, 'unit_label', e.target.value)} placeholder="개" className="h-7 text-caption px-1.5" aria-label="단위" /></Cell>
+              <Cell label="공급가 (단가)"><Input type="number" min="0" step="0.00001" value={o.unit_price} onChange={(e) => update(i, 'unit_price', e.target.value)}
+                placeholder={o.currency === 'KRW' ? '₩' : o.currency === 'CNY' ? '¥' : '$'} className={NUM} /></Cell>
+              <Cell label="통화"><Select value={o.currency || 'CNY'} onValueChange={(v) => update(i, 'currency', v)}>
                 <SelectTrigger className="h-7 text-caption px-2"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="USD" className="text-caption">$ USD</SelectItem>
                   <SelectItem value="CNY" className="text-caption">¥ CNY</SelectItem>
                   <SelectItem value="KRW" className="text-caption">₩ KRW</SelectItem>
                 </SelectContent>
-              </Select>
-              <DraftNumber step="0.1" display={formatPercent(o.margin_percent)} onValue={(v) => update(i, 'margin_percent', v)} placeholder="%" className={NUM} aria-label="마진 %" title={o.margin_percent !== '' && o.margin_percent != null ? `마진 ${o.margin_percent}%` : undefined} />
-              <DraftNumber min="0" step={10 ** -(CURRENCY_DIGITS[cur] ?? 2)} display={finalLine(o, i)?.unit_price ?? ''} onValue={(v) => setFinalUnit(i, v)}
-                disabled={!finalLine(o, i)} placeholder={rateOk(o) ? '최종 단가' : '환율 필요'} className={`${NUM} font-semibold`} aria-label="최종 단가" />
-              <span className={`text-caption font-semibold text-right pr-1 ${o.optional ? 'text-muted-foreground' : ''}`} title={`원가 ${fmtUSD(lineBaseUSD(o))}`}>{o.optional ? '선택 시 ' : ''}{showLine(o, i)}</span>
-              <label className="flex justify-center" title="선택 사양 (합계 미포함)"><input type="checkbox" checked={!!o.optional} onChange={(e) => update(i, 'optional', e.target.checked)} aria-label="선택 사양" /></label>
-              <button type="button" onClick={() => remove(i)} className="text-muted-foreground hover:text-destructive justify-self-center">
-                <Trash2 className="w-3.5 h-3.5" />
+              </Select></Cell>
+              <Cell label="마진 %"><DraftNumber step="0.1" display={formatPercent(o.margin_percent)} onValue={(v) => update(i, 'margin_percent', v)} placeholder="%" className={NUM} aria-label="마진 %" title={o.margin_percent !== '' && o.margin_percent != null ? `마진 ${o.margin_percent}%` : undefined} /></Cell>
+              <Cell label="최종 단가"><DraftNumber min="0" step={10 ** -(CURRENCY_DIGITS[cur] ?? 2)} display={finalLine(o, i)?.unit_price ?? ''} onValue={(v) => setFinalUnit(i, v)}
+                disabled={!finalLine(o, i)} placeholder={rateOk(o) ? '최종 단가' : '환율 필요'} className={`${NUM} font-semibold`} aria-label="최종 단가" /></Cell>
+              <span className={`col-span-2 border-t pt-2 text-caption font-semibold text-right tabular-nums pr-1 sm:col-span-1 sm:whitespace-nowrap sm:border-0 sm:pt-0 ${o.optional ? 'text-muted-foreground' : ''}`} title={`원가 ${fmtUSD(lineBaseUSD(o))}`}><span className="mr-2 font-normal text-muted-foreground sm:hidden">고객 금액</span>{o.optional ? '선택 시 ' : ''}{showLine(o, i)}</span>
+              <label className="flex min-h-[36px] items-center gap-2 text-caption sm:min-h-0 sm:justify-center" title="선택 사양 (합계 미포함)"><input type="checkbox" checked={!!o.optional} onChange={(e) => update(i, 'optional', e.target.checked)} aria-label="선택 사양" /><span className="sm:hidden">선택 사양</span></label>
+              <button type="button" onClick={() => remove(i)} aria-label="항목 삭제" className="flex min-h-[36px] items-center gap-1 justify-self-end text-caption text-muted-foreground hover:text-destructive sm:min-h-0 sm:justify-self-center">
+                <Trash2 className="w-3.5 h-3.5" /><span className="sm:hidden">항목 삭제</span>
               </button>
             </div>
           ))}
@@ -135,7 +138,7 @@ export default function QuoteOptionsEditor({ options = [], onChange, usdToKrw = 
               <span className="flex items-center gap-1" title="합계를 고치면 모든 품목에 같은 마진 %를 넣어 맞춥니다">
                 <span className="text-body font-bold text-primary">{CURRENCY_SYMBOL[cur] || ''}</span>
                 <DraftNumber min="0" step={10 ** -(CURRENCY_DIGITS[cur] ?? 2)} display={optionsClientTotal} onValue={setFinalTotal}
-                  className={`${NUM} w-32 !text-body font-bold text-primary text-right`} aria-label="합산 총액" />
+                  className={`${NUM} w-36 font-bold sm:w-32 sm:!text-body text-primary text-right`} aria-label="합산 총액" />
               </span>
             ) : (
               <span className="text-body font-bold text-primary">{optionsClientTotal != null ? formatMoney(optionsClientTotal, cur) : fmtUSD(clientTotalUSD)}</span>

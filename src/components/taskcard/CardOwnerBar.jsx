@@ -41,7 +41,7 @@ export default function CardOwnerBar({ card, user }) {
       </div>
       <div className="flex gap-2">
         <Input value={next} onChange={(e) => setNext(e.target.value)} onBlur={() => next !== (card.next_action || '') && save({ next_action: next })} placeholder={tr('다음 할 일')} className="h-8 text-caption flex-1" />
-        <Input type="date" value={due} onChange={(e) => { setDue(e.target.value); save({ next_action_due: e.target.value || null }); }} className={`h-8 text-caption w-36 ${overdue ? 'text-destructive' : ''}`} />
+        <Input type="date" value={due} onChange={(e) => { setDue(e.target.value); save({ next_action_due: e.target.value || null }); }} className={`h-8 text-caption w-40 shrink-0 px-2 sm:w-36 ${overdue ? 'text-destructive' : ''}`} />
       </div>
     </div>
   );

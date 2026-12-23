@@ -20,20 +20,20 @@ function QuoteRow({ q, cardId, canAccept, busy, onDownload, onAccept }) {
   return (
     <div className="space-y-2 rounded-lg border px-4 py-3">
       <div className="flex flex-wrap items-center gap-3">
-        <FileText className="h-4 w-4 flex-shrink-0 text-primary" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-body font-medium">{q.quote_title}</p>
+        <FileText className="hidden h-4 w-4 flex-shrink-0 text-primary sm:block" />
+        <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
+          <p className="break-words text-body font-medium">{q.quote_title}</p>
           <p className="mt-0.5 text-caption text-muted-foreground">
             {q.published_at ? format(new Date(q.published_at), 'yyyy.MM.dd') : ''} · {q.final_currency}
             {q.model_name ? ` · ${q.model_name}` : ''}
           </p>
         </div>
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => onDownload(q)} className="gap-1.5">
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => onDownload(q)} className="h-10 flex-1 gap-1.5 sm:h-8 sm:flex-none">
           {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
           PDF
         </Button>
         {canAccept && !gate.pending && gate.canDecide && (
-          <Button size="sm" className="gap-1.5" onClick={() => onAccept(q, gate.viaApproval)}><ThumbsUp className="h-3.5 w-3.5" />이 견적으로 진행</Button>
+          <Button size="sm" className="h-10 flex-1 gap-1.5 sm:h-8 sm:flex-none" onClick={() => onAccept(q, gate.viaApproval)}><ThumbsUp className="h-3.5 w-3.5" />이 견적으로 진행</Button>
         )}
       </div>
       {q.accepted_at && (

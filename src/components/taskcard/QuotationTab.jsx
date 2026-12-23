@@ -3,14 +3,12 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { uploadPrivate, openStoredFile, storedFileUrl } from '@/lib/storedFile';
 import { Button } from '@/components/ui/button';
-import { Link } from 'react-router-dom';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/components/ui/use-toast';
-import { Plus, FileText, Trash2, ExternalLink, Pencil, Download, X, Copy } from 'lucide-react';
+import { Plus, FileText, X } from 'lucide-react';
 import saveQuotationWithHistory from '@/lib/saveQuotationWithHistory';
 import duplicateQuotation from '@/lib/duplicateQuotation';
 import DropZone from '@/components/ui/drop-zone';
@@ -24,10 +22,10 @@ import { INCOTERMS_2020, LEGACY_INCOTERMS } from '@/lib/incoterms';
 import LogisticsEstimator from '@/components/quotation/LogisticsEstimator';
 import LogisticsSeparateFields from '@/components/quotation/LogisticsSeparateFields';
 import { calcCbm } from '@/lib/landedCost';
-import QuotationHistoryButton from '@/components/quotation/QuotationHistoryButton';
+import QuoteCardItem from '@/components/taskcard/QuoteCardItem';
 import ManualExchangeRates from '@/components/quotation/ManualExchangeRates';
 import CurrencyPanel from '@/components/quotation/CurrencyPanel';
-import { calculateQuote, fromUSD, isUsdQuote, formatMoney } from '@/components/quotation/quoteCurrency';
+import { calculateQuote, fromUSD, formatMoney } from '@/components/quotation/quoteCurrency';
 import ManualTotalField from '@/components/quotation/ManualTotalField';
 import { findDailyQuotationRates, getKstDate } from '@/lib/quotationRates';
 import QuoteComparisonPanel from '@/components/taskcard/quotecompare/QuoteComparisonPanel';
@@ -105,6 +103,9 @@ export default function QuotationTab({ card, user, autoOpen = false, initialFile
   const [editingQuote, setEditingQuote] = useState(null);
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const formRef = useRef(null);
+  // 아래쪽 견적에서 '수정'을 눌러도 입력창이 바로 보이게
+  useEffect(() => { if (editingId) formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, [editingId]);
   const canEditIssuer = ['master', 'service', 'sub'].includes(user?.account_tier);
 
   const { data: quotations = [], isLoading } = useQuery({
@@ -435,17 +436,17 @@ export default function QuotationTab({ card, user, autoOpen = false, initialFile
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <p className="text-caption text-muted-foreground">이 카드에 연결된 견적서 — 등록 즉시 견적관리 페이지와 동기화됩니다</p>
-        <Button size="sm" className="h-7 text-caption gap-1" onClick={() => { if (showForm) { resetForm(); } else { setShowForm(true); } }}>
+    <div className="touch-form flex min-w-0 flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0"><h3 className="text-body font-semibold">견적서{quotations.length > 0 && ` ${quotations.length}건`}</h3><p className="hidden text-caption text-muted-foreground sm:block">이 카드에 연결된 견적서 — 등록 즉시 견적관리 페이지와 동기화됩니다</p></div>
+        <Button size="sm" className="h-9 shrink-0 text-caption gap-1 sm:h-7" onClick={() => { if (showForm) { resetForm(); } else { setShowForm(true); } }}>
           <Plus className="w-3 h-3" />{editingId ? '수정 중' : '견적 추가'}
         </Button>
       </div>
 
       {/* 견적 추가 폼 */}
       {showForm && (
-        <form onSubmit={handleSubmit} className="border rounded-xl p-4 space-y-3 bg-muted/20">
+        <form ref={formRef} onSubmit={handleSubmit} className="scroll-mt-14 border rounded-xl p-3 sm:p-4 space-y-3 bg-muted/20">
           <p className="text-caption font-semibold">{editingId ? '견적 수정' : '신규 견적 등록'}</p>
           {editingId && updateMutation.isError && <p role="alert" className="text-caption text-destructive">{updateMutation.error?.response?.data?.error || '수정 저장에 실패했습니다. 다시 시도해주세요.'}</p>}
 
@@ -470,7 +471,7 @@ export default function QuotationTab({ card, user, autoOpen = false, initialFile
             <Input value={form.quote_title} onChange={e => setForm(f => ({ ...f, quote_title: e.target.value }))} placeholder="예: 드립백 포장기 공급 견적" className="h-8 text-caption" />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label className="text-caption">제품명</Label>
               <Input value={form.product_name} onChange={e => setForm(f => ({ ...f, product_name: e.target.value }))} placeholder="예: 드립백 포장기" className="h-8 text-caption" />
@@ -519,7 +520,7 @@ export default function QuotationTab({ card, user, autoOpen = false, initialFile
             </Select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label className="text-caption">공장명 *</Label>
               <Input value={form.factory_name} onChange={e => setForm(f => ({ ...f, factory_name: e.target.value }))} placeholder="공장명" required className="h-8 text-caption" />
@@ -554,7 +555,7 @@ export default function QuotationTab({ card, user, autoOpen = false, initialFile
             compact
           />
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label className="text-caption">공장 원가 {optionsTotalUSD > 0 && <span className="text-micro text-primary font-semibold">(옵션 합산 자동 반영)</span>}</Label>
               {optionsTotalUSD > 0 ? (
@@ -619,7 +620,7 @@ export default function QuotationTab({ card, user, autoOpen = false, initialFile
             }}
           />
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label className="text-caption">이지스 수수료 유형</Label>
               <Select value={form.masir_fee_type} onValueChange={v => setForm(f => ({ ...f, masir_fee_type: v }))}>
@@ -638,7 +639,7 @@ export default function QuotationTab({ card, user, autoOpen = false, initialFile
 
           <QuoteTermsFields form={form} setForm={setForm} />
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label className="text-caption">제품 사진 (PDF에 표시)</Label>
               <div className="flex items-center gap-2 mt-1">
@@ -668,7 +669,7 @@ export default function QuotationTab({ card, user, autoOpen = false, initialFile
           {(baseUSD > 0 || feeUSD > 0 || optionsMarginUSD > 0) && (
             <div className="rounded-xl border bg-muted/30 p-3 space-y-2">
               <p className="text-micro font-semibold text-muted-foreground uppercase tracking-wide">고객 제안가 자동 계산 (USD 거래 기준)</p>
-              <div className="grid grid-cols-4 gap-2 text-caption">
+              <div className="grid grid-cols-2 gap-2 text-caption sm:grid-cols-4">
                 <div className="text-center"><p className="text-muted-foreground text-micro">원가 + 물류</p><p className="font-semibold">${baseUSD.toLocaleString(undefined, { maximumFractionDigits: 2 })}</p></div>
                 <div className="text-center"><p className="text-muted-foreground text-micro">항목별 마진</p><p className="font-semibold text-accent">${optionsMarginUSD.toLocaleString(undefined, { maximumFractionDigits: 2 })}</p></div>
                 <div className="text-center"><p className="text-muted-foreground text-micro">수수료</p><p className="font-semibold text-accent">${feeUSD.toLocaleString(undefined, { maximumFractionDigits: 2 })}</p></div>
@@ -680,14 +681,14 @@ export default function QuotationTab({ card, user, autoOpen = false, initialFile
           )}
           {formError && <p role="alert" className="text-caption text-destructive">{formError}</p>}
 
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" size="sm" className="h-7 text-caption" onClick={resetForm}>취소</Button>
-            <Button type="submit" size="sm" className="h-7 text-caption" disabled={createMutation.isPending || updateMutation.isPending}>{editingId ? '수정 저장' : '등록'}</Button>
+          <div className="sticky -bottom-8 z-10 -mx-3 -mb-3 flex justify-end gap-2 rounded-b-xl border-t bg-background p-3 sm:static sm:m-0 sm:border-0 sm:bg-transparent sm:p-0">
+            <Button type="button" variant="outline" size="sm" className="h-10 flex-1 text-caption sm:h-7 sm:flex-none" onClick={resetForm}>취소</Button>
+            <Button type="submit" size="sm" className="h-10 flex-1 text-caption sm:h-7 sm:flex-none" disabled={createMutation.isPending || updateMutation.isPending}>{editingId ? '수정 저장' : '등록'}</Button>
           </div>
         </form>
       )}
 
-      {canEditIssuer && <QuoteComparisonPanel card={card} user={user} />}
+      {canEditIssuer && <div className="order-last min-w-0 empty:hidden sm:order-none"><QuoteComparisonPanel card={card} user={user} /></div>}
 
       {/* 견적 리스트 */}
       {isLoading ? (
@@ -699,90 +700,20 @@ export default function QuotationTab({ card, user, autoOpen = false, initialFile
         </div>
       ) : (
         <div className="space-y-2">
-          {quotations.map(q => {
-            const st = STATUS_META[q.status] || STATUS_META.DRAFT;
-            return (
-              <div key={q.id} className="border rounded-xl p-3 space-y-2 hover:bg-muted/20 transition-colors">
-                {q.client_accepted_at && (
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-primary/10 px-2.5 py-1.5 text-caption">
-                    <b className="text-primary">고객이 이 견적으로 진행 요청</b>
-                    <span className="text-muted-foreground">{q.client_accepted_by_name} · {new Date(q.client_accepted_at).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' })}{q.client_accept_note ? ` · ${q.client_accept_note}` : ''}</span>
-                    <span className="ml-auto flex gap-1.5">
-                      {q.status !== 'ACCEPTED' && <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-micro" disabled={updateStatusMutation.isPending} onClick={() => updateStatusMutation.mutate({ quote: q, status: 'ACCEPTED' })}>수주 완료로 바꾸기</Button>}
-                      <Button asChild size="sm" className="h-6 px-2 text-micro"><Link to={`/contracts?quotation=${q.id}`}>계약서 만들기</Link></Button>
-                    </span>
-                  </div>
-                )}
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <FileText className="w-4 h-4 text-muted-foreground" />
-                    <span className="text-body font-medium">{q.quote_title || q.factory_name}</span>
-                    {q.product_name && <span className="text-micro text-muted-foreground">{q.product_name}{q.model_name ? ` · ${q.model_name}` : ''}</span>}
-                    {q.incoterms && <Badge variant="outline" className="text-micro h-4 px-1">{q.incoterms.replace('_', ' ')}</Badge>}
-                    {q.factory_request_id && <Badge variant="outline" className="text-micro h-4 px-1 border-primary/40 text-primary">공장 업로드</Badge>}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Select value={q.status} onValueChange={v => updateStatusMutation.mutate({ quote: q, status: v })}>
-                      <SelectTrigger className={`h-6 text-micro border-0 px-2 ${st.color} w-auto min-w-[80px]`}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {/* 승인됨·발송됨은 위 '견적 승인 · 고객 발송'에서 팀 관리자가 처리한다 */}
-                        {Object.entries(STATUS_META).filter(([k]) => user?.account_tier !== 'sub' || !['APPROVED', 'SENT'].includes(k) || k === q.status).map(([k, v]) => (
-                          <SelectItem key={k} value={k} className="text-caption">{v.label}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <button
-                      onClick={() => generateQuotationPDF(q)}
-                      className="text-muted-foreground hover:text-primary p-1"
-                      title="공식 견적서 PDF 다운로드"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                    </button>
-                    {canEditIssuer && <QuotationHistoryButton quotation={q} />}
-                    <button onClick={() => duplicateMutation.mutate(q)} disabled={duplicateMutation.isPending} className="text-muted-foreground hover:text-primary p-1 disabled:opacity-40" title="견적서 복사">
-                      <Copy className="w-3.5 h-3.5" />
-                    </button>
-                    <button onClick={() => handleEdit(q)} className="text-muted-foreground hover:text-primary p-1" title="수정">
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                    <button onClick={() => deleteMutation.mutate(q.id)} className="text-muted-foreground hover:text-destructive p-1" title="삭제">
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap gap-3 text-micro text-muted-foreground">
-                    {q.options_total_usd > 0 && (
-                      <span>옵션 합계: <strong className="text-primary">${q.options_total_usd.toLocaleString()}</strong>
-                      {q.exchange_rate_usd > 0 && <span className="opacity-70"> (≈₩{Math.round(q.options_total_usd * q.exchange_rate_usd).toLocaleString()})</span>}</span>
-                    )}
-                    {q.factory_total_cost > 0 && <span>원가: <strong className="text-foreground">¥{q.factory_total_cost?.toLocaleString()}</strong></span>}
-                    {q.logistics_cost > 0 && <span>물류비{q.logistics_separate ? ' (별도)' : ''}: <strong className="text-foreground">{q.logistics_separate && q.logistics_total ? formatMoney(q.logistics_total, q.logistics_cost_currency || 'CNY') : `¥${q.logistics_cost?.toLocaleString()}`}</strong>{q.logistics_separate && (q.logistics_origin || q.logistics_destination) ? ` · ${[q.logistics_origin, q.logistics_destination].filter(Boolean).join(' → ')}` : ''}</span>}
-                    {q.masir_fee_amount_cny > 0 && <span>수수료: <strong className="text-accent">¥{q.masir_fee_amount_cny?.toLocaleString()} {q.masir_fee_type === 'PERCENT' ? `(${q.masir_fee_value}%)` : '(고정)'}</strong></span>}
-                  </div>
-                  {q.manual_total > 0 && (
-                    <p className="text-micro"><span className="rounded bg-chart-3/15 text-chart-3 px-1.5 py-0.5 font-semibold">수동 수정</span> <span className="text-muted-foreground">자동 {formatMoney(q.auto_total, q.final_currency)} → {formatMoney(q.final_total, q.final_currency)} · {q.manual_reason}</span></p>
-                  )}
-                  {q.rounding_version === 2 && q.final_total != null
-                    ? <CurrencyPanel total={q.final_total} currency={q.final_currency || 'USD'} usdToCny={q.exchange_rate_usd_cny} usdToKrw={q.exchange_rate_usd} />
-                    : q.final_client_price > 0 && (isUsdQuote(q)
-                    ? <CurrencyPanel usd={q.final_client_price} usdToCny={q.exchange_rate_usd_cny} usdToKrw={q.exchange_rate_usd} selected={q.final_currency} />
-                    : <CurrencyPanel legacyCny={q.final_client_price} usdToKrw={q.exchange_rate_usd} legacyCnyToKrw={q.exchange_rate_krw} />
-                  )}
-                </div>
-                {q.factory_request_id && q.status === 'DRAFT' && (
-                  <p className="text-micro text-muted-foreground">공장이 업로드 링크로 올린 견적서를 읽어 만든 초안입니다 (공장 원가 그대로). 수정에서 마진·수수료·환율을 확인하고 저장한 뒤 위에서 검토를 요청하세요.{/읽기 확인:/.test(q.internal_notes || '') ? ' 내부 메모에 읽기 확인 항목이 있습니다.' : ''}</p>
-                )}
-                {q.raw_file_url && (
-                  <button type="button" onClick={() => openStoredFile(q.raw_file_url).catch((e) => toast({ title: '파일을 열지 못했습니다', description: e.message, variant: 'destructive' }))} className="flex items-center gap-1 text-micro text-primary hover:underline">
-                    <ExternalLink className="w-3 h-3" />원본 파일 보기
-                  </button>
-                )}
-              </div>
-            );
-          })}
+          {quotations.map((q) => (
+            <QuoteCardItem
+              key={q.id} q={q} statusMeta={STATUS_META} canSeeHistory={canEditIssuer}
+              // 승인됨·발송됨은 '견적 승인 · 고객 발송'에서 팀 관리자가 처리한다
+              statusOptions={(x) => Object.entries(STATUS_META).filter(([k]) => user?.account_tier !== 'sub' || !['APPROVED', 'SENT'].includes(k) || k === x.status)}
+              busy={{ status: updateStatusMutation.isPending, duplicate: duplicateMutation.isPending }}
+              onStatus={(status) => updateStatusMutation.mutate({ quote: q, status })}
+              onPdf={() => generateQuotationPDF(q)}
+              onEdit={() => handleEdit(q)}
+              onDuplicate={() => duplicateMutation.mutate(q)}
+              onDelete={() => deleteMutation.mutate(q.id)}
+              onOpenFile={() => openStoredFile(q.raw_file_url).catch((e) => toast({ title: '파일을 열지 못했습니다', description: e.message, variant: 'destructive' }))}
+            />
+          ))}
         </div>
       )}
     </div>

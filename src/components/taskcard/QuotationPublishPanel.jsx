@@ -35,7 +35,7 @@ export default function QuotationPublishPanel({ card }) {
   if (quotations.length === 0) return null;
 
   return (
-    <section className="mb-4 space-y-2 rounded-xl border p-3">
+    <section className="space-y-2 rounded-xl border p-3">
       <div className="flex items-center gap-2">
         <Send className="h-4 w-4 text-primary" />
         <h3 className="text-body font-semibold">견적 승인 · 고객 발송</h3>
@@ -51,7 +51,7 @@ export default function QuotationPublishPanel({ card }) {
           <div key={q.id} className="space-y-1 rounded-lg bg-muted/30 px-3 py-2">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-caption font-medium">{q.quote_title || q.product_name || '견적서'}</p>
+                <p className="break-words text-caption font-medium">{q.quote_title || q.product_name || '견적서'}</p>
                 <p className="text-micro text-muted-foreground">
                   {published
                     ? `고객에게 보냄 ${ymd(q.client_published_at)}${q.approved_by_name ? ` · 승인 ${q.approved_by_name}` : ''}${q.client_accepted_at ? ' · 고객 진행 요청' : ''}`

@@ -276,8 +276,8 @@ export default function TaskItemsTab({ card, viewLang = 'KR' }) {
           </div>
         </div>
       ) : (
-        <div className="flex gap-2">
-          <Button variant="outline" className="flex-1 gap-2" onClick={() => setShowForm(true)}>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button variant="outline" className="gap-2 sm:flex-1" onClick={() => setShowForm(true)}>
             <Plus className="w-4 h-4" /> 세부 업무 추가
           </Button>
           <Button variant="outline" className="gap-2" onClick={syncGoogle} disabled={syncing} title="할일은 저장할 때마다 자동으로 Google Tasks에 반영됩니다. 이 버튼은 Google에서 체크한 완료를 가져오고 빠진 항목을 채웁니다.">
