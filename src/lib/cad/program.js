@@ -11,14 +11,15 @@
 //              cuts?: [노드] }],                                          // 구멍·홈(버튼·단자·통풍구): 나누고 속을 비운 뒤에 깎는다
 // 순서: 겉모양 → 나누기 → 속 비우기 → 구멍. 구멍을 먼저 내면 OpenCascade 의 속 비우기(shell)가 자주 실패한다.
 // }
-// 노드 op: box · cylinder · cone · sphere · extrude · revolve · loft · union · cut · intersect · fillet · chamfer · move · rotate · mirror · array · polar · bracket(굽힌 판, bracket.js)
+// 노드 op: box · cylinder · cone · sphere · extrude · revolve · loft · union · cut · intersect · fillet · chamfer · move · rotate · mirror · array · polar · bracket(굽힌 판, bracket.js) · gear · rack(gear.js)
 // 값 자리는 숫자 또는 식 문자열 ("width/2 - wall").
 import { evalExpr, exprNames } from './expr.js';
 import { boss, pin, screwThrough } from './geom.js';
 import { buildStdParts } from './stdParts.js';
 import { BRACKET_KINDS, bracketMissing, bracketSpec, makeBracket } from './bracket.js';
+import { gearMissing, gearSpec, makeGear, makeRack, rackSpec } from './gear.js';
 
-export const PROGRAM_OPS = ['box', 'cylinder', 'cone', 'sphere', 'extrude', 'revolve', 'loft', 'union', 'cut', 'intersect', 'fillet', 'chamfer', 'move', 'rotate', 'mirror', 'array', 'polar', 'bracket'];
+export const PROGRAM_OPS = ['box', 'cylinder', 'cone', 'sphere', 'extrude', 'revolve', 'loft', 'union', 'cut', 'intersect', 'fillet', 'chamfer', 'move', 'rotate', 'mirror', 'array', 'polar', 'bracket', 'gear', 'rack'];
 const PROFILE_SHAPES = ['rrect', 'circle', 'ellipse', 'polygon', 'slot'];
 const EDGE_SETS = ['all', 'top', 'bottom', 'vertical'];
 const MAX_NODES = 240;
@@ -69,6 +70,10 @@ export function cleanProgram(raw) {
       if (!BRACKET_KINDS.includes(n.kind)) errors.push(`${where}: 브래킷 종류를 모릅니다 (${n.kind})`);
       const missing = bracketMissing(n);
       if (missing.length) errors.push(`${where}: 브래킷 치수가 빠졌습니다 (${missing.join(', ')})`);
+    }
+    if (n.op === 'gear' || n.op === 'rack') {
+      const missing = gearMissing(n);
+      if (missing.length) errors.push(`${where}: ${n.op === 'gear' ? '기어' : '랙'} 치수가 빠졌습니다 (${missing.join(', ')})`);
     }
     if (n.op === 'revolve' && (!Array.isArray(n.points) || n.points.length < 3)) errors.push(`${where}: revolve 단면 점이 3개 이상 있어야 합니다`);
     kids.forEach((c, i) => check(c, depth + 1, `${where}.${n.op}[${i}]`));
@@ -256,8 +261,20 @@ function makeNode(R, n, v, notes, depth = 0) {
       notes.push(...spec.warnings);
       return makeBracket(R, spec).translate(at);
     }
+    case 'gear':
+    case 'rack': {
+      const spec = n.op === 'gear' ? gearSpec(n, v) : rackSpec(n, v);
+      notes.push(...spec.info, ...spec.warnings);
+      return (n.op === 'gear' ? makeGear : makeRack)(R, spec).translate(at);
+    }
     default: throw new Error(`모르는 도형: ${n.op}`);
   }
+}
+
+// 도형 안에서 정해진 종류의 노드를 모두 찾는다
+function findOps(n, ops) {
+  if (!n || typeof n !== 'object') return [];
+  return [...(ops.includes(n.op) ? [n] : []), ...Object.values(n).flatMap((x) => findOps(x, ops))];
 }
 
 // 늘어놓는 수: 한도를 넘으면 알린다 (알리지 않고 줄이면 없는 구멍·이가 있는 줄 안다)
@@ -293,12 +310,22 @@ function hollowOut(R, shape, wall, openZ, name, notes, inner = null) {
 export function buildProgram(R, program, rawParams) {
   const notes = [];
   const params = cleanProgramParams(program, rawParams);
+  // 치수 칸에 범위 밖 값을 넣으면 잘라서 만든다 — 칸의 숫자와 모양이 다르다는 것을 알린다
+  for (const q of program.params) {
+    const n = rawParams?.[q.key];
+    if (isNum(n) && Math.abs(n - params[q.key]) > 1e-9) notes.push(`${q.label} ${round(n)} 은(는) 범위(${q.min}~${q.max})를 벗어나 ${params[q.key]} 으로 만들었습니다.`);
+  }
   const v = (x) => evalExpr(x, params);
   const out = [];
   for (const p of program.parts) {
     let shape;
     try { shape = makeNode(R, p.shape, v, notes); } catch (e) { throw new Error(`${p.name}: ${e?.message || '솔리드 연산이 실패했습니다'}`); }
     if (!shape) throw new Error(`${p.name}: 형상이 비었습니다`);
+    if (p.mold) {
+      const toothed = findOps(p.shape, ['gear', 'rack']);
+      if (toothed.length) notes.push("플라스틱 기어·랙의 이는 맞물려야 해서 빼기 구배를 넣지 않았습니다. 금형 점검의 '구배' 항목은 금형 업체와 정하세요.");
+      if (toothed.some((n) => n.op === 'gear' && Math.abs(v(n.helix ?? 0)) > 0.01)) notes.push("헬리컬 기어는 보통 금형에서 돌려서 뺍니다. 금형 점검의 '언더컷' 슬라이드 수는 참고만 하세요.");
+    }
     const wall = p.hollow ? Math.max(0.6, v(p.hollow.wall)) : 0;
     let inner = null;
     if (p.hollow?.inner) { try { inner = makeNode(R, p.hollow.inner, v, []); } catch { inner = null; } }

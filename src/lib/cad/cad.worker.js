@@ -21,7 +21,7 @@ function init() {
   return ready;
 }
 
-const DENSITY = { ...Object.fromEntries(Object.entries(MATERIALS).map(([k, m]) => [m.label, m.density])), 강철: 7.85, 황동: 8.5, 네오디뮴: 7.5, 전지: 2.6, 부품: 1.5, 'PC 확산': 1.2, 'PC 유백': 1.2, '아연 다이캐스트': 6.6, 강판: 7.85, 스테인리스: 7.9, 알루미늄: 2.7, '알루미늄 1.5T×2': 2.7, MCPCB: 2.2, 'FR-4 1.6T': 1.85 };
+const DENSITY = { ...Object.fromEntries(Object.entries(MATERIALS).map(([k, m]) => [m.label, m.density])), 강철: 7.85, 황동: 8.5, 네오디뮴: 7.5, 전지: 2.6, 부품: 1.5, 'PC 확산': 1.2, 'PC 유백': 1.2, '아연 다이캐스트': 6.6, 강판: 7.85, 스테인리스: 7.9, 알루미늄: 2.7, POM: 1.41, 나일론: 1.14, '알루미늄 1.5T×2': 2.7, MCPCB: 2.2, 'FR-4 1.6T': 1.85 };
 
 function meshOf(shape, tolerance, angular) { // angular: 라디안
   const m = shape.mesh({ tolerance, angularTolerance: angular });
