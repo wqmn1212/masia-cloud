@@ -102,6 +102,17 @@ export default function CadViewer({ parts, motion, tilt = 0, explode = 0, sectio
         g.drawImage(src, 0, 0, out.width, out.height);
         return out.toDataURL('image/png');
       },
+      // 정해진 방향에서 전체가 보이게 카메라를 옮긴다 (iso · front · top · right)
+      view: (name) => {
+        const c = ctx.current;
+        if (!c?.box || c.box.isEmpty()) return;
+        const center = c.box.getCenter(new THREE.Vector3()), r = c.box.getSize(new THREE.Vector3()).length();
+        const dir = { front: [0, -1, 0], top: [0, -0.001, 1], right: [1, 0, 0] }[name] || [0.75, -1.35, 0.7];
+        const fit = Math.min(1, c.camera.aspect); // 세로로 긴 화면에서는 더 멀리서 본다
+        c.controls.target.copy(center);
+        c.camera.position.copy(center).add(new THREE.Vector3(...dir).normalize().multiplyScalar((r * 1.7) / fit));
+        c.controls.update();
+      },
     };
     return () => { apiRef.current = null; };
   }, [apiRef]);

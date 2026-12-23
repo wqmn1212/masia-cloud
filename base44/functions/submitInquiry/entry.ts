@@ -4,7 +4,8 @@ import { applyIntake } from '../../shared/intakeServer.ts';
 import { uploadPrivateAttachments, linkCardAttachments } from '../../shared/privateAttachments.ts';
 import { emailLayout, p, facts, esc, heading, textToHtml, button } from '../../shared/emailLayout.ts';
 import { inquiryReceivedEmail } from '../../shared/inquiryEmail.ts';
-import { allowPublicMail } from '../../shared/publicMailGuard.ts';
+import { allowPublicMail, clientIp } from '../../shared/publicMailGuard.ts';
+import { VIEWER_CONSENT, VIEWER_PER_DAY, VIEWER_SOURCE, checkViewerInquiry, drawingText, retentionUntil, viewerIpHash, viewerLimited } from '../../shared/viewerInquiry.ts';
 
 // 랜딩 페이지 공개 문의 접수 — 비로그인 호출. 사용자 토큰을 신뢰하지 않고 서버가 tenant_id 를 결정한다.
 const REQUIRED = ['company', 'contact_name', 'phone', 'email'];
@@ -27,6 +28,11 @@ export default async function (req) {
       return Response.json({ error: 'invalid email' }, { status: 400 });
     }
 
+    // 공개 도면 뷰어 문의: 수량·동의가 필수이고 하루 접수 제한을 더 본다. 홈페이지 문의 양식은 예전 그대로다
+    const viewer = body.form === VIEWER_SOURCE;
+    const bad = viewer ? checkViewerInquiry(body) : null;
+    if (bad) return Response.json(bad, { status: 400 });
+
     const svc = base44.asServiceRole;
 
     // 본사 테넌트 결정 (is_hq 우선, 없으면 가장 먼저 생성된 팀)
@@ -38,6 +44,14 @@ export default async function (req) {
     const recent = await svc.entities.ManufacturingLead.filter({ email }, '-created_date', 1);
     if (recent[0] && Date.now() - new Date(recent[0].created_date).getTime() < RATE_LIMIT_MS) {
       return Response.json({ error: 'too many requests' }, { status: 429 });
+    }
+
+    let viewerInquiry = null;
+    if (viewer) {
+      const ipHash = await viewerIpHash(clientIp(req));
+      const latest = await svc.entities.ManufacturingLead.filter({ source: VIEWER_SOURCE }, '-created_date', VIEWER_PER_DAY);
+      if (viewerLimited(latest, ipHash)) return Response.json({ error: 'too many requests', code: 'limit_day' }, { status: 429 });
+      viewerInquiry = { ip_hash: ipHash, consent_text: VIEWER_CONSENT, consent_at: new Date().toISOString(), retention_until: retentionUntil() };
     }
 
     // 첨부는 비공개 스토리지에 저장하며 실패 시 문의자에게 즉시 알린다.
@@ -69,10 +83,11 @@ export default async function (req) {
       categories,
       quantity: clean(body.quantity, 200),
       target_price: clean(body.target_price, 200),
-      detail: clean(body.detail, 5000),
+      detail: [clean(body.detail, 5000), viewer ? drawingText(body.drawings, body.omitted_files) : ''].filter(Boolean).join('\n\n'),
       attachments,
       lang,
-      source: clean(body.utm_source, 100) || 'landing',
+      source: viewer ? VIEWER_SOURCE : clean(body.utm_source, 100) || 'landing',
+      ...(viewerInquiry ? { viewer_inquiry: viewerInquiry } : {}),
       referrer: clean(body.referrer, 500),
       utm_source: clean(body.utm_source, 100),
       utm_medium: clean(body.utm_medium, 100),
@@ -88,7 +103,7 @@ export default async function (req) {
     // 문의 접수 즉시 본사 팀 TaskCard 자동 생성 (고객 공개는 팀 발급 후 수동 토글)
     const card = await svc.entities.TaskCard.create({
       tenant_id: tenant.id,
-      title: `[${isEnt ? '엔터프라이즈' : inquiryType === 'monthly' ? '제조팀 구독 상담' : inquiryType === 'sourcing' ? '단건 상품' : '턴키 문의'}] ${lead.company} · ${categories[0] || '미분류'}`,
+      title: `[${viewer ? '도면 뷰어' : isEnt ? '엔터프라이즈' : inquiryType === 'monthly' ? '제조팀 구독 상담' : inquiryType === 'sourcing' ? '단건 상품' : '턴키 문의'}] ${lead.company} · ${categories[0] || '미분류'}`,
       status: 'TODO',
       priority: isEnt ? 'HIGH' : 'MEDIUM',
       source: 'landing_lead',
@@ -97,7 +112,7 @@ export default async function (req) {
       client_visible: false,
       hq_requirements: [
         ...entHeader,
-        `문의 유형: ${typeLabel}`,
+        `문의 유형: ${typeLabel}${viewer ? ' (도면 뷰어에서 접수)' : ''}`,
         `담당자: ${lead.contact_name} · ${lead.phone} · ${lead.email}`,
         `카테고리: ${categories.join(', ') || '-'}`,
         `수량: ${lead.quantity || '-'} / 희망 단가: ${lead.target_price || '-'}`,
@@ -122,7 +137,7 @@ export default async function (req) {
         await svc.integrations.Core.SendEmail({
           to: tenant.master_email,
           from_name: 'AEGIS',
-          subject: `[${isEnt ? '엔터프라이즈 ' : ''}문의 접수 · ${typeLabel}] ${lead.company} · ${lead.contact_name}`,
+          subject: `[${viewer ? '도면 뷰어 ' : isEnt ? '엔터프라이즈 ' : ''}문의 접수 · ${typeLabel}] ${lead.company} · ${lead.contact_name}`,
           body: emailLayout({
             kind: '새 문의', eyebrow: `${isEnt ? '엔터프라이즈 · ' : ''}${typeLabel}`, title: `${lead.company} · ${lead.contact_name} 문의`,
             preheader: `${categories.join(', ') || '카테고리 미선택'} · 수량 ${lead.quantity || '-'}`,

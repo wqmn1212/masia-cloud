@@ -2,6 +2,7 @@ import React from 'react';
 import { contact, tx } from '@/lib/landingContent';
 import SectionHeading from './SectionHeading';
 import InquiryForm from './InquiryForm';
+import { VIEWER_PATH } from '@/lib/stepViewerContent';
 
 export default function ContactSection({ lang }) {
   return (
@@ -20,6 +21,7 @@ export default function ContactSection({ lang }) {
               <div className="text-[15px] font-semibold mt-[3px] text-landing-ink">{tx(contact.sz, lang)}</div>
             </div>
           </div>
+          {lang === 'ko' && <a href={VIEWER_PATH} className="mt-5 inline-block text-[14px] font-semibold text-landing-brand hover:underline">STEP 도면이 있으세요? 3D로 확인하고 문의하기</a>}
         </div>
         <InquiryForm lang={lang} />
       </div>

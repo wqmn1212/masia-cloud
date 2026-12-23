@@ -3,7 +3,7 @@ import { appUrl, hqTenantId } from '../../shared/growth.ts';
 
 // 공개 사이트맵 (XML): 공개 페이지 + 공개 포트폴리오 + 공개된 제조 가이드
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const STATIC = ['/', '/about', '/portfolio', '/pricing', '/cloud', '/guides'];
+const STATIC = ['/', '/about', '/portfolio', '/pricing', '/cloud', '/guides', '/tools/step-viewer.html'];
 
 export default async function (req: Request) {
   try {

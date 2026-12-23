@@ -51,6 +51,7 @@ export const nav = [
   { href: '/cloud', label: ['AEGIS Cloud', 'AEGIS Cloud', 'AEGIS Cloud'] },
   { href: '/pricing', label: ['비용', 'Pricing', '费用'] },
   { href: '/guides', label: ['제조 가이드', 'Guides', '制造指南'] },
+  { href: '/tools/step-viewer.html', label: ['도면 뷰어', 'STEP Viewer', '图纸查看'] },
 ];
 
 export const header = {

@@ -62,6 +62,7 @@ const Outreach = lazy(() => import('@/pages/Outreach'));
 const OutreachPublic = lazy(() => import('@/pages/OutreachPublic'));
 const LeadMagnetPublic = lazy(() => import('@/pages/LeadMagnetPublic'));
 const Showroom = lazy(() => import('@/pages/Showroom'));
+const StepViewer = lazy(() => import('@/pages/StepViewer'));
 const ClientPortalDashboard = lazy(() => import('@/pages/ClientPortalDashboard'));
 const ClientBoard = lazy(() => import('@/pages/ClientBoard'));
 const ClientDocuments = lazy(() => import('@/pages/ClientDocuments'));
@@ -140,6 +141,8 @@ const AuthenticatedApp = () => {
   if (/^\/showroom(\/[a-z0-9-]{1,40})?\/?$/.test(location.pathname)) return <Suspense fallback={<Spinner />}><Showroom /></Suspense>;
   // 실시간 디자인 리뷰 — 팀원·고객사 계정은 로그인으로, 초대받은 사람은 이메일 링크로, 그 밖은 링크 + PIN 으로 연다 (권한은 서버가 본다)
   if (location.pathname.startsWith('/design/')) return <Suspense fallback={<Spinner />}><DesignReview /></Suspense>;
+  // 공개 도면 뷰어 — 검색·가이드에서 로그인 없이 연다. 정적 본문은 scripts/guide-pages.mjs 가 만든다
+  if (/^\/tools\/step-viewer(\.html)?\/?$/.test(location.pathname)) return <Suspense fallback={<Spinner />}><StepViewer /></Suspense>;
   // 물류비 계산기는 고객 전용 — 예전 공개 주소는 고객 포털로 보낸다 (로그인 필요)
   if (location.pathname === '/tools/landed-cost') return <Navigate to="/client/landed-cost" replace />;
   if (location.pathname === '/cloud-guide') return <Navigate to="/cloud" replace />;

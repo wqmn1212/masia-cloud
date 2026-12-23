@@ -177,6 +177,11 @@
       "additionalProperties": true,
       "description": "\uc2a4\ucf00\uce58 \uc2dc\uc548 \uccb4\ud5d8 \uacb0\uacfc: status(PENDING/READY/FAILED), variants[{label,style,url}], chosen, inquired_at"
     },
+    "viewer_inquiry": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "도면 뷰어 문의: ip_hash(하루 접수 제한용), consent_text·consent_at(개인정보 동의), retention_until(보관 기한)"
+    },
     "task_card_id": {
       "type": "string",
       "description": "\ubb38\uc758 \uc811\uc218 \uc2dc \uc790\ub3d9 \uc0dd\uc131\ub41c TaskCard id"

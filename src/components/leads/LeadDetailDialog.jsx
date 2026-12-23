@@ -7,7 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
-import { LEAD_STATUS } from './leadMeta';
+import { LEAD_STATUS, retentionOver, sourceLabel } from './leadMeta';
 import LeadAttachments from './LeadAttachments';
 import LeadSketchTrial from './LeadSketchTrial';
 import LeadProvisionPanel from './LeadProvisionPanel';
@@ -55,10 +55,16 @@ export default function LeadDetailDialog({ lead, open, onClose, onSave, saving }
           <Field label="담당자">{lead.contact_name}</Field>
           <Field label="연락처">{lead.phone}</Field>
           <Field label="이메일"><a href={`mailto:${lead.email}`} className="text-primary hover:underline">{lead.email}</a></Field>
-          <Field label="언어 / 유입">{lead.lang?.toUpperCase()} · {lead.source}</Field>
+          <Field label="언어 / 유입">{lead.lang?.toUpperCase()} · {sourceLabel(lead)}</Field>
           {lead.utm_source === 'guide' && (
             <Field label="보고 온 가이드 글">
               <a href={`/guides/${lead.utm_campaign}`} target="_blank" rel="noreferrer" className="text-primary hover:underline">/guides/{lead.utm_campaign}</a>
+            </Field>
+          )}
+          {lead.viewer_inquiry?.retention_until && (
+            <Field label="개인정보 보관 기한">
+              {format(new Date(lead.viewer_inquiry.retention_until), 'yyyy.MM.dd')}
+              {retentionOver(lead) && <span className="ml-1 text-warning-text">지남 · 거래로 이어지지 않았다면 개인정보를 지울지 정해 주세요</span>}
             </Field>
           )}
           <Field label="발주 예정 수량">{lead.quantity}</Field>
