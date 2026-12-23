@@ -263,10 +263,10 @@ export default function MoldDesignStep({ project, concept, dev, change, user, on
       <Card title="금형용 설계 · 바로 STEP" icon={Box} tag="솔리드"
         actions={(
           <>
-            <Button size="sm" variant="outline" disabled={!parts.length || !!busy || status.busy} onClick={() => download('step')}>{busy === 'step' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}STEP (조립)</Button>
-            <Button size="sm" variant="outline" disabled={!parts.length || !!busy || status.busy} onClick={() => download('zip')}>{busy === 'zip' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileArchive className="w-4 h-4" />}금형 업체용 묶음</Button>
-            <Button size="sm" variant="outline" disabled={!moldParts.length || !!busy || status.busy} onClick={() => download('pdf')}>{busy === 'pdf' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}도면 PDF</Button>
-            {!standalone && <Button size="sm" disabled={!parts.length || !!busy || status.busy} onClick={saveToProject}>{busy === 'save' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}프로젝트에 저장</Button>}
+            <Button size="sm" variant="outline" disabled={!parts.length || !!busy || status.busy || !!status.error} onClick={() => download('step')}>{busy === 'step' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}STEP (조립)</Button>
+            <Button size="sm" variant="outline" disabled={!parts.length || !!busy || status.busy || !!status.error} onClick={() => download('zip')}>{busy === 'zip' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileArchive className="w-4 h-4" />}금형 업체용 묶음</Button>
+            <Button size="sm" variant="outline" disabled={!moldParts.length || !!busy || status.busy || !!status.error} onClick={() => download('pdf')}>{busy === 'pdf' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}도면 PDF</Button>
+            {!standalone && <Button size="sm" disabled={!parts.length || !!busy || status.busy || !!status.error} onClick={saveToProject}>{busy === 'save' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}프로젝트에 저장</Button>}
           </>
         )}>
         <div className="flex flex-wrap items-center gap-2">
@@ -279,13 +279,13 @@ export default function MoldDesignStep({ project, concept, dev, change, user, on
         </div>
         <div className="flex flex-wrap items-center gap-2 text-caption" aria-live="polite">
           {status.busy ? <span className="inline-flex items-center gap-1.5 text-primary"><Loader2 className="w-3.5 h-3.5 animate-spin" />{status.label}</span>
-            : status.error ? <span className="inline-flex items-center gap-1.5 text-destructive"><AlertTriangle className="w-3.5 h-3.5" />{status.error}</span>
+            : status.error ? <span className="inline-flex items-center gap-1.5 text-destructive"><AlertTriangle className="w-3.5 h-3.5" /><span>{status.error}{parts.length > 0 && <span className="text-muted-foreground"> · 아래 3D 는 앞 치수의 모양입니다</span>}</span></span>
               : <span className="text-muted-foreground">만들기 {fmt(status.ms / 1000, 1)}초 · 부품 {parts.length}개 (사출 {moldParts.length}) · 약 {fmt(totalWeight, 0)} g</span>}
-          {!status.busy && parts.length > 0 && (
+          {!status.busy && !status.error && parts.length > 0 && (
             <>
               <Chip tone={!inter ? 'muted' : overlaps.length ? 'bad' : 'good'}>{!inter ? '간섭 검사 중…' : overlaps.length ? `간섭 ${overlaps.length}곳` : '조립 간섭 없음'}</Chip>
               {motion && <Chip tone={!inter ? 'muted' : motionIssues.some((m) => m.kind === 'overlap') ? 'bad' : motionIssues.length ? 'warn' : 'good'}>{!inter ? `${motion.label} 검사 중…` : motionIssues.length ? `${motion.label}: ${motionIssues.some((m) => m.kind === 'overlap') ? '닿음' : `틈 ${fmt(Math.min(...motionIssues.map((m) => m.gap || 0)), 2)} mm`}` : `${motion.label} 여유 있음`}</Chip>}
-              <Chip tone={moldDone.length < moldParts.length ? 'muted' : hi ? 'bad' : mid ? 'warn' : 'good'}>{moldDone.length < moldParts.length ? `금형 점검 ${moldDone.length}/${moldParts.length}…` : `금형 점검 높음 ${hi} · 주의 ${mid}`}</Chip>
+              {moldParts.length > 0 && <Chip tone={moldDone.length < moldParts.length ? 'muted' : hi ? 'bad' : mid ? 'warn' : 'good'}>{moldDone.length < moldParts.length ? `금형 점검 ${moldDone.length}/${moldParts.length}…` : `금형 점검 높음 ${hi} · 주의 ${mid}`}</Chip>}
             </>
           )}
         </div>
@@ -443,7 +443,7 @@ export default function MoldDesignStep({ project, concept, dev, change, user, on
       )}
 
       {!standalone && <div className="flex flex-wrap gap-2">
-        <MoldQuotePanel project={project} base={base} buildZip={moldZip} disabled={!parts.length || !!busy || status.busy}
+        <MoldQuotePanel project={project} base={base} buildZip={moldZip} disabled={!parts.length || !!busy || status.busy || !!status.error}
           summary={{ count: moldParts.length, materials: [...new Set(moldParts.map((p) => p.material))].join('/'), weight: Math.round(moldParts.reduce((n, p) => n + (p.weight || 0), 0)) }} />
       </div>}
 

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { evalExpr } from '../src/lib/cad/expr.js';
 import { cleanProgram } from '../src/lib/cad/program.js';
-import { TEMPLATES, templateOf } from '../src/lib/cad/catalog.js';
+import { TEMPLATES, templateOf, cleanAnyParams } from '../src/lib/cad/catalog.js';
 import { designFrom, scaleFactor, checkProgram } from '../src/lib/quickCad.js';
 import { TEMPLATE_GUIDE, QUICK_TEMPLATES, cleanQuick, cleanQuickInput, quickPrompt, PROGRAM_GUIDE } from '../base44/shared/quickCad.ts';
 
@@ -355,5 +355,66 @@ assert.equal(sd.status, 200); assert.equal(sd.body.dfm.items.length, 3); assert.
 const sr = await call({ action: 'dfm_reply', title: '손난로', items: ri });
 assert.equal(sr.status, 200); assert.equal(sr.body.reply.items[0].reply_zh, '已修改');
 console.log('✓ 공장 DFM: 요청 정리(모르는 부품·빈 항목 거름) · 적용 → 수정 기록 vN · 반영/보류/반영 안 함 · 중국어 회신서 · 기록표 · 서버');
+
+// 14. 굽힌 브래킷(모양 고르기) · 늘어놓기 한도 · 떨어진 조각 알림
+{
+  const { SHAPES, shapeDesign } = await import('../src/lib/cad/shapeLibrary.js');
+  const { bracketSpec } = await import('../src/lib/cad/bracket.js');
+  const size = (s) => { const [a, b] = s.boundingBox.bounds; return [0, 1, 2].map((i) => Math.round((b[i] - a[i]) * 100) / 100); };
+  const NOHOLE = { bh_n: 0, sh_n: 0 };
+  const cases = [
+    ['bracket_l', { t: 0.5, r_in: 0.3, base: 8, side: 8, width: 5, corner: 0, ...NOHOLE }],
+    ['bracket_l', {}],
+    ['bracket_l', { t: 6, r_in: 9, base: 200, side: 300, width: 150, corner: 20, bh_d: 13, bh_pitch: 80, bh_pos: 120, sh_d: 13, sh_pitch: 80, sh_pos: 220 }],
+    ['bracket_l', { r_in: 0 }],
+    ['bracket_u', { t: 0.5, r_in: 0.5, base: 10, side: 6, side2: 6, width: 5, corner: 0, ...NOHOLE }],
+    ['bracket_u', {}],
+    ['bracket_u', { t: 5, r_in: 8, base: 300, side: 120, side2: 200, width: 160, corner: 15, bh_n: 4, bh_d: 11, bh_pitch: 60, sh_n: 3, sh_d: 11, sh_pitch: 45, sh_pos: 70 }],
+  ];
+  for (const [key, over] of cases) {
+    const d = shapeDesign(key, '스테인리스');
+    const p = cleanAnyParams('program', { ...d.params, ...over }, d.program);
+    for (const [k, v] of Object.entries(over)) assert.equal(p[k], v, `${key} ${k} 범위 안`);
+    const a = buildAssembly(R, 'program', p, d.program), s = a.parts[0].shape;
+    const want = bracketSpec(d.program.parts[0].shape, (x) => evalExpr(x, p));
+    assert.ok(Math.abs(vol(s) / want.volume - 1) < 1e-4, `${key} 부피 ${vol(s)} / ${want.volume}`);
+    assert.deepEqual(size(s), [p.base, p.width, key === 'bracket_u' ? Math.max(p.side, p.side2) : p.side], `${key} 크기`);
+    assert.equal(a.parts.length, 1); assert.equal(a.parts[0].mold, false); assert.equal(a.parts[0].material, '스테인리스');
+    assert.ok(!a.notes.some((n) => /떨어진 조각/.test(n)));
+  }
+  assert.equal(SHAPES.length, 2);
+  // 처음 값은 알릴 것이 없어야 하고, 만들 수 없는 값은 이유와 가능한 범위를 알려 준다
+  const build = (key, over) => { const d = shapeDesign(key); return buildAssembly(R, 'program', { ...d.params, ...over }, d.program); };
+  for (const s of SHAPES) assert.deepEqual(build(s.key, {}).notes, []);
+  assert.throws(() => build('bracket_l', { side: 5, r_in: 5, ...NOHOLE }), /세운 판 높이 5 mm 가 너무 짧습니다 \(굽힌 곳이 7 mm 를 차지합니다\)\. 8 mm 이상/);
+  assert.throws(() => build('bracket_u', { base: 8, r_in: 5, ...NOHOLE }), /밑판 길이 8 mm .* 15 mm 이상/);
+  assert.throws(() => build('bracket_l', { bh_pos: 5 }), /굽힌 곳에 걸립니다\. 6\.25~37\.65 mm/);
+  assert.throws(() => build('bracket_l', { bh_pos: 39 }), /판 밖으로 나갑니다/);
+  assert.throws(() => build('bracket_l', { sh_n: 5 }), /폭 40 mm 를 벗어납니다/);
+  assert.throws(() => build('bracket_l', { corner: 30 }), /끝 모서리 R 30 mm 가 너무 큽니다/);
+  assert.ok(build('bracket_l', { bh_pos: 8 }).notes.some((n) => /구멍이 늘어날 수 있습니다/.test(n)), '굽힘에 가까운 구멍');
+  assert.ok(build('bracket_l', { r_in: 0.5 }).notes.some((n) => /갈라질 수/.test(n)));
+  assert.match(cleanProgram({ params: [], parts: [{ name: 'x', shape: { op: 'bracket', kind: 'Z', t: 1, r: 1, w: 10, base: 20, side: 20 } }] }).errors.join(), /브래킷 종류/);
+  assert.match(cleanProgram({ params: [], parts: [{ name: 'x', shape: { op: 'bracket', kind: 'L', t: 1, w: 10, base: 20 } }] }).errors.join(), /치수가 빠졌습니다 \(r, side\)/);
+  // 케이스에 붙이기 + STEP 다시 읽기
+  const shape = { op: 'bracket', kind: 'L', t: 2, r: 2, w: 20, base: 25, side: 30, base_hole: { d: 4.5, pos: 16 } };
+  const withCase = cleanProgram({ params: [], parts: [{ name: '케이스', shape: { op: 'box', w: 100, d: 60, h: 20, at: [0, 0, 30] } }, { name: '브래킷', material: '강판', mold: false, multi: true, shape: { op: 'array', count: 2, step: [60, 0, 0], of: { op: 'move', by: [-30, 0, 0], of: shape } } }] }).program;
+  assert.equal(withCase.parts[1].multi, true);
+  const wa = buildAssembly(R, 'program', {}, withCase);
+  assert.deepEqual(wa.notes.filter((n) => /떨어진/.test(n)), []);
+  const one = await R.exportSTEP([{ shape: build('bracket_u', {}).parts[0].shape, name: 'bracket' }]).arrayBuffer();
+  const back = await quiet(() => occt.ReadStepFile(new Uint8Array(one), null)); assert.ok(back.success); assert.equal(back.meshes.length, 1);
+  // 늘어놓기: 25개 이상도 그대로, 한도(60)를 넘으면 알린다
+  const holes = (count) => ({ params: [], parts: [{ name: '판', shape: { op: 'cut', from: { op: 'box', w: 400, d: 10, h: 2 }, tools: [{ op: 'array', count, step: [5, 0, 0], of: { op: 'cylinder', d: 2, h: 4, at: [-190, 0, -1] } }] } }] });
+  const cutVol = (n) => Math.round((8000 - vol(buildAssembly(R, 'program', {}, holes(n)).parts[0].shape)) / (Math.PI * 2));
+  assert.equal(cutVol(30), 30); assert.equal(cutVol(60), 60);
+  const over = buildAssembly(R, 'program', {}, holes(70));
+  assert.ok(over.notes.some((n) => /늘어놓기 70개는 한도를 넘어 60개만/.test(n)));
+  // 떨어진 조각: 알린다. multi 면 알리지 않는다
+  const two2 = (multi) => ({ params: [], parts: [{ name: '블록', ...(multi ? { multi } : {}), shape: { op: 'union', of: [{ op: 'box', w: 5, d: 5, h: 5 }, { op: 'box', w: 5, d: 5, h: 5, at: [20, 0, 0] }] } }] });
+  assert.ok(buildAssembly(R, 'program', {}, two2(false)).notes.some((n) => /블록: 서로 떨어진 조각 2개/.test(n)));
+  assert.deepEqual(buildAssembly(R, 'program', {}, two2(true)).notes, []);
+  console.log('✓ 굽힌 브래킷 ㄱ자·ㄷ자: 부피·크기 일치 · 못 만드는 치수는 이유와 범위 · 케이스에 붙이기 · STEP · 늘어놓기 60개 · 떨어진 조각 알림');
+}
 
 console.log('\nquick-cad ok');

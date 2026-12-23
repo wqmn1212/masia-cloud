@@ -21,7 +21,7 @@ function init() {
   return ready;
 }
 
-const DENSITY = { ...Object.fromEntries(Object.entries(MATERIALS).map(([k, m]) => [m.label, m.density])), 강철: 7.85, 황동: 8.5, 네오디뮴: 7.5, 전지: 2.6, 부품: 1.5, 'PC 확산': 1.2, 'PC 유백': 1.2, '아연 다이캐스트': 6.6, 강판: 7.85, 스테인리스: 7.9, '알루미늄 1.5T×2': 2.7, MCPCB: 2.2, 'FR-4 1.6T': 1.85 };
+const DENSITY = { ...Object.fromEntries(Object.entries(MATERIALS).map(([k, m]) => [m.label, m.density])), 강철: 7.85, 황동: 8.5, 네오디뮴: 7.5, 전지: 2.6, 부품: 1.5, 'PC 확산': 1.2, 'PC 유백': 1.2, '아연 다이캐스트': 6.6, 강판: 7.85, 스테인리스: 7.9, 알루미늄: 2.7, '알루미늄 1.5T×2': 2.7, MCPCB: 2.2, 'FR-4 1.6T': 1.85 };
 
 function meshOf(shape, tolerance, angular) { // angular: 라디안
   const m = shape.mesh({ tolerance, angularTolerance: angular });
@@ -122,6 +122,8 @@ self.onmessage = async (event) => {
     }
     throw new Error(`알 수 없는 명령: ${cmd}`);
   } catch (error) {
+    // 새 치수로 만들지 못했으면 앞 형상도 버린다: 남겨 두면 화면 치수와 다른 STEP 이 나간다
+    if (cmd === 'build') { free(current); current = null; }
     const msg = typeof error === 'number' || !error?.message ? '솔리드 연산이 실패했습니다 (치수를 조금 바꿔 다시 해 보세요)' : error.message;
     post({ id, error: msg });
   }

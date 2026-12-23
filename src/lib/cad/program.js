@@ -7,16 +7,18 @@
 //   parts:  [{ id, name, material, mold, color?, shape: 노드,
 //              split?: { at: 식(높이 z), lower: 이름, upper: 이름 },  // 상·하 케이스로 나누기
 //              hollow?: { wall: 식, open?: 'bottom'|'top' },           // 속 비우기 (나눈 면, 없으면 바닥 또는 윗면이 열린다)
+//              multi?: true,                                             // 일부러 여러 조각을 한 부품으로 묶은 것 (떨어진 조각 알림을 끈다)
 //              cuts?: [노드] }],                                          // 구멍·홈(버튼·단자·통풍구): 나누고 속을 비운 뒤에 깎는다
 // 순서: 겉모양 → 나누기 → 속 비우기 → 구멍. 구멍을 먼저 내면 OpenCascade 의 속 비우기(shell)가 자주 실패한다.
 // }
-// 노드 op: box · cylinder · cone · sphere · extrude · revolve · loft · union · cut · intersect · fillet · chamfer · move · rotate · mirror · array · polar
+// 노드 op: box · cylinder · cone · sphere · extrude · revolve · loft · union · cut · intersect · fillet · chamfer · move · rotate · mirror · array · polar · bracket(굽힌 판, bracket.js)
 // 값 자리는 숫자 또는 식 문자열 ("width/2 - wall").
 import { evalExpr, exprNames } from './expr.js';
 import { boss, pin, screwThrough } from './geom.js';
 import { buildStdParts } from './stdParts.js';
+import { BRACKET_KINDS, bracketMissing, bracketSpec, makeBracket } from './bracket.js';
 
-export const PROGRAM_OPS = ['box', 'cylinder', 'cone', 'sphere', 'extrude', 'revolve', 'loft', 'union', 'cut', 'intersect', 'fillet', 'chamfer', 'move', 'rotate', 'mirror', 'array', 'polar'];
+export const PROGRAM_OPS = ['box', 'cylinder', 'cone', 'sphere', 'extrude', 'revolve', 'loft', 'union', 'cut', 'intersect', 'fillet', 'chamfer', 'move', 'rotate', 'mirror', 'array', 'polar', 'bracket'];
 const PROFILE_SHAPES = ['rrect', 'circle', 'ellipse', 'polygon', 'slot'];
 const EDGE_SETS = ['all', 'top', 'bottom', 'vertical'];
 const MAX_NODES = 240;
@@ -24,7 +26,7 @@ const MAX_DEPTH = 24;
 const MAX_PARTS = 12;
 const MAX_PARAMS = 24;
 const MAX_POINTS = 64;
-const MAX_COPIES = 24;
+export const MAX_COPIES = 60;
 const COLORS = ['#E2DFD9', '#D9D6D0', '#F1F1EE', '#3A3A3A', '#B7BBC0', '#C8C6C1'];
 const KEY = /^[A-Za-z_][A-Za-z0-9_]{0,31}$/;
 const str = (v, n = 80) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
@@ -63,6 +65,11 @@ export function cleanProgram(raw) {
       if (n.op === 'loft' && profs.length < 2) errors.push(`${where}: loft 단면이 2개 이상 있어야 합니다`);
       for (const pr of profs) if (!pr || !PROFILE_SHAPES.includes(pr.shape)) errors.push(`${where}: 단면 모양을 모릅니다 (${pr?.shape})`);
     }
+    if (n.op === 'bracket') {
+      if (!BRACKET_KINDS.includes(n.kind)) errors.push(`${where}: 브래킷 종류를 모릅니다 (${n.kind})`);
+      const missing = bracketMissing(n);
+      if (missing.length) errors.push(`${where}: 브래킷 치수가 빠졌습니다 (${missing.join(', ')})`);
+    }
     if (n.op === 'revolve' && (!Array.isArray(n.points) || n.points.length < 3)) errors.push(`${where}: revolve 단면 점이 3개 이상 있어야 합니다`);
     kids.forEach((c, i) => check(c, depth + 1, `${where}.${n.op}[${i}]`));
   };
@@ -77,6 +84,7 @@ export function cleanProgram(raw) {
     cuts.forEach((c, k) => check(c, 1, `${q?.name || id}.cuts[${k}]`));
     const part = { id, name: str(q?.name, 40) || id, material: str(q?.material, 20) || 'ABS', mold: q?.mold !== false, color: /^#[0-9a-f]{6}$/i.test(q?.color || '') ? q.color : COLORS[i % COLORS.length], shape: q?.shape };
     if (q?.split && isExpr(q.split.at)) part.split = { at: q.split.at, lower: str(q.split.lower, 40) || `${part.name} 아래`, upper: str(q.split.upper, 40) || `${part.name} 위` };
+    if (q?.multi === true) part.multi = true;
     if (cuts.length) part.cuts = cuts;
     if (q?.hollow && isExpr(q.hollow.wall)) {
       part.hollow = { wall: q.hollow.wall, open: q.hollow.open === 'top' ? 'top' : 'bottom' };
@@ -93,7 +101,7 @@ export function cleanProgram(raw) {
   // 식에 쓰인 이름이 params 에 있는지
   const names = new Set(params.map((q) => q.key));
   // 글자 값(도형 이름·재질·축 등)은 식이 아니다
-  const WORD_KEYS = new Set(['op', 'shape', 'edges', 'axis', 'plane', 'name', 'id', 'material', 'color', 'label', 'lower', 'upper', 'group', 'unit', 'key', 'open']);
+  const WORD_KEYS = new Set(['op', 'shape', 'edges', 'axis', 'plane', 'name', 'id', 'material', 'color', 'label', 'lower', 'upper', 'group', 'unit', 'key', 'open', 'kind']);
   const missing = new Set();
   const walk = (v) => {
     if (typeof v === 'string') exprNames(v).forEach((n) => { if (!names.has(n)) missing.add(n); });
@@ -228,7 +236,7 @@ function makeNode(R, n, v, notes, depth = 0) {
     }
     case 'array': {
       const s = sub(n.of);
-      const k = Math.max(1, Math.min(MAX_COPIES, Math.round(v(n.count ?? 1))));
+      const k = copies(v(n.count ?? 1), notes);
       const step = (n.step || [0, 0, 0]).map((q) => v(q ?? 0));
       let out = s;
       for (let i = 1; i < k; i++) out = out.fuse(s.clone().translate(step.map((x) => x * i)));
@@ -236,15 +244,28 @@ function makeNode(R, n, v, notes, depth = 0) {
     }
     case 'polar': {
       const s = sub(n.of);
-      const k = Math.max(1, Math.min(MAX_COPIES, Math.round(v(n.count ?? 1))));
+      const k = copies(v(n.count ?? 1), notes);
       const total = v(n.deg ?? 360);
       const stepDeg = Math.abs(total) >= 360 ? total / k : total / Math.max(1, k - 1);
       let out = s;
       for (let i = 1; i < k; i++) out = out.fuse(s.clone().rotate(stepDeg * i, [0, 0, 0], [0, 0, 1]));
       return out;
     }
+    case 'bracket': {
+      const spec = bracketSpec(n, v);
+      notes.push(...spec.warnings);
+      return makeBracket(R, spec).translate(at);
+    }
     default: throw new Error(`모르는 도형: ${n.op}`);
   }
+}
+
+// 늘어놓는 수: 한도를 넘으면 알린다 (알리지 않고 줄이면 없는 구멍·이가 있는 줄 안다)
+function copies(count, notes) {
+  const k = Math.max(1, Math.round(count));
+  if (k <= MAX_COPIES) return k;
+  notes.push(`늘어놓기 ${k}개는 한도를 넘어 ${MAX_COPIES}개만 만들었습니다. 나머지 ${k - MAX_COPIES}개는 없습니다.`);
+  return MAX_COPIES;
 }
 
 // 속 비우기: open 높이에 닿은 면을 열고 살두께만 남긴다. 실패하면 속이 찬 채로 두고 메모를 남긴다
@@ -329,7 +350,13 @@ export function buildProgram(R, program, rawParams) {
     lo = lo.map((x, i) => Math.min(x, a[i])); hi = hi.map((x, i) => Math.max(x, b[i]));
   }
   const overall = Number.isFinite(lo[0]) ? { x: round(hi[0] - lo[0]), y: round(hi[1] - lo[1]), z: round(hi[2] - lo[2]) } : null;
-  return { template: 'program', params, parts: out, motion: null, overall, notes };
+  // 한 부품이 서로 떨어진 조각이면 알린다 (일부러 묶은 것 multi 와 나사는 빼고)
+  const loose = new Set(program.parts.filter((p) => p.multi).flatMap((p) => [p.id, `${p.id}_lower`, `${p.id}_upper`]));
+  for (const p of out) {
+    const n = p.fastener || loose.has(p.id) ? 1 : p.shape.solids?.length || 1;
+    if (n > 1) notes.push(`${p.name}: 서로 떨어진 조각 ${n}개가 한 부품으로 들어 있습니다. 고무발처럼 일부러 나눈 것이 아니면 모양을 고치세요.`);
+  }
+  return { template: 'program', params, parts: out, motion: null, overall, notes: [...new Set(notes)] };
 }
 
 function shade(hex) {

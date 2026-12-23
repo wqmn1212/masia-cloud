@@ -58,13 +58,19 @@ NODE is one of:
   {"op":"fillet"|"chamfer","of":NODE,"r":..,"edges":"all"|"top"|"bottom"|"vertical"}
   {"op":"move","of":NODE,"by":[x,y,z]}  {"op":"rotate","of":NODE,"axis":"x"|"y"|"z","deg":..,"about":[x,y,z]}
   {"op":"mirror","of":NODE,"plane":"YZ"|"XZ"|"XY"}  (keeps the original and adds the mirror)
-  {"op":"array","of":NODE,"count":n,"step":[dx,dy,dz]}  {"op":"polar","of":NODE,"count":n,"deg":360}
+  {"op":"array","of":NODE,"count":n,"step":[dx,dy,dz]}  {"op":"polar","of":NODE,"count":n,"deg":360}   (count up to 60)
+  {"op":"bracket","kind":"L"|"U","t":sheet thickness,"r":inside bend radius,"w":width along Y,"base":outside length along X,"side":outside height,"side2":right side height (U only),"corner":free corner radius,
+   "base_hole":HOLE,"side_hole":HOLE,"at":[x,y,z]}   bent sheet-metal bracket. Outer face of the base on z = 0, centered on x,y. L: the upright is at the -X end. U: uprights at both X ends, side_hole goes through both
+   HOLE: {"d":diameter,"n":count,"pitch":spacing,"pos":distance from the outer face of the bend to the hole centers}   holes are spaced along the width; the base holes of a U run along its length and are always centered (no pos)
 PROFILE: {"shape":"rrect","w":..,"d":..,"r":..} | {"shape":"circle","d":..} | {"shape":"ellipse","w":..,"d":..} | {"shape":"slot","w":..,"d":..} | {"shape":"polygon","points":[[x,y],...]}
 Automatic reinforcement: a part with both "split" and "hollow" automatically gets M2.6 screw bosses (lower: through hole and head recess from below, upper: pilot hole) and a tongue-and-groove lip at the split. They are controlled by the params "_bosses" (count 0, 2, 4 or 6, default 4) and "_lip" (mm, 0 = none, default 1.2); you may add these params to change the defaults, but never model bosses or lips yourself.
 A program that came from a three-view drawing may also have "hollow.inner" (the inner cavity as a NODE). Keep it, and when you change the outer shape change "inner" the same way (smaller by the wall on every side), or remove "inner".
 Rules: "shape" is only the closed outer form (proportions from the image); put every opening (buttons, ports, vents, windows) in "cuts", never inside "shape", because hollowing fails on shapes that already have holes. Keep it under 60 nodes,
 use fillet edges "all" with a radius smaller than half the thinnest dimension, split molded housings at a natural parting line and hollow them with "wall" (1.5-2.5 mm for ABS/PC),
-make separate parts for separately molded or bought pieces (lid, button, lens, base). Never write code, only this JSON.`;
+make separate parts for separately molded or bought pieces (lid, button, lens, base).
+Bent sheet metal (ㄱ자/ㄷ자 브래킷, 고정쇠, 받침쇠): always use the "bracket" op as its own part with "mold": false and material "강판", "스테인리스" or "알루미늄"; never build the bend from boxes or polygons, never add "split" or "hollow" to it. Make t, r, w, base, side and the hole sizes params. Default inside radius = sheet thickness. Rotate or move the bracket node to place it; repeat it with array or polar and set "multi": true on that part.
+A part made on purpose of separate pieces (rubber feet, a pair of brackets) needs "multi": true, otherwise the app warns about loose pieces.
+Never model weapons, weapon parts, accessories for weapons, or replicas of them; if asked, leave the shape program empty or unchanged and say in Korean that it cannot be made. Never write code, only this JSON.`;
 
 const num = { type: 'number' };
 const pt = { type: 'array', items: num };

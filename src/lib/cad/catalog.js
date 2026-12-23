@@ -195,12 +195,12 @@ export function handheldAsBox(p) {
 }
 
 /** 사진·손그림에서 만든 형상 프로그램의 화면 이름 */
-export const PROGRAM_LABEL = '사진·스케치에서 만든 형상';
+export const PROGRAM_LABEL = '도형 조립 형상';
 
 /** 저장된 금형용 설계(dev.mold_design)의 형태 정보: 템플릿이든 형상 프로그램이든 { label, hint, params } */
 export function templateOf(md) {
   if (md?.template === 'program') {
-    return { label: md.program_title ? `${md.program_title} (${PROGRAM_LABEL})` : PROGRAM_LABEL, hint: '사진·손그림·문장에서 AI 가 적은 도형 조립. 치수를 바꾸면 다시 만든다', params: programParams(md.program) };
+    return { label: md.program_title ? `${md.program_title} (${PROGRAM_LABEL})` : PROGRAM_LABEL, hint: '도형을 조립한 설계. 치수를 바꾸면 다시 만든다', params: programParams(md.program) };
   }
   return md?.template ? TEMPLATES[md.template] || null : null;
 }
