@@ -3,7 +3,7 @@ import { requireAdmin } from '../../shared/growth.ts';
 import { indexNowUrls, sendIndexNow } from '../../shared/indexNow.ts';
 
 // 관리자용: 공개 페이지와 공개 가이드 주소를 네이버·빙에 알린다. 입력 { send: true } 가 없으면 보낼 주소만 보여 준다.
-// 네이버용 페이지는 배포할 때 만들어지므로, 새 글을 올린 뒤에는 배포하고 나서 실행한다.
+// 본문이 든 /read/ 페이지는 배포할 때 만들어지므로, 새 글을 올린 뒤에는 배포하고 나서 실행한다.
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export default async function (req: Request) {
