@@ -88,8 +88,8 @@ export function HolidayMock() {
   return (
     <Frame title="중국 휴무 안내">
       <div className="space-y-2">
-        <Mark n={1}><div className="p-1.5 font-medium">춘절 · 2027-02-06 ~ 02-12</div></Mark>
-        <Mark n={2}><div className="p-1.5">공장 휴무 예상 02-01 ~ 02-17</div></Mark>
+        <Mark n={1}><div className="p-1.5 font-medium">춘절 · 2027-02-05 ~ 02-13</div></Mark>
+        <Mark n={2}><div className="p-1.5">공장 휴무 예상 01-31 ~ 02-18</div></Mark>
         <Mark n={3}><div className="p-1.5">발주 마감 2027-01-15</div></Mark>
         <Mark n={4}><div className="p-1.5"><Badge tone="amber">LED 마스크 OEM · 휴무 겹침</Badge></div></Mark>
       </div>
