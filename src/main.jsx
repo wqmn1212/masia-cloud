@@ -6,6 +6,9 @@ import { captureFirstTouch } from '@/lib/utmTracking'
 
 captureFirstTouch()
 
+// 화면을 실행하지 않는 로봇용 회사 정보 (scripts/guide-pages.mjs). 앱이 켜지면 필요 없다
+document.getElementById('aegis-facts')?.remove()
+
 // Defensively unregister any service workers and clear caches that could be
 // serving stale dev chunks (which causes two React copies / invalid hook calls).
 if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {

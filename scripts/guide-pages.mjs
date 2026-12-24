@@ -3,9 +3,10 @@
 //   /rss.xml · /sitemap-naver.xml  네이버 서치어드바이저에 제출할 주소
 //   /tools/step-viewer.html  공개 도면 뷰어의 글 (모든 검색엔진에 보인다. 가이드 글을 못 읽어도 만든다)
 //   /quote-check.html  견적 검증 신청 페이지의 글과 카카오톡·메일 미리보기 태그
-//   /llms.txt  AI 용 안내 (public/llms.txt 뒤에 공개 글 목록을 붙인다)
-// 이유: 네이버(Yeti)·다음 로봇은 호스팅의 로봇용 화면 대상이 아니라서, /guides/<slug> 에서는 공통 제목과 빈 본문만 받는다.
-// 구글·빙은 /guides/<slug> 를 쓰므로 /read/ 는 두 검색엔진에서만 숨긴다 (같은 글이 두 번 잡히지 않게).
+//   /llms.txt  AI 용 안내 (public/llms.txt 뒤에 질문·답과 공개 글 목록을 붙인다)
+//   /index.html  모든 화면의 바탕 HTML 에 회사 정보와 질문·답을 넣는다. 화면을 실행하지 않는 AI 로봇도 읽는다 (앱이 켜지면 main.jsx 가 지운다)
+// 이유: 네이버(Yeti)·다음 로봇은 호스팅의 로봇용 화면 대상이 아니고, 빙과 AI 로봇도 /guides/<slug> 에서 공통 제목만 받을 때가 많다.
+// 구글은 화면을 실행해 /guides/<slug> 를 읽으므로 /read/ 는 구글에서만 숨긴다 (같은 글이 두 번 잡히지 않게). 빙은 본문이 든 /read/ 를 쓴다.
 // 공개(published) 글만 읽고, 글을 못 읽으면 경고만 남기고 빌드는 그대로 끝낸다.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -16,6 +17,8 @@ import remarkGfm from 'remark-gfm';
 import { fixKoreanBold, GUIDE_GFM_OPTIONS } from '../src/lib/guideMarkdownFix.js';
 import { mentionsStep, VIEWER_FAQ, VIEWER_H1, VIEWER_LEAD, VIEWER_PATH, VIEWER_PRIVACY, VIEWER_SECTIONS, VIEWER_SEO } from '../src/lib/stepViewerContent.js';
 
+import { COMPANY_FAQ, FACTS, FACTS_LEAD, FEATURED_GUIDES } from '../src/lib/companyFacts.js';
+import { guideJsonLd } from '../src/lib/guideSchema.js';
 import { QC_FAQ, QC_FREE, QC_H1, QC_LEAD, QC_PATH, QC_POINTS, QC_PRICE, QC_SEO, QC_STEPS } from '../src/lib/quoteCheckContent.js';
 
 const SITE = 'https://aegistrade.biz';
@@ -35,7 +38,7 @@ export const publicGuides = (rows) => (Array.isArray(rows) ? rows : []).filter((
 // index.html 의 기존 제목·설명·OG 태그를 빼고 이 페이지 것으로 넣는다
 export function pageHtml(shell, { title, description, url, type, jsonLd, body, image = LOGO, hideFromGoogle = true }) {
   const head = [
-    ...(hideFromGoogle ? ['<meta name="googlebot" content="noindex, follow" />', '<meta name="bingbot" content="noindex, follow" />'] : []),
+    ...(hideFromGoogle ? ['<meta name="googlebot" content="noindex, follow" />'] : []),
     `<link rel="alternate" type="application/rss+xml" title="AEGIS 제조 가이드" href="${SITE}/rss.xml" />`,
     `<title>${esc(title)}</title>`,
     `<meta name="description" content="${esc(description)}" />`,
@@ -74,15 +77,7 @@ export function articleHtml(shell, g) {
     description: g.meta_description || '',
     url,
     type: 'article',
-    jsonLd: {
-      '@context': 'https://schema.org', '@type': 'Article', headline: g.title,
-      description: g.meta_description || undefined, articleSection: g.category || undefined,
-      keywords: (g.keywords || []).join(', ') || undefined, inLanguage: 'ko-KR',
-      datePublished: g.published_at, dateModified: g.updated_date || g.published_at,
-      author: { '@type': 'Organization', name: 'AEGIS Trade', url: SITE },
-      publisher: { '@type': 'Organization', name: 'AEGIS Trade', url: SITE, logo: { '@type': 'ImageObject', url: LOGO } },
-      image: LOGO, url, mainEntityOfPage: { '@type': 'WebPage', '@id': url },
-    },
+    jsonLd: guideJsonLd(g, url),
     body: `<p><a href="/read/index.html">제조 가이드</a></p><article><h1>${esc(g.title)}</h1>${md}${mentionsStep(g) ? `<p><a href="${VIEWER_PATH}">STEP 도면을 3D로 열어 확인하고 바로 문의하기</a></p>` : ''}</article>`,
   });
 }
@@ -126,9 +121,26 @@ ${[...['/', '/about', '/pricing', '/portfolio', '/cloud', VIEWER_PATH].map((p) =
 </urlset>
 `;
 
+// 회사 정보·질문·답. 화면을 실행하는 브라우저에서는 처음부터 가리고 앱이 켜지면 지운다 (src/main.jsx)
+export const factsHtml = (guides = []) => {
+  const picked = FEATURED_GUIDES.map((s) => guides.find((g) => g.slug === s)).filter(Boolean);
+  return `<div id="aegis-facts"><h2>이지스(AEGIS Trade) 회사 정보</h2><p>${esc(FACTS_LEAD)}</p><ul>${FACTS.map(([k, v]) => `<li>${esc(k)}: ${esc(v)}</li>`).join('')}</ul><h2>자주 묻는 질문</h2>${COMPANY_FAQ.map(({ q, a }) => `<h3>${esc(q[0])}</h3><p>${esc(a[0])}</p>`).join('')}<h2>더 읽을 글</h2><ul>${picked.map((g) => `<li><a href="/read/${g.slug}.html">${esc(g.title)}</a></li>`).join('')}<li><a href="/read/index.html">제조 가이드 전체 목록</a></li><li><a href="/pricing">요금 안내</a></li><li><a href="/portfolio">제작 품목</a></li><li><a href="${QC_PATH}">중국 공장 견적 검증 신청</a></li><li><a href="${VIEWER_PATH}">STEP 도면 뷰어</a></li><li><a href="/#contact">개발·제조 문의</a></li></ul></div>`;
+};
+
+export function withFacts(shell, guides) {
+  const head = `<script>document.documentElement.classList.add('js')</script><style>.js #aegis-facts{display:none}</style>`;
+  const out = shell.replace('</head>', () => `  ${head}\n  </head>`).replace('</body>', () => `  ${factsHtml(guides)}\n  </body>`);
+  if (!out.includes('id="aegis-facts"')) throw new Error('index.html 에서 body 자리를 찾지 못했습니다');
+  return out;
+}
+
 const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 // AI 로봇은 화면을 실행하지 않는 경우가 많아, 본문이 HTML 에 들어 있는 /read/ 주소로 연결한다.
 export const llmsText = (base, guides) => `${base.trimEnd()}
+
+## 자주 묻는 질문
+
+${COMPANY_FAQ.map(({ q, a }) => `### ${q[0]}\n\n${a[0]}`).join('\n\n')}
 
 ## 제조 가이드 (${guides.length}편)
 
@@ -163,15 +175,18 @@ export default function guidePages() {
         await mkdir(path.join(outDir, 'tools'), { recursive: true });
         await writeFile(path.join(outDir, VIEWER_PATH), viewerHtml(shell));
         await writeFile(path.join(outDir, QC_PATH), quoteCheckHtml(shell));
+        let guides = [];
         try {
           const res = await fetch(SOURCE, { signal: AbortSignal.timeout(20000) });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const guides = publicGuides(await res.json());
+          guides = publicGuides(await res.json());
           if (!guides.length) throw new Error('공개 글이 없습니다');
           console.log(`제조 가이드 정적 페이지 ${await writeGuidePages(outDir, guides)}개`);
         } catch (e) {
           console.warn(`제조 가이드 정적 페이지를 만들지 못했습니다 (앱은 그대로 동작): ${e.message}`);
         }
+        // 위의 정적 페이지들이 원래 shell 을 쓰고 난 뒤에 넣는다 (그 페이지에는 이 글이 겹치지 않게)
+        await writeFile(path.join(outDir, 'index.html'), withFacts(shell, guides));
       },
     },
   };

@@ -1,8 +1,10 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import useLandingLang from '@/lib/useLandingLang';
 import { getHomePath } from '@/lib/menuPermissions';
-import { tx, footer } from '@/lib/landingContent';
+import { tx, footer, LANDING_LANGS } from '@/lib/landingContent';
+import { COMPANY_FAQ, FAQ_TITLE, companyJsonLd } from '@/lib/companyFacts';
+import { SITE, usePageSeo } from '@/lib/guides';
 import { about } from '@/lib/aboutContent';
 import { brand } from '@/lib/brandContent';
 import BrandGuards from '@/components/landing/BrandGuards';
@@ -14,10 +16,7 @@ export default function About() {
   const [lang, setLang] = useLandingLang();
   const { isAuthenticated, user, navigateToLogin } = useAuth();
 
-  useEffect(() => {
-    document.title = tx(about.title, lang);
-    document.querySelector('meta[name="description"]')?.setAttribute('content', tx(about.desc, lang));
-  }, [lang]);
+  usePageSeo({ title: tx(about.title, lang), description: tx(about.desc, lang), url: `${SITE}/about`, jsonLd: companyJsonLd(LANDING_LANGS.indexOf(lang)) });
 
   return (
     <div lang={lang} className="landing-minimal font-landing text-landing-ink antialiased min-h-screen" style={{ wordBreak: lang === 'zh' ? 'normal' : 'keep-all' }}>
@@ -79,6 +78,16 @@ export default function About() {
             </div>
           ))}
         </dl>
+
+        <h2 className="mt-14 text-[24px] font-extrabold tracking-[-.5px]">{tx(FAQ_TITLE, lang)}</h2>
+        <div className="mt-5 border border-landing-line rounded-[13px] bg-white divide-y divide-landing-line">
+          {COMPANY_FAQ.map(({ q, a }) => (
+            <details key={q[0]} className="px-6 py-4">
+              <summary className="cursor-pointer text-[15.5px] font-bold">{tx(q, lang)}</summary>
+              <p className="mt-2 max-w-[820px] text-[14.5px] leading-[1.8] text-landing-muted">{tx(a, lang)}</p>
+            </details>
+          ))}
+        </div>
 
         <div className="mt-14 rounded-[13px] bg-landing-tint p-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <p className="text-[18px] font-bold">{tx(about.cta, lang)}</p>

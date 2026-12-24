@@ -11,8 +11,7 @@ import useLandingLang from '@/lib/useLandingLang';
 import { getHomePath } from '@/lib/menuPermissions';
 import { SITE, formatDate, usePageSeo, relatedGuides, guideTextUrl, rememberGuideTouch, GUIDE_INDEX_FIELDS } from '@/lib/guides';
 import { mentionsStep, VIEWER_PATH } from '@/lib/stepViewerContent';
-
-const LOGO = 'https://media.base44.com/images/public/6a0c1b56a385588fbd4454f5/6d13f8d25_logo.png';
+import { guideJsonLd } from '@/lib/guideSchema';
 import LandingHeader from '@/components/landing/LandingHeader';
 import LandingFooter from '@/components/landing/LandingFooter';
 import GuideBody from '@/components/guides/GuideBody';
@@ -50,29 +49,14 @@ export default function GuideDetail() {
   const related = guide ? relatedGuides(index, guide) : [];
 
   const url = isRead ? `${SITE}/read/${slug}.html` : `${SITE}/guides/${slug}`;
-  // BreadcrumbList 는 플랫폼이 페이지마다 하나 넣어 주므로 여기서는 Article 하나만 넣는다 (중복 방지)
+  // BreadcrumbList 는 플랫폼이 페이지마다 하나 넣어 주므로 여기서는 Article 과 글 안의 질문·답(FAQPage)만 넣는다 (중복 방지)
   usePageSeo({
     title: guide ? `${guide.title} | AEGIS 제조 가이드` : '',
     description: guide?.meta_description || '',
     url,
     type: 'article',
     textUrl: guide ? guideTextUrl(guide.slug) : undefined,
-    jsonLd: guide && {
-      '@context': 'https://schema.org',
-      '@type': 'Article',
-      headline: guide.title,
-      description: guide.meta_description || undefined,
-      keywords: (guide.keywords || []).join(', ') || undefined,
-      articleSection: guide.category || undefined,
-      inLanguage: 'ko-KR',
-      datePublished: guide.published_at,
-      dateModified: guide.updated_date || guide.published_at,
-      author: { '@type': 'Organization', name: 'AEGIS Trade', url: SITE },
-      publisher: { '@type': 'Organization', name: 'AEGIS Trade', url: SITE, logo: { '@type': 'ImageObject', url: LOGO } },
-      image: LOGO,
-      url,
-      mainEntityOfPage: { '@type': 'WebPage', '@id': url },
-    },
+    jsonLd: guide && guideJsonLd(guide, url),
   });
 
   return (
