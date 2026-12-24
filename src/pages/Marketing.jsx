@@ -9,11 +9,14 @@ import PostEditor from '@/components/marketing/PostEditor';
 import PerformancePanel from '@/components/marketing/PerformancePanel';
 import AttributionPanel from '@/components/marketing/AttributionPanel';
 import ConnectionSettings from '@/components/marketing/ConnectionSettings';
+import SearchNotifyPanel from '@/components/marketing/SearchNotifyPanel';
 
 export default function Marketing() {
   const { user } = useAuth();
   const qc = useQueryClient();
-  const [tab, setTab] = useState('calendar');
+  // /marketing?post=… 는 그 게시물, /marketing?tab=search 는 검색 알림을 연다
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState(params.get('tab') === 'search' ? 'search' : 'calendar');
   const [editing, setEditing] = useState(null);
   const { data: posts = [], isLoading } = useQuery({
     queryKey: ['marketingPosts'],
@@ -21,8 +24,6 @@ export default function Marketing() {
   });
 
   const open = (post) => { setEditing(post || {}); setTab('editor'); };
-  // 알림 링크(/marketing?post=…)로 들어오면 그 게시물을 연다
-  const [params] = useSearchParams();
   const linked = params.get('post');
   useEffect(() => { const p = linked && posts.find((x) => x.id === linked); if (p) open(p); }, [linked, posts.length]);
   const refresh = () => qc.invalidateQueries({ queryKey: ['marketingPosts'] });
@@ -40,6 +41,7 @@ export default function Marketing() {
           <TabsTrigger value="editor">게시물 편집</TabsTrigger>
           <TabsTrigger value="performance">성과</TabsTrigger>
           <TabsTrigger value="attribution">유입 분석</TabsTrigger>
+          <TabsTrigger value="search">검색 알림</TabsTrigger>
           <TabsTrigger value="connections">연결 설정</TabsTrigger>
         </TabsList>
         <TabsContent value="calendar" className="mt-6">
@@ -51,6 +53,7 @@ export default function Marketing() {
         </TabsContent>
         <TabsContent value="performance" className="mt-6"><PerformancePanel posts={posts} /></TabsContent>
         <TabsContent value="attribution" className="mt-6"><AttributionPanel /></TabsContent>
+        <TabsContent value="search" className="mt-6"><SearchNotifyPanel user={user} /></TabsContent>
         <TabsContent value="connections" className="mt-6"><ConnectionSettings user={user} /></TabsContent>
       </Tabs>
     </div>

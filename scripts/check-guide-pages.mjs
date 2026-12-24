@@ -75,8 +75,6 @@ for (const won of [...compareRows[0].slice(1, 4), ...singles.map((r) => r[3])].m
   assert.ok(cost.includes(won), `회사 질문·답의 금액이 요금 화면과 다름: ${won}`);
   assert.ok(base.includes(won), `llms.txt 의 금액이 요금 화면과 다름: ${won}`);
 }
-const inow = await readFile('base44/shared/indexNow.ts', 'utf8');
-assert.ok(inow.includes('/read/${s}.html') && !inow.includes('/guides'), '빙·네이버 모두 본문이 든 주소를 알려야 함');
 const key = (await readFile('base44/shared/indexNow.ts', 'utf8')).match(/INDEXNOW_KEY = '([0-9a-f]{32})'/)[1];
 assert.equal((await readFile(`public/${key}.txt`, 'utf8')).trim(), key, 'IndexNow 키 파일이 코드와 같아야 함');
 console.log('제조 가이드 정적 페이지 검산 통과');

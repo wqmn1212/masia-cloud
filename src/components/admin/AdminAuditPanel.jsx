@@ -12,7 +12,7 @@ const LABEL = {
   'member.role': '팀원 역할', 'role.create': '역할 만듦', 'role.update': '역할 고침', 'role.delete': '역할 삭제',
   'invite.sub': '팀원 초대', 'invite.service': '팀 관리자 초대', 'password.reset': '비밀번호 재설정',
   'client.member_active': '고객 담당자 사용', 'client.member_role': '고객 담당자 역할',
-  'tenant.suspend': '팀 중지', 'tenant.resume': '팀 재개', 'tenant.delete': '팀 삭제',
+  'tenant.suspend': '팀 중지', 'tenant.resume': '팀 재개', 'tenant.delete': '팀 삭제', 'search.notify': '검색 알림',
 };
 
 export default function AdminAuditPanel({ title = '관리 작업 기록' }) {
