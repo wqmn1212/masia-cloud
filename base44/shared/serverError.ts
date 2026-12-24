@@ -23,7 +23,7 @@ const GENERIC = '처리 중 문제가 생겼습니다. 잠시 뒤 다시 시도�
 export const URGENT_FNS = new Set([
   // 견적·결제·계약
   'parseQuotationFile', 'parseQuotationExcel', 'quoteApproval', 'quotationHistory', 'assistantCreateQuotation', 'importFactoryQuote',
-  'checkPaymentDue', 'manageSignatureRequest', 'sendSignatureRequest', 'signatureAction', 'getSignatureRequest', 'verifySignedDocument',
+  'checkPaymentDue', 'manageSignatureRequest', 'sendSignatureRequest', 'signatureAction', 'getSignatureRequest', 'verifySignedDocument', 'factorySignature',
   // 고객 화면
   'getClientCardDetail', 'listClientCards', 'listClientQuotations', 'getClientContracts', 'clientCardAction', 'clientRequest',
   // 공개 페이지·문의

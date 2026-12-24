@@ -16,7 +16,7 @@
     },
     "client_id": {
       "type": "string",
-      "description": "\uace0\uac1d\uc0ac Company ID"
+      "description": "\uace0\uac1d\uc0ac Company ID. \uc774\uc9c0\uc2a4\u2013\uacf5\uc7a5 \uacc4\uc57d\uc740 \ube44\uc5b4 \uc788\uc5b4 \uace0\uac1d \ud654\uba74\uc5d0 \ub098\uc624\uc9c0 \uc54a\ub294\ub2e4"
     },
     "version": {
       "type": "integer",
@@ -48,7 +48,7 @@
     },
     "signers": {
       "type": "array",
-      "description": "\uc11c\uba85\uc790 (1\ucc28\ub294 \uace0\uac1d 1\uba85)",
+      "description": "\uc11c\uba85\uc790 (\uace0\uac1d 1\uba85, \uacf5\uc7a5\uc774 \ub2f9\uc0ac\uc790\uba74 \uacf5\uc7a5 1\uba85)",
       "items": {
         "type": "object",
         "properties": {
@@ -56,9 +56,17 @@
             "type": "integer",
             "description": "\uc11c\uba85 \uc21c\uc11c"
           },
+          "party": {
+            "type": "string",
+            "description": "\ub2f9\uc0ac\uc790. \ube44\uc5b4 \uc788\uc73c\uba74 \uace0\uac1d",
+            "enum": [
+              "CLIENT",
+              "FACTORY"
+            ]
+          },
           "user_id": {
             "type": "string",
-            "description": "\uc11c\uba85\uc790 User ID (\uace0\uac1d\uc0ac \uacc4\uc815)"
+            "description": "\uace0\uac1d\uc740 User ID, \uacf5\uc7a5\uc740 factory-\ubb34\uc791\uc704 \uac12"
           },
           "email": {
             "type": "string",
@@ -110,6 +118,10 @@
           "signed_at": {
             "type": "string",
             "description": "\uc11c\uba85 \uc2dc\uac01 (\uc11c\ubc84)"
+          },
+          "company": {
+            "type": "string",
+            "description": "\ubcf4\ub0bc \ub54c \uc801\uc740 \ud68c\uc0ac\uba85 (\uacf5\uc7a5)"
           }
         }
       }
@@ -139,6 +151,10 @@
     "consent_text": {
       "type": "string",
       "description": "\uace0\uac1d\uc774 \ub3d9\uc758\ud55c \ubb38\uad6c \uc6d0\ubb38"
+    },
+    "consent_text_zh": {
+      "type": "string",
+      "description": "\uacf5\uc7a5\uc774 \ub3d9\uc758\ud55c \uc911\uad6d\uc5b4 \ubb38\uad6c \uc6d0\ubb38"
     },
     "due_at": {
       "type": "string",

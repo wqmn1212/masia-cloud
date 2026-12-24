@@ -31,7 +31,8 @@
         "COMPLETED",
         "DOWNLOADED",
         "REMINDED",
-        "EXTENDED"
+        "EXTENDED",
+        "LINK_ISSUED"
       ]
     },
     "actor_type": {
@@ -40,12 +41,13 @@
       "enum": [
         "STAFF",
         "CLIENT",
+        "FACTORY",
         "SYSTEM"
       ]
     },
     "actor_id": {
       "type": "string",
-      "description": "User ID"
+      "description": "User ID (\uacf5\uc7a5\uc740 \uc11c\uba85\uc790 ID)"
     },
     "actor_label": {
       "type": "string",

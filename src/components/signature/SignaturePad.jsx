@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 
 // 손가락·마우스로 그리는 서명 칸. toPng() 는 그린 게 없으면 null.
 const W = 600, H = 200;
-const SignaturePad = forwardRef(function SignaturePad({ onChange }, ref) {
+const SignaturePad = forwardRef(function SignaturePad({ onChange, hint = '여기에 서명해 주세요', clearLabel = '지우기' }, ref) {
   const canvas = useRef(null);
   const drawing = useRef(false);
   const [empty, setEmpty] = useState(true);
@@ -45,9 +45,9 @@ const SignaturePad = forwardRef(function SignaturePad({ onChange }, ref) {
     <div className="space-y-1">
       <div className="relative rounded-lg border-2 border-dashed bg-white">
         <canvas ref={canvas} width={W} height={H} className="h-36 w-full touch-none" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={up} aria-label="서명 그리는 칸" />
-        {empty && <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-body text-muted-foreground">여기에 서명해 주세요</span>}
+        {empty && <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-body text-muted-foreground">{hint}</span>}
       </div>
-      <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 text-label" onClick={clear}><Eraser className="h-3 w-3" />지우기</Button>
+      <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 text-label" onClick={clear}><Eraser className="h-3 w-3" />{clearLabel}</Button>
     </div>
   );
 });
@@ -61,7 +61,7 @@ export function typedSignaturePng(name) {
   ctx.fillStyle = '#111827';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   let size = 72;
-  do { ctx.font = `700 ${size}px Pretendard, 'Noto Sans KR', sans-serif`; size -= 4; } while (ctx.measureText(name).width > W - 40 && size > 24);
+  do { ctx.font = `700 ${size}px Pretendard, 'Noto Sans KR', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif`; size -= 4; } while (ctx.measureText(name).width > W - 40 && size > 24);
   ctx.fillText(name, W / 2, H / 2);
   return c.toDataURL('image/png');
 }

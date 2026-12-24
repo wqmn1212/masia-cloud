@@ -90,6 +90,8 @@ export default function SignatureDialog({ requestId, open, onOpenChange }) {
   };
 
   const canSign = consent && f?.name.trim() && f?.company.trim() && (method === 'DRAW' ? drawn : method === 'SEAL' ? !!seal : !!f?.name.trim());
+  // 함께 서명하는 다른 회사 가운데 아직 서명하지 않은 곳 (공장이 당사자인 계약)
+  const waiting = (r?.parties || []).filter((p) => p.party === 'FACTORY' && p.status !== 'SIGNED').map((p) => p.company || '공장');
   const stepIdx = STEPS.findIndex(([k]) => k === step);
 
   const body = () => {
@@ -99,9 +101,9 @@ export default function SignatureDialog({ requestId, open, onOpenChange }) {
         <div className="space-y-4 py-6 text-center">
           <CheckCircle2 className="mx-auto h-12 w-12 text-primary" />
           <div><p className="text-title font-semibold">{done.completed ? '계약이 체결되었습니다' : '서명을 마쳤습니다'}</p>
-            <p className="mt-1 text-body text-muted-foreground">{done.completed ? '서명 확인서와 감사 추적이 붙은 완료본을 내려받아 보관하세요. 담당자에게도 알림이 갔습니다.' : '완료본을 만드는 중입니다. 잠시 뒤 다시 열어 주세요.'}</p></div>
+            <p className="mt-1 text-body text-muted-foreground">{done.completed ? '서명 확인서와 감사 추적이 붙은 완료본을 내려받아 보관하세요. 담당자에게도 알림이 갔습니다.' : waiting.length ? `${waiting.join(', ')}의 서명을 기다리고 있습니다. 모두 서명하면 완료본을 알림으로 보내 드립니다.` : '완료본을 만드는 중입니다. 잠시 뒤 다시 열어 주세요.'}</p></div>
           {done.completed && <Button className="gap-1.5" onClick={() => download(requestId).catch((e) => toast({ title: errText(e), variant: 'destructive' }))}><Download className="h-4 w-4" />완료본 내려받기</Button>}
-          <p className="text-label text-muted-foreground">다음 단계: 프로젝트의 결제 탭에서 선금 안내를 확인해 주세요.</p>
+          {done.completed && r.amount_usd ? <p className="text-label text-muted-foreground">다음 단계: 프로젝트의 결제 탭에서 선금 안내를 확인해 주세요.</p> : null}
         </div>
       );
     }
@@ -119,8 +121,8 @@ export default function SignatureDialog({ requestId, open, onOpenChange }) {
     if (r.block) {
       return (
         <div className="space-y-3">
-          <p className="flex items-center gap-2 rounded-lg bg-muted p-3 text-body"><Lock className="h-4 w-4 shrink-0 text-muted-foreground" />{r.block_text}</p>
-          {['NOT_SIGNER', 'VIEW_ONLY'].includes(r.block) && <PdfViewer url={data.file_url} className="h-[60vh]" />}
+          <p className="flex items-center gap-2 rounded-lg bg-muted p-3 text-body"><Lock className="h-4 w-4 shrink-0 text-muted-foreground" />{r.block_text}{r.block === 'ALREADY_SIGNED' && (waiting.length ? `. ${waiting.join(', ')}의 서명을 기다리고 있습니다` : '. 완료본을 만드는 중입니다')}</p>
+          {['NOT_SIGNER', 'VIEW_ONLY', 'ALREADY_SIGNED'].includes(r.block) && <PdfViewer url={data.file_url} className="h-[60vh]" />}
         </div>
       );
     }
@@ -211,6 +213,7 @@ export default function SignatureDialog({ requestId, open, onOpenChange }) {
               <span>{r.document_no}{r.version > 1 ? ` · ${r.version}번째 버전` : ''}</span>
               {r.status === 'OUT' && <span>서명 기한 {kstDate(r.due_at)}</span>}
               {r.aegis_company && <span>보낸 곳 {r.aegis_company}</span>}
+              {(r.parties || []).filter((p) => p.party === 'FACTORY').map((p) => <span key={p.company}>함께 서명 {p.company || '공장'}</span>)}
               {r.status === 'COMPLETED' && <Badge className="border-0 bg-primary/10 text-micro text-primary">체결</Badge>}
             </> : <span>계약서를 불러오는 중입니다</span>}
           </div></DialogDescription>

@@ -1,31 +1,58 @@
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
+import { partiesOf } from '../../base44/shared/contractParties.ts';
 
 const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// **굵은 글씨** — 상대방에게 꼭 설명해야 하는 조항
+const rich = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b style="font-weight:700;color:#0f172a;">$1</b>');
 
 // 조 제목: 한국어 "제1조 (목적)" · 중국어 "第一条（目的）"
 const ARTICLE = /^(제\s?\d+조|第[一二三四五六七八九十百]+条)/;
 // 양식이 넣는 표시: "[[다음 쪽]]" 은 쪽 나눔, "# 제목" 은 가운데 큰 제목 (예: 한·중 병기 계약서의 중국어본 시작)
 const PAGE_BREAK = /^\[\[다음 쪽\]\]$/;
 const SECTION = /^#\s+/;
+const HEADING = /^##\s+/;
+// 표 한 줄 "| 항목 | 내용 |". 두 칸이면 앞 칸이 항목 이름, 세 칸 이상이면 표의 첫 줄이 머리글
+const ROW = /^\|.*\|$/;
+const cellsOf = (line) => line.trim().slice(1, -1).split('|').map((c) => c.trim());
 const ANNEX = /^\[별첨/;
 const CLAUSE_NO = /^[①②③④⑤⑥⑦⑧⑨⑩]/;
 const SUB_ITEM = /^\s+\d+\./;
 const SIGN = /\((서명\/인|전자서명)\)/;
 
+function renderRow(line, i, lines) {
+  const cells = cellsOf(line);
+  const first = !ROW.test(String(lines[i - 1] || '').trim());
+  const last = !ROW.test(String(lines[i + 1] || '').trim());
+  const wide = cells.length > 2;
+  const head = wide && first;
+  const cont = !wide && !cells[0] && !first; // 앞줄에서 이어지는 값
+  const box = `margin:0;${last ? 'margin-bottom:6px;' : ''}display:flex;border:1px solid #cbd5e1;border-bottom-width:${last ? 1 : 0}px;${cont ? 'border-top-color:transparent;' : ''}`;
+  const td = cells.map((c, k) => {
+    const label = head || (!wide && k === 0);
+    const w = wide ? (k === 0 ? 'flex:0 0 18%;' : 'flex:1 1 0;') : (k === 0 ? 'flex:0 0 27%;' : 'flex:1 1 0;');
+    return `<div style="${w}min-width:0;box-sizing:border-box;padding:4px 8px;${k ? 'border-left:1px solid #cbd5e1;' : ''}${label ? 'background:#f1f5f9;font-weight:600;color:#0f172a;' : 'color:#1e2a3b;'}font-size:${wide ? 9.5 : 10.5}px;line-height:1.6;word-break:break-word;overflow-wrap:anywhere;">${rich(c) || '&nbsp;'}</div>`;
+  }).join('');
+  return `<div style="${box}">${td}</div>`;
+}
+
 // 계약서 본문 한 줄을 문서 스타일 HTML 블록으로 변환
-function renderLine(line) {
-  const text = esc(line.trim());
+function renderLine(line, i = 0, lines = []) {
+  const text = rich(line.trim());
   if (!line.trim()) return '<div style="height:9px;"></div>';
   if (PAGE_BREAK.test(line.trim())) return '<div data-break="1" style="height:0;"></div>';
   if (SECTION.test(line.trim())) {
     return `<div style="margin:6px 0 22px;padding-bottom:14px;border-bottom:2px solid #2563eb;text-align:center;font-size:19px;font-weight:800;letter-spacing:4px;color:#0f172a;">${esc(line.trim().replace(SECTION, ''))}</div>`;
   }
+  if (HEADING.test(line.trim())) {
+    return `<div data-head="1" style="margin:14px 0 6px;font-size:12px;font-weight:700;color:#2563eb;">${rich(line.trim().replace(HEADING, ''))}</div>`;
+  }
+  if (ROW.test(line.trim())) return renderRow(line, i, lines);
   if (ARTICLE.test(line)) {
-    return `<div style="margin:16px 0 6px;padding-bottom:4px;border-bottom:1px solid #e2e8f0;font-size:12.5px;font-weight:700;color:#0f172a;letter-spacing:-0.2px;">${text}</div>`;
+    return `<div data-head="1" style="margin:16px 0 6px;padding-bottom:4px;border-bottom:1px solid #e2e8f0;font-size:12.5px;font-weight:700;color:#0f172a;letter-spacing:-0.2px;">${text}</div>`;
   }
   if (ANNEX.test(line) || line.trim() === '특약 사항') {
-    return `<div style="margin:18px 0 6px;font-size:12px;font-weight:700;color:#2563eb;">${text}</div>`;
+    return `<div data-head="1" style="margin:18px 0 6px;font-size:12px;font-weight:700;color:#2563eb;">${text}</div>`;
   }
   if (CLAUSE_NO.test(line)) {
     return `<div style="margin:3px 0;padding-left:2px;text-indent:-2px;font-size:11px;line-height:1.75;color:#1e2a3b;">${text}</div>`;
@@ -37,6 +64,15 @@ function renderLine(line) {
     return `<div style="margin:8px 0;padding:8px 12px;border:1px solid #e2e8f0;border-radius:6px;font-size:11px;color:#0f172a;">${text}</div>`;
   }
   return `<div style="margin:3px 0;font-size:11px;line-height:1.75;color:#1e2a3b;">${text}</div>`;
+}
+
+// 제목 아래 한 줄: 당사자 · 날짜 · 금액. 공장이 보는 계약에는 고객에게 파는 금액을, 공장만 보는 계약에는 고객 이름도 넣지 않는다
+export function subtitle(contract, original = null) {
+  const ps = partiesOf(contract, original);
+  return [
+    ps.includes('CLIENT') ? contract.client_name : '', ps.includes('FACTORY') ? contract.factory_name : '', contract.contract_date,
+    !ps.includes('FACTORY') && contract.amount_usd ? `USD ${Number(contract.amount_usd).toLocaleString()}` : '',
+  ].filter(Boolean).join(' · ');
 }
 
 // PDF 크기 목표(9MB)와 [축소 비율, JPEG 화질] 단계 — 앞 단계가 목표를 넘으면 다음 단계로 다시 만든다
@@ -53,7 +89,7 @@ function pageJpeg(canvas, shrink, quality) {
 }
 
 // returnFile: true 면 내려받지 않고 { base64, pages } 를 돌려준다 (전자서명 요청 때 서버에 올려 고정)
-export async function generateContractPDF(contract, { returnFile = false } = {}) {
+export async function generateContractPDF(contract, { returnFile = false, original = null } = {}) {
   const PAGE_W = 794;
   const PAGE_H = Math.round((PAGE_W * 297) / 210);
   const PAD = 56;
@@ -70,9 +106,9 @@ export async function generateContractPDF(contract, { returnFile = false } = {})
   measure.style.cssText = `width:${PAGE_W - PAD * 2}px;font-family:'Noto Sans KR','Noto Sans SC','Malgun Gothic','Microsoft YaHei',sans-serif;color:#0f172a;`;
   measure.innerHTML = `
     <div style="margin-bottom:22px;padding-bottom:14px;border-bottom:2px solid #2563eb;text-align:center;">
-      <div style="font-size:19px;font-weight:800;letter-spacing:4px;color:#0f172a;">${esc(titleLine || contract.contract_title)}</div>
+      <div style="font-size:19px;font-weight:800;letter-spacing:4px;color:#0f172a;">${rich(titleLine || contract.contract_title)}</div>
       <div style="margin-top:8px;font-size:10px;color:#64748b;letter-spacing:0.5px;">
-        ${esc(contract.client_name || '')}${contract.contract_date ? ` · ${esc(contract.contract_date)}` : ''}${contract.amount_usd ? ` · USD ${Number(contract.amount_usd).toLocaleString()}` : ''}
+        ${esc(subtitle(contract, original))}
       </div>
     </div>
     ${rest.map(renderLine).join('')}
@@ -82,6 +118,7 @@ export async function generateContractPDF(contract, { returnFile = false } = {})
   try {
     await new Promise((r) => setTimeout(r, 60));
     const blocks = Array.from(measure.children);
+    const heightOf = (b) => { const st = window.getComputedStyle(b); return b.offsetHeight + (parseFloat(st.marginTop) || 0) + (parseFloat(st.marginBottom) || 0); };
     const pages = [[]];
     let used = 0;
     for (const block of blocks) {
@@ -89,11 +126,16 @@ export async function generateContractPDF(contract, { returnFile = false } = {})
         if (pages[pages.length - 1].length) { pages.push([]); used = 0; }
         continue;
       }
-      const style = window.getComputedStyle(block);
-      const h = block.offsetHeight + (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0);
+      const h = heightOf(block);
       if (used + h > USABLE && pages[pages.length - 1].length > 0) {
-        pages.push([]);
-        used = 0;
+        // 제목만 앞쪽 끝에 남지 않게, 바로 앞의 제목(과 빈 줄)은 다음 쪽으로 같이 넘긴다
+        const prev = pages[pages.length - 1];
+        let at = prev.length;
+        while (at > 1 && (prev[at - 1].dataset.head || !prev[at - 1].textContent.trim())) at--;
+        const carry = prev.slice(at).some((b) => b.dataset.head) ? prev.splice(at) : [];
+        while (carry.length && !carry[0].textContent.trim()) carry.shift();
+        pages.push(carry);
+        used = carry.reduce((n, b) => n + heightOf(b), 0);
       }
       pages[pages.length - 1].push(block);
       used += h;

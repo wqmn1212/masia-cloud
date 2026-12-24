@@ -95,6 +95,7 @@ export const ENTITY_NAMES: string[] = [
   'ServiceInvoice',
   'Shipment',
   'SignatureEvent',
+  'SignatureLink',
   'SignatureOtp',
   'SignatureRequest',
   'SocialConnection',

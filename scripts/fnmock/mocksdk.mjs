@@ -2,7 +2,10 @@
 let seq = 0;
 const match = (r, q) => Object.entries(q || {}).every(([k, v]) => (v && typeof v === 'object' && '$in' in v ? v.$in.includes(r[k]) : r[k] === v));
 const sortBy = (rows, sort) => { if (!sort) return rows; const d = sort.startsWith('-'); const f = sort.replace(/^-/, ''); return [...rows].sort((a, b) => ((a[f] ?? '') > (b[f] ?? '') ? 1 : (a[f] ?? '') < (b[f] ?? '') ? -1 : 0) * (d ? -1 : 1)); };
-const entity = (name) => ({
+// 시험용: globalThis.__realistic 이 켜져 있으면 기록을 복사해 돌려주고 매번 조금 기다린다 (실제 서버처럼 동시에 고칠 때의 어긋남을 흉내)
+const real = async (v) => { if (!globalThis.__realistic) return v; await new Promise((r) => setTimeout(r, Math.random() * 3)); return structuredClone(v); };
+const entity = (name) => { const e = rawEntity(name); return globalThis.__realistic ? Object.fromEntries(Object.entries(e).map(([k, f]) => [k, async (...a) => { await real(); return real(await f(...a)); }])) : e; };
+const rawEntity = (name) => ({
   list: async (sort, limit) => sortBy([...(globalThis.__db[name] ||= [])], sort).slice(0, limit || 1000),
   // filter(q, '정렬', 개수) 는 배열, filter(q, { sort, limit, cursor }) 는 한 쪽 { items, next_cursor } (새 SDK 의 쪽 나누기)
   filter: async (q, sort, limit) => {
@@ -25,6 +28,6 @@ export function createClientFromRequest() {
     auth: { me: async () => globalThis.__user },
     users: { inviteUser: async (email, role) => { (globalThis.__invites ||= []).push({ email, role }); return {}; } },
     entities,
-    asServiceRole: { entities, connectors: { getConnection: async (type) => ({ accessToken: globalThis.__connToken || `token-${type}` }) }, integrations: { Core: { InvokeLLM: async (a) => globalThis.__llm(a), UploadPrivateFile: async ({ file }) => ({ file_uri: `private://${file.name}` }), GenerateImage: async (a) => (globalThis.__img ? globalThis.__img(a) : { url: 'https://img.example/render.png' }), CreateFileSignedUrl: async ({ file_uri }) => ({ signed_url: globalThis.__signed ? globalThis.__signed(file_uri) : `https://files.example/${file_uri}` }), SendEmail: async (m) => { (globalThis.__emails ||= []).push(m); return {}; } } } },
+    asServiceRole: { entities, connectors: { getConnection: async (type) => ({ accessToken: globalThis.__connToken || `token-${type}` }) }, integrations: { Core: { InvokeLLM: async (a) => globalThis.__llm(a), UploadPrivateFile: async ({ file }) => { if (!globalThis.__files) return { file_uri: `private://${file.name}` }; const uri = `private://${++seq}-${file.name}`; globalThis.__files[uri] = new Uint8Array(await file.arrayBuffer()); return { file_uri: uri }; }, GenerateImage: async (a) => (globalThis.__img ? globalThis.__img(a) : { url: 'https://img.example/render.png' }), CreateFileSignedUrl: async ({ file_uri }) => ({ signed_url: globalThis.__signed ? globalThis.__signed(file_uri) : `https://files.example/${file_uri}` }), SendEmail: async (m) => { (globalThis.__emails ||= []).push(m); return {}; } } } },
   };
 }

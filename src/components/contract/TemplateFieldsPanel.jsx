@@ -5,10 +5,10 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/use-toast';
-import { itemsText, parseItems, templateMissing } from '@/lib/contractTemplates';
+import { itemsText, parseItems, templateMissing, visibleFields } from '@/lib/contractTemplates';
 import { translateFieldsToCN } from '@/lib/translate';
 
-// 양식 입력 칸: 당사자·품목·금액·결제 조건. 여기 값으로 한국어본·중국어본 본문을 같이 만든다.
+// 양식 입력 칸: 당사자·제품·조건. 여기 값으로 본문을 만든다. 두 언어로 된 양식은 한국어본과 중국어본이 같은 값을 쓴다.
 export default function TemplateFieldsPanel({ template, fields, onChange, locked }) {
   const [busy, setBusy] = useState(false);
   const set = (k, v) => onChange({ ...fields, [k]: v });
@@ -50,16 +50,41 @@ export default function TemplateFieldsPanel({ template, fields, onChange, locked
         <div key={fl.key}>
           <Label>{fl.label}</Label>
           <select value={v} disabled={locked} onChange={(e) => set(fl.key, e.target.value)} className="h-9 w-full rounded-md border bg-background px-2 text-body" aria-label={fl.label}>
-            {fl.options.map((o) => <option key={o} value={o}>{o}</option>)}
+            {fl.options.map((o) => (Array.isArray(o) ? <option key={o[0]} value={o[0]}>{o[1]}</option> : <option key={o} value={o}>{o}</option>))}
           </select>
+          {fl.help && <p className="mt-1 text-caption text-muted-foreground">{fl.help}</p>}
+        </div>
+      );
+    }
+    if (fl.type === 'checks') {
+      const on = Array.isArray(v) ? v : [];
+      return (
+        <fieldset key={fl.key} className="md:col-span-2" disabled={locked}>
+          <legend className="text-label font-medium">{fl.label}{fl.required && <span className="text-destructive"> *</span>}</legend>
+          <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-2">
+            {fl.options.map(([k, label]) => (
+              <label key={k} className="flex items-center gap-1.5 text-body">
+                <input type="checkbox" className="h-4 w-4 accent-primary" checked={on.includes(k)} onChange={(e) => set(fl.key, fl.options.map((o) => o[0]).filter((x) => (x === k ? e.target.checked : on.includes(x))))} />{label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      );
+    }
+    if (fl.type === 'textarea') {
+      return (
+        <div key={fl.key} className="md:col-span-2">
+          <Label>{fl.label}{fl.required && <span className="text-destructive"> *</span>}</Label>
+          <Textarea value={v} rows={Math.min(12, Math.max(3, String(v).split('\n').length + 1))} disabled={locked} placeholder={fl.placeholder || ''} aria-label={fl.label} onChange={(e) => set(fl.key, e.target.value)} className="text-body" />
         </div>
       );
     }
     return (
-      <div key={fl.key}>
+      <div key={fl.key} className={fl.wide ? 'md:col-span-2' : ''}>
         <Label>{fl.label}{fl.required && <span className="text-destructive"> *</span>}</Label>
-        <Input type={fl.type === 'number' ? 'number' : 'text'} value={v} disabled={locked} placeholder={fl.placeholder || ''} aria-label={fl.label}
+        <Input type={['number', 'date'].includes(fl.type) ? fl.type : 'text'} value={v} disabled={locked} placeholder={fl.placeholder || ''} aria-label={fl.label}
           onChange={(e) => set(fl.key, fl.type === 'number' ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value)} />
+        {fl.help && <p className="mt-1 text-caption text-muted-foreground">{fl.help}</p>}
       </div>
     );
   };
@@ -68,10 +93,10 @@ export default function TemplateFieldsPanel({ template, fields, onChange, locked
   return (
     <div className="space-y-4 rounded-lg border bg-muted/30 p-3">
       <p className="text-caption text-muted-foreground">{template.description}</p>
-      {template.groups.map((g) => (
+      {template.groups.filter((g) => visibleFields(g, fields).length).map((g) => (
         <div key={g.title} className="space-y-2">
           <p className="text-label font-semibold">{g.title}</p>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{g.fields.map(field)}</div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{visibleFields(g, fields).map(field)}</div>
         </div>
       ))}
       {Number.isFinite(adv) && fields.advance_pct !== '' && adv >= 0 && adv <= 100 && (

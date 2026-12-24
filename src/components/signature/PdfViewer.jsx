@@ -60,7 +60,7 @@ function Page({ doc, number, width, overlay, onPageClick, onPageMove, onPageLeav
 }
 
 // onPageMove(쪽, x, y)·onPageLeave: 실시간 리뷰에서 내 커서 위치를 알릴 때
-export default function PdfViewer({ url, onReachEnd, className = '', overlay, onPageClick, onPageMove, onPageLeave, maxWidth = 820, endLabel = '계약서 끝', errorText = '계약서를 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.' }) {
+export default function PdfViewer({ url, onReachEnd, className = '', overlay, onPageClick, onPageMove, onPageLeave, maxWidth = 820, endLabel = '계약서 끝', pageUnit = '쪽', errorText = '계약서를 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.' }) {
   const box = useRef(null);
   const end = useRef(null);
   const fired = useRef(false);
@@ -98,7 +98,7 @@ export default function PdfViewer({ url, onReachEnd, className = '', overlay, on
         : (
           <div className="flex flex-col items-center gap-2">
             {width > 0 && Array.from({ length: doc.numPages }, (_, i) => <Page key={i} doc={doc} number={i + 1} width={width} overlay={overlay} onPageClick={onPageClick} onPageMove={onPageMove} onPageLeave={onPageLeave} />)}
-            <div ref={end} className="py-2 text-center text-caption text-muted-foreground">— {endLabel} ({doc.numPages}쪽) —</div>
+            <div ref={end} className="py-2 text-center text-caption text-muted-foreground">— {endLabel} ({doc.numPages}{pageUnit}) —</div>
           </div>
         )}
     </div>

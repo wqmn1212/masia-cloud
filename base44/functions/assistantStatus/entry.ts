@@ -44,11 +44,12 @@ export default async function (req: Request) {
       for (const r of reqs) if (!latest.has(r.contract_id)) latest.set(r.contract_id, r);
       const list = [...latest.values()];
       const view = (r: any) => {
-        const s = (r.signers || [])[0] || {};
+        const all = r.signers || [];
+        const s = all.find((x: any) => x.status !== 'SIGNED') || all[0] || {}; // 아직 서명하지 않은 당사자
         const expired = r.status === 'OUT' && Date.parse(r.due_at) < Date.now();
         return {
           contract_id: r.contract_id, document_no: r.document_no, title: r.document_title, version: r.version, status: expired ? 'EXPIRED' : r.status,
-          signer: s.name || s.email || '', signer_viewed: s.status === 'VIEWED' || !!s.viewed_at, sent_days_ago: days(r.created_date), due_date: kstDate(r.due_at),
+          signer: s.name || s.email || '', ...(all.length > 1 ? { waiting_for: all.filter((x: any) => x.status !== 'SIGNED').map((x: any) => (x.party === 'FACTORY' ? '공장' : '고객')).join(', ') } : {}), signer_viewed: s.status === 'VIEWED' || !!s.viewed_at, sent_days_ago: days(r.created_date), due_date: kstDate(r.due_at),
           completed_date: kstDate(r.completed_at), decline_reason: r.decline_reason || '',
         };
       };

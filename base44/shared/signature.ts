@@ -12,10 +12,18 @@ export const MAX_PDF_BYTES = 10 * 1024 * 1024;
 export const MAX_SIGNATURE_IMAGE_BYTES = 600 * 1024;
 export const SIGN_METHODS = ['DRAW', 'TYPE', 'SEAL'];
 export const REQUEST_STATUS = ['OUT', 'COMPLETED', 'DECLINED', 'REVOKED', 'EXPIRED'];
-export const EVENT_TYPES = ['SENT', 'VIEWED', 'READ_TO_END', 'OTP_SENT', 'OTP_VERIFIED', 'OTP_FAILED', 'SIGNED', 'DECLINED', 'REVOKED', 'EXPIRED', 'COMPLETED', 'DOWNLOADED', 'REMINDED', 'EXTENDED'];
+export const EVENT_TYPES = ['SENT', 'VIEWED', 'READ_TO_END', 'OTP_SENT', 'OTP_VERIFIED', 'OTP_FAILED', 'SIGNED', 'DECLINED', 'REVOKED', 'EXPIRED', 'COMPLETED', 'DOWNLOADED', 'REMINDED', 'EXTENDED', 'LINK_ISSUED'];
 
 // 고객이 서명 직전에 체크하는 문구. 바꾸면 이후 서명부터 적용되고, 서명 기록에는 그때의 원문이 남는다.
 export const CONSENT_TEXT = '위 계약서 내용을 끝까지 확인했으며, 이지스 클라우드의 전자서명으로 이 계약을 체결하는 데 동의합니다. 이 전자서명은 자필 서명 또는 기명날인과 같은 효력을 갖는 것으로 합니다.';
+
+// 공장도 받는 완료본의 기록 표에 함께 적는 중국어 이름
+export const EVENT_LABEL_ZH: Record<string, string> = {
+  SENT: '发送签署邀请', VIEWED: '查看', READ_TO_END: '已阅读全文', OTP_SENT: '发送验证码', OTP_VERIFIED: '身份确认', OTP_FAILED: '验证码错误', SIGNED: '签署',
+  DECLINED: '申请修改', REVOKED: '撤回', EXPIRED: '已过期', COMPLETED: '签署完成', DOWNLOADED: '下载', REMINDED: '提醒', EXTENDED: '延长期限', LINK_ISSUED: '重新发送链接',
+};
+// 공장 서명자가 체크하는 문구 (같은 뜻의 중국어)
+export const CONSENT_TEXT_ZH = '本人已完整阅读上述合同内容，同意通过艾吉斯云（AEGIS Cloud）的电子签名签订本合同，并同意该电子签名与亲笔签名、签字盖章具有同等效力。';
 
 // 계약서 본문에 있어야 하는 전자서명 조항 (조항 라이브러리·템플릿과 같은 문구)
 export const ESIGN_CLAUSE_TITLE = '(전자서명)';
@@ -134,6 +142,34 @@ export function signerBlock(req: any, userId: string, now = Date.now()) {
   return null;
 }
 
+// ── 여러 당사자 ────────────────────────────────────────────────
+// party 가 없는 예전 요청의 서명자는 고객이다
+export const partyOf = (s: any) => (s?.party === 'FACTORY' ? 'FACTORY' : 'CLIENT');
+export const pendingSigners = (r: any) => (r?.signers || []).filter((s: any) => !['SIGNED', 'DECLINED'].includes(s.status));
+
+/**
+ * 서명 기록(SIGNED)으로 서명자 상태를 맞춘다. 두 회사가 같은 순간에 저장하면 signers 배열이 서로 덮어쓸 수 있는데,
+ * 서명 기록은 한 건씩 따로 남으므로 기록을 기준으로 되살린다.
+ */
+export function mergeSigned(signers: any[], events: any[]) {
+  return (signers || []).map((s: any) => {
+    if (s.status === 'SIGNED') return s;
+    const ev = [...(events || [])].reverse().find((e: any) => e.type === 'SIGNED' && e.actor_id === s.user_id);
+    if (!ev) return s;
+    const d = ev.data || {};
+    return { ...s, status: 'SIGNED', signed_name: d.name || '', signed_title: d.title || '', signed_company: d.company || '', method: d.method || '', signature_file_uri: d.signature_file_uri || '', signed_at: d.signed_at || ev.at };
+  });
+}
+/** 완료본은 마지막에 서명한 쪽만 만든다 (둘 다 만들면 완료본이 두 개가 된다) */
+export function isLastSigner(events: any[], userId: string) {
+  const signed = (events || []).filter((e: any) => e.type === 'SIGNED').sort((a: any, b: any) => Number(b.seq) - Number(a.seq));
+  return !!signed.length && signed[0].actor_id === userId;
+}
+
+export const BLOCK_TEXT_ZH: Record<string, string> = {
+  NOT_FOUND: '找不到该合同', REVOKED: '该合同已由负责人撤回', DECLINED: '该合同已申请修改，修改后将重新发送', COMPLETED: '该合同已签署完成',
+  EXPIRED: '签署期限已过，请联系艾吉斯负责人', NOT_OUT: '当前状态无法签署', NOT_SIGNER: '您不是该合同的指定签署人', ALREADY_SIGNED: '您已签署',
+};
 export const BLOCK_TEXT: Record<string, string> = {
   NOT_FOUND: '계약서를 찾을 수 없습니다', REVOKED: '담당자가 회수한 계약서입니다', DECLINED: '수정을 요청한 계약서입니다. 담당자가 고친 계약서를 다시 보내 드립니다',
   COMPLETED: '이미 체결된 계약서입니다', EXPIRED: '서명 기한이 지났습니다. 담당자에게 다시 요청해 주세요', NOT_OUT: '서명할 수 없는 상태입니다',
@@ -174,5 +210,5 @@ export function fromBase64(b64: string) {
 // 감사 추적 표시용 이름
 export const EVENT_LABEL: Record<string, string> = {
   SENT: '서명 요청', VIEWED: '열람', READ_TO_END: '본문 끝까지 확인', OTP_SENT: '인증번호 발송', OTP_VERIFIED: '본인 확인', OTP_FAILED: '인증 실패',
-  SIGNED: '서명', DECLINED: '수정 요청', REVOKED: '회수', EXPIRED: '기한 지남', COMPLETED: '체결 완료', DOWNLOADED: '완료본 내려받기', REMINDED: '다시 알림', EXTENDED: '기한 연장',
+  SIGNED: '서명', DECLINED: '수정 요청', REVOKED: '회수', EXPIRED: '기한 지남', COMPLETED: '체결 완료', DOWNLOADED: '완료본 내려받기', REMINDED: '다시 알림', EXTENDED: '기한 연장', LINK_ISSUED: '공장 링크 다시 발급',
 };

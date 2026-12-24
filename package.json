@@ -59,6 +59,7 @@
     "check:security": "node --import ./scripts/fnmock/register.mjs scripts/check-security.mjs",
     "check:order-cost": "node scripts/check-order-cost.mjs",
     "check:signature": "node scripts/check-signature.mjs",
+    "check:contract-signing": "node --import ./scripts/fnmock/register.mjs scripts/check-contract-signing.mjs",
     "check:dest-cost-invoice": "node scripts/check-dest-cost-invoice.mjs",
     "check:admin-inbox": "node scripts/check-admin-inbox.mjs",
     "check:md-tables": "node scripts/check-md-tables.mjs",
