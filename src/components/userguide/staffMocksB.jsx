@@ -79,10 +79,10 @@ export function HolidayMock({ zh }) {
   return (
     <Frame title="중국 휴무" badge={L(zh, '예시 화면', '示例画面')}>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        <Field label="휴일" value="춘절 · 2027-02-06 ~ 02-12" />
+        <Field label="휴일" value="춘절 · 2027-02-05 ~ 02-13" />
         <Mark n={1}><Field label="공장 앞뒤 추가 휴무(일)" value="5" /></Mark>
         <Mark n={2}><Field label="발주 마감일" value="2027-01-15" /></Mark>
-        <Mark n={3}><Field label="조휴 근무일" value="2027-01-30, 02-20" /></Mark>
+        <Mark n={3}><Field label="조휴 근무일" value="2027-01-31, 02-14" /></Mark>
         <Mark n={4}><div className="flex items-center gap-2 p-1"><input type="checkbox" checked readOnly tabIndex={-1} />고객 발주 마감 안내</div></Mark>
         <Mark n={5}><Field label="공장별 휴무" value="선전 A공장 · 11-03 ~ 11-05" /></Mark>
       </div>
