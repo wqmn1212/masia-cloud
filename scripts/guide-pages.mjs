@@ -115,7 +115,7 @@ ${guides.map((g) => `<item><title>${esc(g.title)}</title><link>${readUrl(g.slug)
 
 export const naverSitemap = (guides) => `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${[...['/', '/about', '/pricing', '/portfolio', '/cloud', VIEWER_PATH].map((p) => `<url><loc>${SITE}${p}</loc></url>`),
+${[...['/', '/about', '/pricing', '/portfolio', '/cloud', VIEWER_PATH, QC_PATH].map((p) => `<url><loc>${SITE}${p}</loc></url>`),
   `<url><loc>${SITE}/read/index.html</loc></url>`,
   ...guides.map((g) => `<url><loc>${readUrl(g.slug)}</loc><lastmod>${String(g.updated_date || g.published_at || '').slice(0, 10)}</lastmod></url>`)].join('\n')}
 </urlset>

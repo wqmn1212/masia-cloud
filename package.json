@@ -34,6 +34,7 @@
     "check:inquiry-estimate": "node --import ./scripts/fnmock/register.mjs scripts/check-inquiry-estimate.mjs",
     "check:step-viewer": "node --import ./scripts/fnmock/register.mjs scripts/check-step-viewer.mjs",
     "check:guide-pages": "node scripts/check-guide-pages.mjs",
+    "check:search-notify": "node --import ./scripts/fnmock/register.mjs scripts/check-search-notify.mjs",
     "check:guide": "node scripts/check-guide.mjs",
     "check:staff-menu": "node scripts/check-staff-menu.mjs",
     "check:today-work": "node scripts/check-today-work.mjs",
