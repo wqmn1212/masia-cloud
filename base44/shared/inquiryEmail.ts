@@ -1,7 +1,7 @@
 import { emailLayout, p, facts, esc, steps, heading, strong } from './emailLayout.ts';
 
 // 문의자 접수 확인 메일 (한·영·중) — 공통 메일 틀
-export function inquiryReceivedEmail(lang: string, d: { company: string; typeLabel: string; categories: string[]; quantity: string; attachments: number; quoteCheck?: boolean; guideTitle?: string }) {
+export function inquiryReceivedEmail(lang: string, d: { company: string; typeLabel: string; categories: string[]; quantity: string; attachments: number; quoteCheck?: boolean; inspection?: boolean; guideTitle?: string }) {
   const L = lang === 'en' || lang === 'zh' ? lang : 'ko';
   const t = {
     ko: { kind: '문의 접수', eyebrow: '접수 완료', title: '제조 문의가 접수되었습니다', pre: '영업일 기준 1일 안에 담당자가 회신드립니다',
@@ -27,6 +27,13 @@ export function inquiryReceivedEmail(lang: string, d: { company: string; typeLab
     rows: [['회사명', d.company], ['신청 내용', d.typeLabel], ['첨부', `${d.attachments}개`]],
     steps: [['확인 연락', '검토할 수 있는지와 일정, 더 필요한 자료를 알려 드립니다'], ['견적서 검토', '진행하기로 하시면 원가 구성, 빠진 사양, 납기를 검토합니다'], ['의견서 전달', '검토 의견서와 협상 포인트를 보내 드립니다']],
     foot: '이 메일은 신청 접수 확인용 자동 메일입니다. 추가로 전할 내용이 있으면 담당자 회신 메일에 답장해 주세요.',
+  });
+  // 공장 실사·검수 문의는 고객이 거래하는 공장에 가는 일이다
+  if (d.inspection) Object.assign(t, {
+    title: '실사·검수 문의를 받았습니다',
+    lead: `안녕하세요. 보내 주신 문의를 잘 받았습니다.<br>영업일 기준 ${strong('1일 안에')} 가능한 일정과 범위를 알려 드립니다. 문의만으로는 비용이 청구되지 않습니다.`,
+    rows: [['회사명', d.company], ['문의 내용', d.typeLabel], ['수량', d.quantity || '-'], ['첨부', `${d.attachments}개`]],
+    steps: [['범위와 일정 확인', '공장 위치와 수량을 보고 무엇을 몇 개 검사할지 정합니다'], ['현장 방문', '중국 동관 지사 직원이 공장에서 확인하고 사진으로 남깁니다'], ['보고서 전달', '한국어 보고서를 보내 드립니다']],
   });
   // 제조 가이드 문의 버튼으로 들어온 경우: 어떤 글을 보고 문의했는지 감사 인사에 넣는다
   const g = d.guideTitle ? esc(d.guideTitle) : '';

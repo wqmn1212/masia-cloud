@@ -15,8 +15,8 @@ export const formatBytes = (n) => {
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 };
 
-// 유입 이름과 개인정보 보관 기한 (기한은 도면 뷰어·견적 검증 문의에만 적혀 있다). 지난 문의는 표시만 하고 지우지 않는다
-export const sourceLabel = (lead) => ({ step_viewer: '도면 뷰어', quote_check: '견적 검증', sketch_tool: '스케치 시안', landing: '홈페이지' }[lead?.source] || lead?.source || '-');
+// 유입 이름과 개인정보 보관 기한 (기한은 도면 뷰어·견적 검증·서비스 페이지 문의에만 적혀 있다). 지난 문의는 표시만 하고 지우지 않는다
+export const sourceLabel = (lead) => ({ step_viewer: '도면 뷰어', quote_check: '견적 검증', service_page: '서비스 페이지', sketch_tool: '스케치 시안', landing: '홈페이지' }[lead?.source] || lead?.source || '-');
 export const retentionOver = (lead, now = Date.now()) => {
   const t = new Date(lead?.viewer_inquiry?.retention_until || '').getTime();
   return Number.isFinite(t) && t < now && lead.status !== 'converted';

@@ -1,5 +1,6 @@
 import React from 'react';
 import { footer, tx } from '@/lib/landingContent';
+import { SERVICE_LIST, servicePath } from '@/lib/serviceList';
 
 export default function LandingFooter({ lang }) {
   return (
@@ -12,6 +13,12 @@ export default function LandingFooter({ lang }) {
         <a href="/cloud" className="text-[13px] font-semibold text-landing-ink2 hover:text-landing-brand">AEGIS Cloud</a>
         <div className="text-[12.5px] text-landing-muted3 font-mono">{footer.copyright}</div>
       </div>
+      {/* 서비스 소개 글은 한국어뿐이라 한국어 화면에서만 보인다 */}
+      {lang === 'ko' && (
+        <nav aria-label="서비스" className="mx-auto mt-6 flex max-w-[1200px] flex-wrap gap-x-5 gap-y-2.5 text-[13px]">
+          {SERVICE_LIST.map((s) => <a key={s.slug} href={servicePath(s.slug)} className="font-semibold text-landing-ink2 hover:text-landing-brand">{s.name}</a>)}
+        </nav>
+      )}
       <address className="max-w-[1200px] mx-auto mt-5 pt-5 border-t border-landing-line not-italic flex flex-col lg:flex-row gap-1.5 lg:gap-8 text-[12.5px] text-landing-muted2">
         {footer.addresses.map((a) => (
           <p key={a.address} className="flex flex-col sm:flex-row sm:gap-2"><span className="font-semibold text-landing-ink2 whitespace-nowrap">{tx(a.label, lang)}</span><span>{a.address}</span></p>

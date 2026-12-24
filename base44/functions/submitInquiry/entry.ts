@@ -5,7 +5,7 @@ import { uploadPrivateAttachments, linkCardAttachments } from '../../shared/priv
 import { emailLayout, p, facts, esc, heading, textToHtml, button } from '../../shared/emailLayout.ts';
 import { inquiryReceivedEmail } from '../../shared/inquiryEmail.ts';
 import { allowPublicMail, clientIp } from '../../shared/publicMailGuard.ts';
-import { QUOTE_CONSENT, QUOTE_SOURCE, VIEWER_CONSENT, VIEWER_PER_DAY, VIEWER_SOURCE, checkViewerInquiry, drawingText, retentionUntil, viewerIpHash, viewerLimited } from '../../shared/viewerInquiry.ts';
+import { QUOTE_CONSENT, QUOTE_SOURCE, SERVICE_NAMES, SERVICE_SOURCE, VIEWER_CONSENT, VIEWER_PER_DAY, VIEWER_SOURCE, checkViewerInquiry, drawingText, retentionUntil, viewerIpHash, viewerLimited } from '../../shared/viewerInquiry.ts';
 import { cleanDrawingParts } from '../../shared/inquiryEstimate.ts';
 
 // 랜딩 페이지 공개 문의 접수 — 비로그인 호출. 사용자 토큰을 신뢰하지 않고 서버가 tenant_id 를 결정한다.
@@ -29,10 +29,13 @@ export default async function (req) {
       return Response.json({ error: 'invalid email' }, { status: 400 });
     }
 
-    // 도면 뷰어·견적 검증 양식: 동의가 필수이고 하루 접수 제한을 더 본다. 홈페이지 문의 양식은 예전 그대로다
+    // 도면 뷰어·견적 검증·서비스 페이지 양식: 동의가 필수이고 하루 접수 제한을 더 본다. 홈페이지 문의 양식은 예전 그대로다
     const viewer = body.form === VIEWER_SOURCE;
     const quote = body.form === QUOTE_SOURCE;
-    const openForm = viewer ? VIEWER_SOURCE : quote ? QUOTE_SOURCE : '';
+    const service = body.form === SERVICE_SOURCE;
+    const serviceName = service && Object.hasOwn(SERVICE_NAMES, String(body.service)) ? SERVICE_NAMES[body.service] : '';
+    const inspection = service && body.service === 'factory-inspection'; // 제품 제작이 아니라 단건 상품 문의
+    const openForm = viewer ? VIEWER_SOURCE : quote ? QUOTE_SOURCE : service ? SERVICE_SOURCE : '';
     const bad = openForm ? checkViewerInquiry(body) : null;
     if (bad) return Response.json(bad, { status: 400 });
 
@@ -65,8 +68,8 @@ export default async function (req) {
       : [];
     const lang = ['ko', 'en', 'zh'].includes(body.lang) ? body.lang : 'ko';
     // 문의 유형: turnkey(턴키 납품 의뢰, 기본) · monthly(제조팀 구독 상담) · sourcing(단건 상품)
-    const inquiryType = quote ? 'sourcing' : ['turnkey', 'monthly', 'sourcing'].includes(body.inquiry_type) ? body.inquiry_type : 'turnkey';
-    const typeLabel = quote ? '견적 검증 신청' : { turnkey: '턴키 납품 의뢰', monthly: '제조팀 구독 상담', sourcing: '단건 상품' }[inquiryType as 'turnkey'];
+    const inquiryType = quote || inspection ? 'sourcing' : service ? 'turnkey' : ['turnkey', 'monthly', 'sourcing'].includes(body.inquiry_type) ? body.inquiry_type : 'turnkey';
+    const typeLabel = quote ? '견적 검증 신청' : service ? `${serviceName || '서비스'} 문의` : { turnkey: '턴키 납품 의뢰', monthly: '제조팀 구독 상담', sourcing: '단건 상품' }[inquiryType as 'turnkey'];
     const interest = quote ? 'QUOTE_REVIEW' : INTERESTS.includes(body.interest) ? body.interest : 'UNDECIDED';
     const isEnt = interest === 'ENTERPRISE';
     const expectedVolume = isEnt ? clean(body.expected_volume, 200) : '';
@@ -86,7 +89,7 @@ export default async function (req) {
       categories,
       quantity: clean(body.quantity, 200),
       target_price: clean(body.target_price, 200),
-      detail: [clean(body.detail, 5000), openForm ? drawingText(viewer ? body.drawings : [], body.omitted_files) : '', quote && !attachments.length ? '[견적서가 첨부되지 않았습니다 · 받을 방법을 안내해 주세요]' : ''].filter(Boolean).join('\n\n'),
+      detail: [serviceName ? `[${serviceName} 페이지에서 보낸 문의]` : '', clean(body.detail, 5000), openForm ? drawingText(viewer ? body.drawings : [], body.omitted_files) : '', quote && !attachments.length ? '[견적서가 첨부되지 않았습니다 · 받을 방법을 안내해 주세요]' : ''].filter(Boolean).join('\n\n'),
       attachments,
       lang,
       source: openForm || clean(body.utm_source, 100) || 'landing',
@@ -107,7 +110,7 @@ export default async function (req) {
     // 문의 접수 즉시 본사 팀 TaskCard 자동 생성 (고객 공개는 팀 발급 후 수동 토글)
     const card = await svc.entities.TaskCard.create({
       tenant_id: tenant.id,
-      title: `[${viewer ? '도면 뷰어' : quote ? '견적 검증' : isEnt ? '엔터프라이즈' : inquiryType === 'monthly' ? '제조팀 구독 상담' : inquiryType === 'sourcing' ? '단건 상품' : '턴키 문의'}] ${lead.company} · ${categories[0] || '미분류'}`,
+      title: `[${viewer ? '도면 뷰어' : quote ? '견적 검증' : service ? serviceName || '서비스 문의' : isEnt ? '엔터프라이즈' : inquiryType === 'monthly' ? '제조팀 구독 상담' : inquiryType === 'sourcing' ? '단건 상품' : '턴키 문의'}] ${lead.company} · ${categories[0] || '미분류'}`,
       status: 'TODO',
       priority: isEnt ? 'HIGH' : 'MEDIUM',
       source: 'landing_lead',
@@ -169,7 +172,7 @@ export default async function (req) {
         to: email,
         from_name: 'AEGIS',
         subject: lang === 'en' ? 'We received your request — AEGIS' : lang === 'zh' ? '已收到您的询价 — AEGIS' : '문의가 접수되었습니다 — AEGIS',
-        body: inquiryReceivedEmail(lang, { company: lead.company, typeLabel, categories, quantity: lead.quantity, attachments: attachments.length, quoteCheck: quote, guideTitle: guide?.title }),
+        body: inquiryReceivedEmail(lang, { company: lead.company, typeLabel, categories, quantity: lead.quantity, attachments: attachments.length, quoteCheck: quote, inspection, guideTitle: guide?.title }),
       });
     } catch (_e) { /* 미등록 주소 발송 실패 허용 */ }
 

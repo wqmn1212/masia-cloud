@@ -22,7 +22,7 @@ export default function LeadBoardCard({ lead, provided, dragging, onClick }) {
       <p className="text-caption text-muted-foreground truncate">{lead.contact_name} · {lead.email}</p>
       <div className="mt-2 flex flex-wrap gap-1">
         {lead.utm_source === 'guide' && <Badge className="border-0 bg-primary/10 text-primary hover:bg-primary/10 text-micro">가이드: {lead.utm_campaign}</Badge>}
-        {['step_viewer', 'quote_check'].includes(lead.source) && <Badge className="border-0 bg-primary/10 text-primary hover:bg-primary/10 text-micro">{sourceLabel(lead)}</Badge>}
+        {['step_viewer', 'quote_check', 'service_page'].includes(lead.source) && <Badge className="border-0 bg-primary/10 text-primary hover:bg-primary/10 text-micro">{sourceLabel(lead)}</Badge>}
         {retentionOver(lead) && <Badge className="border-0 bg-warning/15 text-warning-text hover:bg-warning/15 text-micro">보관 기간 지남</Badge>}
         {(lead.categories || []).slice(0, 2).map((c) => <Badge key={c} variant="outline" className="text-micro">{c}</Badge>)}
         {lead.attachments?.length > 0 && (

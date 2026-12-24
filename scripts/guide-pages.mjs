@@ -3,7 +3,8 @@
 //   /rss.xml · /sitemap-naver.xml  네이버 서치어드바이저에 제출할 주소
 //   /tools/step-viewer.html  공개 도면 뷰어의 글 (모든 검색엔진에 보인다. 가이드 글을 못 읽어도 만든다)
 //   /quote-check.html  견적 검증 신청 페이지의 글과 카카오톡·메일 미리보기 태그
-//   /llms.txt  AI 용 안내 (public/llms.txt 뒤에 질문·답과 공개 글 목록을 붙인다)
+//   /services/<slug>.html  서비스 소개 5개. 글은 src/lib/serviceContent.js (화면과 같다). 모든 검색엔진에 보인다
+//   /llms.txt  AI 용 안내 (public/llms.txt 뒤에 서비스, 질문·답, 공개 글 목록을 붙인다)
 //   /index.html  모든 화면의 바탕 HTML 에 회사 정보와 질문·답을 넣는다. 화면을 실행하지 않는 AI 로봇도 읽는다 (앱이 켜지면 main.jsx 가 지운다)
 // 이유: 네이버(Yeti)·다음 로봇은 호스팅의 로봇용 화면 대상이 아니고, 빙과 AI 로봇도 /guides/<slug> 에서 공통 제목만 받을 때가 많다.
 // 구글은 화면을 실행해 /guides/<slug> 를 읽으므로 /read/ 는 구글에서만 숨긴다 (같은 글이 두 번 잡히지 않게). 빙은 본문이 든 /read/ 를 쓴다.
@@ -20,6 +21,8 @@ import { mentionsStep, VIEWER_FAQ, VIEWER_H1, VIEWER_LEAD, VIEWER_PATH, VIEWER_P
 import { COMPANY_FAQ, FACTS, FACTS_LEAD, FEATURED_GUIDES } from '../src/lib/companyFacts.js';
 import { guideJsonLd } from '../src/lib/guideSchema.js';
 import { QC_FAQ, QC_FREE, QC_H1, QC_LEAD, QC_PATH, QC_POINTS, QC_PRICE, QC_SEO, QC_STEPS } from '../src/lib/quoteCheckContent.js';
+import { SERVICES, serviceJsonLd } from '../src/lib/serviceContent.js';
+import { serviceForGuide, servicePath, serviceUrl } from '../src/lib/serviceList.js';
 
 const SITE = 'https://aegistrade.biz';
 const APP = '6a0c1b56a385588fbd4454f5';
@@ -78,7 +81,7 @@ export function articleHtml(shell, g) {
     url,
     type: 'article',
     jsonLd: guideJsonLd(g, url),
-    body: `<p><a href="/read/index.html">제조 가이드</a></p><article><h1>${esc(g.title)}</h1>${md}${mentionsStep(g) ? `<p><a href="${VIEWER_PATH}">STEP 도면을 3D로 열어 확인하고 바로 문의하기</a></p>` : ''}</article>`,
+    body: `<p><a href="/read/index.html">제조 가이드</a></p><article><h1>${esc(g.title)}</h1>${md}${mentionsStep(g) ? `<p><a href="${VIEWER_PATH}">STEP 도면을 3D로 열어 확인하고 바로 문의하기</a></p>` : ''}<p>이지스가 하는 일: <a href="${servicePath(serviceForGuide(g).slug)}">${esc(serviceForGuide(g).name)}</a></p></article>`,
   });
 }
 
@@ -99,6 +102,15 @@ export const quoteCheckHtml = (shell) => pageHtml(shell, {
   body: `<h1>${esc(QC_H1.join(' '))}</h1><p>${esc(QC_LEAD)}</p><p>1건 ${esc(QC_PRICE)}, 부가세 별도. ${esc(QC_FREE)}</p>${[...QC_POINTS, ...QC_STEPS, ...QC_FAQ].map(([h, d]) => `<h2>${esc(h)}</h2><p>${esc(d)}</p>`).join('')}<p><a href="/#contact">제조 문의하기</a></p>`,
 });
 
+// 서비스 소개: 화면(ServicePage.jsx)과 같은 글을 HTML 에 넣는다. 이 주소가 하나뿐이라 구글·빙에도 보인다
+const rowsHtml = (rows, tag = 'li') => rows.map(([h, d]) => `<${tag}><strong>${esc(h)}</strong>: ${esc(d)}</${tag}>`).join('');
+const tableHtml = (t) => `<h2>${esc(t.title)}</h2><table><thead><tr>${t.head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>${t.note ? `<p>${esc(t.note)}</p>` : ''}${t.link ? `<p><a href="${t.link[1]}">${esc(t.link[0])}</a></p>` : ''}`;
+export const serviceHtml = (shell, s) => pageHtml(shell, {
+  title: s.title, description: s.description, url: serviceUrl(s.slug), type: 'website', hideFromGoogle: false,
+  image: `${SITE}/services/og-${s.slug}.jpg`, jsonLd: serviceJsonLd(s),
+  body: `<p>${esc(s.name)}</p><h1>${esc(s.h1.join(' '))}</h1><p>${esc(s.lead)}</p><ul>${rowsHtml(s.facts)}</ul><img src="${s.image.src}" alt="${esc(s.image.alt)}" /><h2>${esc(s.scopeTitle)}</h2><ul>${rowsHtml(s.scope)}</ul>${s.tables.map(tableHtml).join('')}<h2>${esc(s.fitTitle)}</h2><ul>${s.fit.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><h2>${esc(s.stepsTitle)}</h2><ol>${rowsHtml(s.steps)}</ol><h2>자주 묻는 질문</h2>${s.faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('')}<h2>함께 읽으면 좋은 글</h2><ul>${s.guides.map(([t, slug]) => `<li><a href="/read/${slug}.html">${esc(t)}</a></li>`).join('')}</ul><h2>다른 서비스</h2><ul>${SERVICES.filter((x) => x.slug !== s.slug).map((x) => `<li><a href="${servicePath(x.slug)}">${esc(x.name)}</a></li>`).join('')}<li><a href="/pricing">요금 안내</a></li><li><a href="/about">회사소개</a></li></ul>`,
+});
+
 const cdata = (s) => `<![CDATA[${String(s).replace(/]]>/g, ']]]]><![CDATA[>')}]]>`;
 
 export const rssXml = (guides) => `<?xml version="1.0" encoding="UTF-8"?>
@@ -115,7 +127,7 @@ ${guides.map((g) => `<item><title>${esc(g.title)}</title><link>${readUrl(g.slug)
 
 export const naverSitemap = (guides) => `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${[...['/', '/about', '/pricing', '/portfolio', '/cloud', VIEWER_PATH, QC_PATH].map((p) => `<url><loc>${SITE}${p}</loc></url>`),
+${[...['/', '/about', '/pricing', '/portfolio', '/cloud', ...SERVICES.map((s) => servicePath(s.slug)), VIEWER_PATH, QC_PATH].map((p) => `<url><loc>${SITE}${p}</loc></url>`),
   `<url><loc>${SITE}/read/index.html</loc></url>`,
   ...guides.map((g) => `<url><loc>${readUrl(g.slug)}</loc><lastmod>${String(g.updated_date || g.published_at || '').slice(0, 10)}</lastmod></url>`)].join('\n')}
 </urlset>
@@ -124,7 +136,7 @@ ${[...['/', '/about', '/pricing', '/portfolio', '/cloud', VIEWER_PATH, QC_PATH].
 // 회사 정보·질문·답. 화면을 실행하는 브라우저에서는 처음부터 가리고 앱이 켜지면 지운다 (src/main.jsx)
 export const factsHtml = (guides = []) => {
   const picked = FEATURED_GUIDES.map((s) => guides.find((g) => g.slug === s)).filter(Boolean);
-  return `<div id="aegis-facts"><h2>이지스(AEGIS Trade) 회사 정보</h2><p>${esc(FACTS_LEAD)}</p><ul>${FACTS.map(([k, v]) => `<li>${esc(k)}: ${esc(v)}</li>`).join('')}</ul><h2>자주 묻는 질문</h2>${COMPANY_FAQ.map(({ q, a }) => `<h3>${esc(q[0])}</h3><p>${esc(a[0])}</p>`).join('')}<h2>더 읽을 글</h2><ul>${picked.map((g) => `<li><a href="/read/${g.slug}.html">${esc(g.title)}</a></li>`).join('')}<li><a href="/read/index.html">제조 가이드 전체 목록</a></li><li><a href="/pricing">요금 안내</a></li><li><a href="/portfolio">제작 품목</a></li><li><a href="${QC_PATH}">중국 공장 견적 검증 신청</a></li><li><a href="${VIEWER_PATH}">STEP 도면 뷰어</a></li><li><a href="/#contact">개발·제조 문의</a></li></ul></div>`;
+  return `<div id="aegis-facts"><h2>이지스(AEGIS Trade) 회사 정보</h2><p>${esc(FACTS_LEAD)}</p><ul>${FACTS.map(([k, v]) => `<li>${esc(k)}: ${esc(v)}</li>`).join('')}</ul><h2>자주 묻는 질문</h2>${COMPANY_FAQ.map(({ q, a }) => `<h3>${esc(q[0])}</h3><p>${esc(a[0])}</p>`).join('')}<h2>서비스</h2><ul>${SERVICES.map((s) => `<li><a href="${servicePath(s.slug)}">${esc(s.name)}</a></li>`).join('')}</ul><h2>더 읽을 글</h2><ul>${picked.map((g) => `<li><a href="/read/${g.slug}.html">${esc(g.title)}</a></li>`).join('')}<li><a href="/read/index.html">제조 가이드 전체 목록</a></li><li><a href="/pricing">요금 안내</a></li><li><a href="/portfolio">제작 품목</a></li><li><a href="${QC_PATH}">중국 공장 견적 검증 신청</a></li><li><a href="${VIEWER_PATH}">STEP 도면 뷰어</a></li><li><a href="/#contact">개발·제조 문의</a></li></ul></div>`;
 };
 
 export function withFacts(shell, guides) {
@@ -137,6 +149,10 @@ export function withFacts(shell, guides) {
 const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 // AI 로봇은 화면을 실행하지 않는 경우가 많아, 본문이 HTML 에 들어 있는 /read/ 주소로 연결한다.
 export const llmsText = (base, guides) => `${base.trimEnd()}
+
+## 서비스 소개
+
+${SERVICES.map((s) => `- [${s.name}](${serviceUrl(s.slug)}): ${s.description}`).join('\n')}
 
 ## 자주 묻는 질문
 
@@ -175,6 +191,8 @@ export default function guidePages() {
         await mkdir(path.join(outDir, 'tools'), { recursive: true });
         await writeFile(path.join(outDir, VIEWER_PATH), viewerHtml(shell));
         await writeFile(path.join(outDir, QC_PATH), quoteCheckHtml(shell));
+        await mkdir(path.join(outDir, 'services'), { recursive: true });
+        await Promise.all(SERVICES.map((s) => writeFile(path.join(outDir, servicePath(s.slug)), serviceHtml(shell, s))));
         let guides = [];
         try {
           const res = await fetch(SOURCE, { signal: AbortSignal.timeout(20000) });
