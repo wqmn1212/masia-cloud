@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BellRing, CalendarPlus, CheckCircle2, Download, FileSearch, Loader2, RotateCcw, ShieldAlert, ShieldCheck, Undo2 } from 'lucide-react';
+import { BellRing, CalendarPlus, CheckCircle2, Download, FileSearch, Link2, Loader2, RotateCcw, ShieldAlert, ShieldCheck, Undo2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/components/ui/use-toast';
 import VerifyDocumentDialog from '@/components/signature/VerifyDocumentDialog';
+import FactorySignLinkDialog from '@/components/contract/esign/FactorySignLinkDialog';
 
 export const REQUEST_STATUS = {
   OUT: { label: '서명 대기', cls: 'bg-primary/10 text-primary' },
@@ -15,7 +16,9 @@ export const REQUEST_STATUS = {
   REVOKED: { label: '회수', cls: 'bg-muted text-muted-foreground' },
   EXPIRED: { label: '기한 지남', cls: 'bg-muted text-muted-foreground' },
 };
-const EVENT = { SENT: '서명 요청', VIEWED: '열람', READ_TO_END: '끝까지 확인', OTP_SENT: '인증번호 발송', OTP_VERIFIED: '본인 확인', OTP_FAILED: '인증 실패', SIGNED: '서명', DECLINED: '수정 요청', REVOKED: '회수', EXPIRED: '기한 지남', COMPLETED: '체결 완료', DOWNLOADED: '완료본 내려받기', REMINDED: '다시 알림', EXTENDED: '기한 연장' };
+const EVENT = { SENT: '서명 요청', VIEWED: '열람', READ_TO_END: '끝까지 확인', OTP_SENT: '인증번호 발송', OTP_VERIFIED: '본인 확인', OTP_FAILED: '인증 실패', SIGNED: '서명', DECLINED: '수정 요청', REVOKED: '회수', EXPIRED: '기한 지남', COMPLETED: '체결 완료', DOWNLOADED: '완료본 내려받기', REMINDED: '다시 알림', EXTENDED: '기한 연장', LINK_ISSUED: '링크 재발급' };
+const PARTY = { CLIENT: '고객', FACTORY: '공장' };
+const SIGNER = { PENDING: ['열람 전', 'text-muted-foreground'], VIEWED: ['열람함', 'text-foreground'], SIGNED: ['서명함', 'text-primary'], DECLINED: ['수정 요청', 'text-warning-text'] };
 // 감사 기록 줄: 10.27 20:21 (한 줄에 들어가게)
 const kstShort = (iso) => (iso ? new Date(Date.parse(iso) + 9 * 3600000).toISOString().slice(5, 16).replace('-', '.').replace('T', ' ') : '');
 const kst = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
@@ -27,7 +30,7 @@ function detail(e) {
   const d = e.data || {};
   if (e.type === 'SIGNED') return `${d.name || ''}${d.title ? ` (${d.title})` : ''} · ${{ DRAW: '그린 서명', TYPE: '이름 입력', SEAL: '직인 이미지' }[d.method] || ''}`;
   if (e.type === 'DECLINED') return d.reason || '';
-  if (e.type === 'OTP_SENT' || e.type === 'REMINDED') return d.email || '';
+  if (['OTP_SENT', 'REMINDED', 'LINK_ISSUED'].includes(e.type)) return d.email || '';
   if (e.type === 'OTP_FAILED') return d.reason === 'LOCKED_NOW' ? '5회 실패, 30분 잠금' : `남은 ${d.left}회`;
   if (e.type === 'EXTENDED') return `기한 ${kstDate(d.due_at)}`;
   if (e.type === 'SENT') return `v${d.version} · ${d.signer_email || ''}`;
@@ -41,6 +44,7 @@ export default function SignaturePanel({ contract }) {
   const [busy, setBusy] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [verify, setVerify] = useState(false);
+  const [invite, setInvite] = useState(null);
   const { data, isLoading } = useQuery({ queryKey: key, queryFn: async () => (await base44.functions.invoke('getSignatureRequest', { contract_id: contract.id })).data, refetchInterval: contract.status === 'SENT' ? 30000 : false });
   const requests = data?.requests || [];
   if (isLoading) return <Card><CardContent className="flex justify-center p-6"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></CardContent></Card>;
@@ -48,12 +52,17 @@ export default function SignaturePanel({ contract }) {
   const r = requests[0];
   const older = requests.slice(1);
   const st = REQUEST_STATUS[r.status] || REQUEST_STATUS.OUT;
-  const signer = r.signers[0] || {};
+  const signers = r.signers || [];
+  const withClient = signers.some((x) => x.party !== 'FACTORY');
+  const signedCount = signers.filter((x) => x.status === 'SIGNED').length;
+  const waitingFactory = signers.find((x) => x.party === 'FACTORY' && !['SIGNED', 'DECLINED'].includes(x.status));
+  const progress = signers.length > 1 ? ` · ${signedCount}/${signers.length}곳 서명` : signers[0]?.status === 'VIEWED' ? ' · 열람함' : ' · 열람 전';
 
   const manage = async (action, extra = {}, msg = '') => {
     setBusy(action);
     try {
-      await base44.functions.invoke('manageSignatureRequest', { request_id: r.id, action, ...extra });
+      const res = await base44.functions.invoke('manageSignatureRequest', { request_id: r.id, action, ...extra });
+      if (res.data?.factory) setInvite({ ...res.data, document_no: r.document_no });
       if (msg) toast({ title: msg });
       qc.invalidateQueries({ queryKey: key }); qc.invalidateQueries({ queryKey: ['contracts'] });
     } catch (e) { toast({ title: errText(e), variant: 'destructive' }); } finally { setBusy(''); }
@@ -71,14 +80,26 @@ export default function SignaturePanel({ contract }) {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
               <p className="text-body font-semibold">전자서명</p>
-              <Badge className={`${st.cls} border-0 text-micro`}>{st.label}{r.status === 'OUT' ? (signer.status === 'VIEWED' ? ' · 열람함' : ' · 열람 전') : ''}</Badge>
+              <Badge className={`${st.cls} border-0 text-micro`}>{st.label}{r.status === 'OUT' ? progress : ''}</Badge>
               <span className="text-label text-muted-foreground">{r.document_no} · v{r.version}</span>
             </div>
             <p className="mt-0.5 text-label text-muted-foreground">
-              서명자 {signer.name || ''} ({signer.email}){r.status === 'OUT' && ` · ${daysSince(r.created_date)}일째 · 기한 ${kstDate(r.due_at)}`}
-              {r.status === 'COMPLETED' && ` · ${kst(r.completed_at)} 체결 · ${signer.signed_name}${signer.signed_title ? ` ${signer.signed_title}` : ''}`}
-              {r.status === 'REVOKED' && ` · ${r.revoked_by_name} 회수`}
+              {[r.status === 'OUT' && `보낸 지 ${daysSince(r.created_date)}일째 · 기한 ${kstDate(r.due_at)}`, r.status === 'COMPLETED' && `${kst(r.completed_at)} 체결`, r.status === 'REVOKED' && `${r.revoked_by_name} 회수`].filter(Boolean).join('')}
             </p>
+            <ul className="mt-1 space-y-0.5">
+              {signers.map((x) => {
+                const [label, cls] = SIGNER[x.status] || SIGNER.PENDING;
+                return (
+                  <li key={x.user_id} className="flex flex-wrap items-center gap-x-1.5 text-label">
+                    <span className="text-muted-foreground">{PARTY[x.party] || '고객'}</span>
+                    <span className="font-medium">{x.signed_name || x.name || '이름 없음'}{x.signed_title ? ` ${x.signed_title}` : ''}</span>
+                    <span className="text-muted-foreground">{x.party === 'FACTORY' && x.company ? `${x.company} · ` : ''}{x.email}</span>
+                    <span className={`font-medium ${cls}`}>{label}{x.status === 'SIGNED' && x.signed_at ? ` ${kstShort(x.signed_at)}` : ''}</span>
+                    {x.link_locked_until && <span className="text-warning-text">비밀번호를 여러 번 틀려 {kst(x.link_locked_until)}까지 잠김</span>}
+                  </li>
+                );
+              })}
+            </ul>
             {r.status === 'DECLINED' && <p className="mt-1 rounded-md bg-warning/10 px-2 py-1 text-label">수정 요청: {r.decline_reason}</p>}
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -87,7 +108,8 @@ export default function SignaturePanel({ contract }) {
             {r.status === 'OUT' && !allSigned && <>
               <Button size="sm" variant="outline" className="h-7 gap-1 text-label" disabled={!!busy} onClick={() => manage('remind', {}, '다시 알림을 보냈습니다')}><BellRing className="h-3 w-3" />다시 알림</Button>
               <Button size="sm" variant="outline" className="h-7 gap-1 text-label" disabled={!!busy} onClick={() => manage('extend', { days: 7 }, '기한을 7일 늘렸습니다')}><CalendarPlus className="h-3 w-3" />기한 +7일</Button>
-              <Button size="sm" variant="ghost" className="h-7 gap-1 text-label text-destructive" disabled={!!busy} onClick={() => window.confirm('서명 요청을 회수할까요? 고객 화면에는 "담당자가 회수한 계약서"로 보입니다.') && manage('revoke', {}, '회수했습니다. 본문을 고쳐 새 버전으로 보낼 수 있습니다')}><Undo2 className="h-3 w-3" />회수</Button>
+              {waitingFactory && <Button size="sm" variant="outline" className="h-7 gap-1 text-label" disabled={!!busy} onClick={() => window.confirm('공장 링크와 비밀번호를 새로 만들까요? 앞에 보낸 링크는 바로 막힙니다.') && manage('reissue_link')}><Link2 className="h-3 w-3" />공장 링크 다시 만들기</Button>}
+              <Button size="sm" variant="ghost" className="h-7 gap-1 text-label text-destructive" disabled={!!busy} onClick={() => window.confirm(`서명 요청을 회수할까요? ${withClient ? '고객 화면에는 "담당자가 회수한 계약서"로 보입니다.' : '공장이 받은 링크는 더 이상 열리지 않습니다.'}`) && manage('revoke', {}, '회수했습니다. 본문을 고쳐 새 버전으로 보낼 수 있습니다')}><Undo2 className="h-3 w-3" />회수</Button>
             </>}
             <Button size="sm" variant="ghost" className="h-7 gap-1 text-label" onClick={() => open(r.id, 'original')}>원본</Button>
             <Button size="sm" variant="ghost" className="h-7 gap-1 text-label" onClick={() => setVerify(true)}><FileSearch className="h-3 w-3" />문서 확인</Button>
@@ -119,6 +141,7 @@ export default function SignaturePanel({ contract }) {
         )}
         {r.status === 'COMPLETED' && <p className="flex items-center gap-1 text-caption text-muted-foreground"><CheckCircle2 className="h-3 w-3 text-primary" />체결된 계약은 고칠 수 없습니다. 바꿔야 하면 변경 계약서를 새로 만들어 보내세요.</p>}
         <VerifyDocumentDialog open={verify} onOpenChange={setVerify} />
+        <FactorySignLinkDialog invite={invite} onClose={() => setInvite(null)} />
       </CardContent>
     </Card>
   );

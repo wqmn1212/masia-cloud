@@ -98,4 +98,78 @@ ok('선급금 비율이 바뀌면 잔금도 같이 (두 언어본)', () => {
   assert.match(odd, /출고 전 66\.7% 지급/);
 });
 
+// ── 표준 양식 (고객·공장·3자) ──
+const { STANDARD_FORMS, BILINGUAL_ARTICLES } = await import('../src/lib/contractForms/index.js');
+const { moneyLines, partiesOf } = await import('../base44/shared/contractParties.ts');
+const { templateParties, templateContract, visibleFields: groupFields } = await import('../src/lib/contractTemplates.js');
+const { signInviteText } = await import('../src/lib/signInvite.js');
+const visibleFields = (t, f) => t.groups.flatMap((g) => groupFields(g, f));
+const sample = (tpl) => {
+  const f = tpl.defaults();
+  for (let r = 0; r < 2; r++) for (const fl of visibleFields(tpl, f)) {
+    if (f[fl.key] !== '' && f[fl.key] !== undefined && !(Array.isArray(f[fl.key]) && !f[fl.key].length)) continue;
+    f[fl.key] = fl.type === 'number' ? 37 : fl.type === 'date' ? '2027-01-15' : fl.type === 'select' ? fl.options[0][0] : fl.type === 'checks' ? fl.options.map((o) => o[0]) : fl.key === 'factory_code' ? '91441900MA5TEST001' : /changes/.test(fl.key) ? '제5조 | 30 | 45' : fl.key === 'holiday' ? '2027-02-05 ~ 2027-02-13' : '예시';
+  }
+  return f;
+};
+ok('표준 양식 6개: 빈칸 없이 만들어지고 전자서명 조항이 있다', () => {
+  assert.equal(STANDARD_FORMS.length, 6);
+  for (const t of STANDARD_FORMS) {
+    assert.equal(templateOf(t.key)?.key, t.key, `${t.key} 등록`);
+    const f = sample(t), b = t.build(f, { contractDate: '2027-01-15' });
+    assert.ok(!/undefined|NaN|\[object|@DISPUTE|_{4,}/.test(b), `${t.key}: ${b.match(/.{0,40}(undefined|NaN|\[object|@DISPUTE|_{4,}).{0,20}/)?.[0]}`);
+    assert.ok(hasEsignClause(b), `${t.key} 전자서명 조항`);
+    assert.ok(t.title(f).length > 5);
+    // 빈 양식은 빈칸을 남겨 보내기 전에 경고된다
+    assert.ok(/_{4,}/.test(t.build(t.defaults(), {})), `${t.key} 빈칸 표시`);
+    assert.ok(templateMissing(t, t.defaults()).length > 0);
+  }
+});
+ok('3자 양식에는 가격 칸도 가격도 없다', () => {
+  const tri = STANDARD_FORMS.filter((t) => t.contract_type === 'TRIPARTITE');
+  assert.equal(tri.length, 2);
+  for (const t of tri) {
+    assert.deepEqual([...templateParties(t, t.defaults())].sort(), ['CLIENT', 'FACTORY']);
+    assert.deepEqual(moneyLines(t.build(sample(t), { contractDate: '2027-01-15' })), [], t.key);
+    assert.ok(!visibleFields(t, sample(t)).some((x) => /단가|개발비|금형비|총액|금액/.test(x.label)), t.key);
+    // 견적서를 골라도 가격이 들어오지 않는다
+    const f = templateFields(t, { company: { company_name: '가나' }, quotation: { product_name: '무드등', final_price_usd: 34.9 }, current: t.defaults() });
+    assert.ok(!JSON.stringify(f).includes('34.9'), t.key);
+  }
+});
+ok('두 언어본의 조항 수와 본문 숫자가 같다', () => {
+  // [한국어, 중국어, …안쪽 항목] 짝을 모두 찾아 숫자를 비교한다 (기간·비율이 한쪽만 바뀌는 일을 막는다)
+  // 조·별첨 번호와 '1건'은 중국어본에서 한자(第三条·附件一·一次)로 적으므로 아라비아 숫자로 바꿔 견준다
+  const D = '零一二三四五六七八九';
+  const cn = (c) => (c.includes('十') ? (D.indexOf(c.split('十')[0]) > 0 ? D.indexOf(c.split('十')[0]) : 1) * 10 + Math.max(0, D.indexOf(c.split('十')[1] || '零')) : D.indexOf(c));
+  const zhNum = (t) => t.replace(/(第|附件|视为)([一二三四五六七八九十]+)/g, (_, k, c) => `${k}${cn(c)}`).replace(/每次违约/g, '每1次违约');
+  const nums = (t) => (zhNum(t).replace(/제3자|3자|第3方/g, '').match(/\d+(\.\d+)?/g) || []).sort().join(',');
+  let pairs = 0;
+  const walk = (a) => { if (!Array.isArray(a)) return; let rest = a; if (typeof a[0] === 'string' && typeof a[1] === 'string') { pairs++; assert.equal(nums(a[0]), nums(a[1]), a[0]); assert.ok(!/[가-힣]/.test(a[1]) && /[一-鿿]/.test(a[1]), a[1]); rest = a.slice(2); } rest.forEach(walk); };
+  Object.values(BILINGUAL_ARTICLES).forEach(walk);
+  assert.ok(pairs > 200, `짝 ${pairs}개`);
+  for (const t of STANDARD_FORMS.filter((x) => /중국어/.test(x.languages))) {
+    const b = t.build(sample(t), { contractDate: '2027-01-15' });
+    const count = (re) => (b.match(re) || []).length;
+    assert.equal(count(/^제\d+조/gm), count(/^第[一二三四五六七八九十]+条/gm), `${t.key} 조항 수`);
+    assert.ok(count(/^第[一二三四五六七八九十]+条/gm) >= 12, t.key);
+  }
+});
+ok('이지스–공장 양식에는 고객 이름 칸이 없고, 변경 계약은 원래 당사자를 따른다', () => {
+  for (const t of STANDARD_FORMS.filter((x) => ['FACTORY_NDA', 'FACTORY'].includes(x.contract_type))) assert.ok(!visibleFields(t, sample(t)).some((x) => x.key.startsWith('client_')), t.key);
+  const am = templateOf('AMENDMENT');
+  for (const [k, ps] of [['CLIENT', ['CLIENT']], ['FACTORY', ['FACTORY']], ['BOTH', ['CLIENT', 'FACTORY']]]) {
+    const f = { ...am.defaults(), parties: k };
+    assert.deepEqual([...templateParties(am, f)].sort(), ps);
+    assert.deepEqual([...partiesOf({ contract_type: 'AMENDMENT', template_fields: f })].sort(), ps);
+    assert.equal(/第[一二三]条|变更/.test(am.build({ ...sample({ ...am, defaults: () => f }) }, {})), k !== 'CLIENT', `${k} 중국어본`);
+  }
+  assert.equal(templateContract(templateOf('TRI_NNN'), sample(templateOf('TRI_NNN'))).contract_type, 'TRIPARTITE');
+});
+ok('공장에 보내는 안내문: 링크·비밀번호·기한만, 한국어 없이', () => {
+  const t = signInviteText({ factory: { name: '张伟', url: 'https://a.example/s/x', pin: '012345', email: 'a@b.example' }, document_title: '三方保密协议', document_no: 'SG-2027-0001', due_at: '2027-01-15T16:30:00Z' });
+  assert.ok(t.includes('https://a.example/s/x') && t.includes('012345') && t.includes('2027-01-16'), '기한은 중국 날짜로');
+  assert.ok(!/[가-힣]/.test(t));
+});
+
 console.log(`\n${n}개 검산 통과`);

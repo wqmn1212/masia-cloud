@@ -1,13 +1,15 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.59';
 import { serverError } from '../../shared/serverError.ts';
 import { requireClient } from '../../shared/clientAccess.ts';
-import { BLOCK_TEXT, maskEmail, maskIp, otpFreshForSigning, signerBlock, verifyChain } from '../../shared/signature.ts';
-import { STAFF_TIERS, appendEvent, listEvents, signedUrl, staffCanAccess } from '../../shared/signatureServer.ts';
+import { BLOCK_TEXT, maskEmail, maskIp, mergeSigned, otpFreshForSigning, partyOf, signerBlock, verifyChain } from '../../shared/signature.ts';
+import { STAFF_TIERS, appendEvent, listEvents, loadRequest, signedUrl, staffCanAccess, updateSigner } from '../../shared/signatureServer.ts';
 
 // 서명 요청 조회.
 //  직원: { contract_id } → 그 계약의 요청 전체(버전별)와 감사 기록·사슬 검사 / { request_id, purpose:'download' } → 완료본 링크
 //  고객: { list: true } → 자기 회사의 서명 대기·체결 목록 / { request_id } → 열람(서명자가 처음 열면 VIEWED 기록), purpose:'download' → 완료본 링크(DOWNLOADED 기록)
 // PDF 는 비공개 저장소의 5분짜리 링크로만 준다.
+// 고객에게 보여 줄 당사자별 상태: 회사 이름과 서명 여부만 (공장 담당자의 이메일은 넣지 않는다)
+const partiesFor = (r: any, clientCompany = '') => (r.signers || []).map((s: any) => ({ party: partyOf(s), company: partyOf(s) === 'FACTORY' ? s.company || s.signed_company || '' : clientCompany || s.signed_company || '', name: partyOf(s) === 'CLIENT' ? s.name || '' : '', status: s.status === 'SIGNED' ? 'SIGNED' : 'PENDING' }));
 const effective = (r: any) => (r.status === 'OUT' && r.due_at && Date.parse(r.due_at) < Date.now() ? 'EXPIRED' : r.status);
 
 export default async function (req: Request) {
@@ -32,13 +34,15 @@ export default async function (req: Request) {
       const requests = await Promise.all(list.map(async (r: any) => {
         const events = await listEvents(svc, r.id);
         const chain = await verifyChain(events);
+        const signers = r.status === 'OUT' ? mergeSigned(r.signers || [], events) : r.signers || [];
+        const [link] = signers.some((s: any) => partyOf(s) === 'FACTORY') ? await db.SignatureLink.filter({ request_id: r.id }, '-created_date', 1) : [];
         return {
           id: r.id, version: r.version, document_no: r.document_no, document_title: r.document_title, status: effective(r), raw_status: r.status,
           due_at: r.due_at, created_date: r.created_date, sent_by_name: r.sent_by_name, revoked_by_name: r.revoked_by_name || '', decline_reason: r.decline_reason || '',
           original_sha256: r.original_sha256, completed_sha256: r.completed_sha256 || '', completed_at: r.completed_at || '', page_count: r.page_count,
-          signers: (r.signers || []).map((s: any) => ({ user_id: s.user_id, name: s.name, email: s.email, status: s.status, viewed_at: s.viewed_at || '', signed_name: s.signed_name || '', signed_title: s.signed_title || '', signed_company: s.signed_company || '', method: s.method || '', signed_at: s.signed_at || '' })),
+          signers: signers.map((s: any) => ({ user_id: s.user_id, party: partyOf(s), company: s.company || '', ...(partyOf(s) === 'FACTORY' && link ? { link_opened_at: link.last_opened_at || '', link_locked_until: link.locked_until && link.locked_until > new Date().toISOString() ? link.locked_until : '' } : {}), name: s.name, email: s.email, status: s.status, viewed_at: s.viewed_at || '', signed_name: s.signed_name || '', signed_title: s.signed_title || '', signed_company: s.signed_company || '', method: s.method || '', signed_at: s.signed_at || '' })),
           chain_ok: chain.ok && chain.head === (r.last_event_hash || ''), chain_reason: chain.ok ? (chain.head === (r.last_event_hash || '') ? '' : 'TAIL_MISSING') : chain.reason,
-          events: events.map((e: any) => ({ seq: e.seq, type: e.type, actor_type: e.actor_type, actor_label: e.actor_label, at: e.at, ip: maskIp(e.ip), user_agent: e.user_agent, data: e.data || {} })),
+          events: events.map((e: any) => ({ seq: e.seq, type: e.type, actor_type: e.actor_type, actor_label: e.actor_label, at: e.at, ip: maskIp(e.ip), user_agent: e.user_agent, data: { ...(e.data || {}), signature_file_uri: undefined } })),
           last_reminded_at: r.last_reminded_at || '',
         };
       }));
@@ -57,12 +61,12 @@ export default async function (req: Request) {
       return Response.json({
         requests: [...latest.values()].filter((r: any) => r.status !== 'REVOKED').map((r: any) => {
           const me = (r.signers || []).find((s: any) => s.user_id === auth.user.id);
-          return { id: r.id, document_no: r.document_no, document_title: r.document_title, status: effective(r), due_at: r.due_at, completed_at: r.completed_at || '', created_date: r.created_date, is_signer: !!me && !viewing, my_status: me?.status || '', signer_name: (r.signers || [])[0]?.name || '' };
+          return { id: r.id, document_no: r.document_no, document_title: r.document_title, status: effective(r), due_at: r.due_at, completed_at: r.completed_at || '', created_date: r.created_date, is_signer: !!me && !viewing, my_status: me?.status || '', signer_name: (r.signers || []).find((s: any) => partyOf(s) === 'CLIENT')?.name || '', parties: (r.signers || []).length > 1 ? partiesFor(r) : [] };
         }),
       });
     }
 
-    const r = body.request_id ? await db.SignatureRequest.get(body.request_id).catch(() => null) : null;
+    const r = await loadRequest(svc, body.request_id);
     if (!r || r.client_id !== auth.companyId) return Response.json({ error: '계약서를 찾을 수 없습니다' }, { status: 404 });
     const me = (r.signers || []).find((s: any) => s.user_id === auth.user.id);
     const isSigner = !!me && !viewing;
@@ -77,10 +81,7 @@ export default async function (req: Request) {
 
     const block = isSigner ? signerBlock(r, auth.user.id) : (viewing ? 'VIEW_ONLY' : 'NOT_SIGNER');
     if (isSigner && !block && me.status === 'PENDING') {
-      const now = new Date().toISOString();
-      const signers = r.signers.map((s: any) => (s.user_id === auth.user.id ? { ...s, status: 'VIEWED', viewed_at: now } : s));
-      await db.SignatureRequest.update(r.id, { signers });
-      r.signers = signers;
+      await updateSigner(svc, r, auth.user.id, { status: 'VIEWED', viewed_at: new Date().toISOString() });
       await appendEvent(svc, r, { type: 'VIEWED', actor_type: 'CLIENT', actor_id: auth.user.id, actor_label: auth.user.full_name || auth.user.email || '' }, req);
     }
     let otp: any = null, readToEnd = false;
@@ -99,7 +100,9 @@ export default async function (req: Request) {
         my: me ? { status: me.status, name: me.name || auth.user.full_name || '', email_masked: maskEmail(me.email), signed_name: me.signed_name || '', signed_at: me.signed_at || '' } : null,
         company_name: company?.company_name || '', read_to_end: readToEnd,
         otp: otp ? { sent_at: otp.sent_at || '', expires_at: otp.expires_at || '', locked_until: otp.locked_until || '', verified: otpFreshForSigning(otp) } : null,
-        amount_usd: contract?.amount_usd ?? null,
+        // 공장도 보는 계약에는 가격이 없으므로 금액 칸을 비운다
+        parties: (r.signers || []).length > 1 ? partiesFor(r, company?.company_name || '') : [],
+        amount_usd: (r.signers || []).some((s: any) => partyOf(s) === 'FACTORY') ? null : contract?.amount_usd ?? null,
       },
       file_url: await signedUrl(svc, r.status === 'COMPLETED' ? r.completed_file_uri : r.original_file_uri),
     }, { headers: { 'Cache-Control': 'no-store' } });

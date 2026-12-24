@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { FileSignature, Trash2 } from 'lucide-react';
+import { partiesOf } from '../../../base44/shared/contractParties.ts';
 import { STATUS_LABELS } from './ContractEditor';
 
 const FILTERS = [['ALL', '전체'], ['DRAFT', '작성 중'], ['SENT', '서명 대기'], ['SIGNED', '체결'], ['CANCELLED', '취소']];
@@ -15,7 +16,7 @@ export default function ContractList({ contracts, onSelect, onDelete }) {
   const [q, setQ] = useState('');
   const count = (k) => contracts.filter((c) => (k === 'ALL' ? true : k === 'DRAFT' ? ['DRAFT', 'REVIEW'].includes(c.status || 'DRAFT') : c.status === k)).length;
   const shown = contracts.filter((c) => (filter === 'ALL' ? true : filter === 'DRAFT' ? ['DRAFT', 'REVIEW'].includes(c.status || 'DRAFT') : c.status === filter))
-    .filter((c) => !q.trim() || `${c.contract_title || ''} ${c.client_name || ''}`.toLowerCase().includes(q.trim().toLowerCase()));
+    .filter((c) => !q.trim() || `${c.contract_title || ''} ${c.client_name || ''} ${c.factory_name || ''}`.toLowerCase().includes(q.trim().toLowerCase()));
   if (contracts.length === 0) {
     return (
       <Card className="p-8 text-center">
@@ -34,7 +35,7 @@ export default function ContractList({ contracts, onSelect, onDelete }) {
             {label} {count(k)}
           </button>
         ))}
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="계약서·고객사 찾기" className="ml-auto h-8 w-full sm:w-48 text-label" aria-label="계약서 찾기" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="계약서·고객사·공장 찾기" className="ml-auto h-8 w-full sm:w-48 text-label" aria-label="계약서 찾기" />
       </div>
       {!shown.length && <p className="py-4 text-center text-label text-muted-foreground">조건에 맞는 계약서가 없습니다.</p>}
       {shown.map(c => (
@@ -47,7 +48,7 @@ export default function ContractList({ contracts, onSelect, onDelete }) {
                 {templateOf(c.template_key) && <Badge variant="outline" className="shrink-0 text-micro">{templateOf(c.template_key).short}</Badge>}
               </div>
               <p className="text-caption text-muted-foreground mt-0.5">
-                {c.client_name || '-'} · {c.contract_date || '-'}
+                {[c.client_name, partiesOf(c).includes('FACTORY') ? c.factory_name : ''].filter(Boolean).join(' · ') || '-'} · {c.contract_date || '-'}
                 {c.amount_usd ? ` · $${Number(c.amount_usd).toLocaleString()}` : ''}
                 {c.status === 'SIGNED' && c.signed_at ? ` · ${String(c.signed_at).slice(0, 10)} 체결${c.signed_offline ? ' (종이)' : ''}` : ''}
               </p>

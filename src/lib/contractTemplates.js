@@ -3,6 +3,7 @@ import { quoteAmount } from './quoteAmount.js';
 // 양식으로 만든 본문은 지금의 계약서 편집기·전자서명(서명 요청 → 본인 확인 → 완료본 보관)에 그대로 들어간다.
 // 문안은 실제 체결본을 옮긴 것이며, 양식을 바꾸면 운영 전에 법무 검토를 받는다.
 import { esignClauseText } from './esignContracts.js';
+import { STANDARD_FORMS } from './contractForms/index.js';
 
 const BLANK = '________';
 const val = (v) => (v === undefined || v === null || String(v).trim() === '' ? BLANK : String(v).trim());
@@ -34,7 +35,7 @@ const esignClauseZh = (n) => [
 // 원본: 물품 공급 계약서 (Product Supply Agreement) 한국어·중국어 병기본.
 // 한 번 넣은 값으로 한국어본·중국어본을 같이 만들어, 두 언어본의 금액·비율·품목이 어긋나지 않게 한다.
 const MACHINE_SUPPLY = {
-  key: 'MACHINE_SUPPLY_KO_ZH',
+  key: 'MACHINE_SUPPLY_KO_ZH', stage: 'MAKE', parties: ['CLIENT'], languages: '한국어 + 중국어', price: '고객 가격', when: '중국 공장의 기계 설비를 이지스가 사서 고객에게 공급할 때',
   name: '기계 설비 공급 계약서 (한·중) — 도깨비산업기계 양식',
   short: '기계 설비 공급 (한·중)',
   description: '중국 공장 기계 설비를 이지스가 조달·통관·A/S 대행해 공급하는 계약. 한국어본과 중국어본을 같은 값으로 만들고, 해석이 다르면 한국어본이 우선합니다.',
@@ -141,45 +142,64 @@ const MACHINE_SUPPLY = {
   },
 };
 
-export const CONTRACT_TEMPLATES = { [MACHINE_SUPPLY.key]: MACHINE_SUPPLY };
+export const CONTRACT_TEMPLATES = Object.fromEntries([...STANDARD_FORMS, MACHINE_SUPPLY].map((t) => [t.key, t]));
 export const templateOf = (key) => CONTRACT_TEMPLATES[key] || null;
 /** 고객사 이름으로 기본 양식 고르기 (없으면 null = 견적 기반 기본 양식) */
 export const templateForCompany = (name) => Object.values(CONTRACT_TEMPLATES).find((t) => t.forCompany?.(name)) || null;
+/** 이 양식에 서명하는 당사자 (변경 계약은 고른 값에 따라 달라진다) */
+export const templateParties = (tpl, f) => (tpl.partiesFrom ? tpl.partiesFrom(f) : tpl.parties || ['CLIENT']);
 
 const filled = (v) => v !== '' && v !== null && v !== undefined;
+const allFields = (tpl) => tpl.groups.flatMap((g) => g.fields);
 // 견적서에서 품목 이름 고르기 (제목이 "견적서" 같은 일반 이름이면 제품명)
 const quoteItemName = (q) => {
   const t = String(q?.quote_title || '').trim();
   return t && !/^(견\s*적\s*서|수동견적서|quotation)$/i.test(t) ? t : String(q?.product_name || '').trim();
 };
+const contactOf = (c) => [c?.contact_person, c?.email].map((x) => String(x || '').trim()).filter(Boolean).join(' · ');
 
 /**
- * 양식 칸 값: 양식 기본 → 지금 값 → 고객사 정보(빈 칸만) → 견적서.
+ * 양식 칸 값: 양식 기본 → 지금 값 → 고객사·공장 정보(빈 칸만) → 견적서.
  * 견적서는 직원이 방금 고른 것이라 금액·선급금·인도 조건·품목을 견적서 값으로 바꾼다 (견적서에 값이 있을 때만).
+ * 견적서 값은 고객에게 파는 가격이므로 공급 계약 양식에만 넣는다. 공장·3자 양식에는 넣지 않는다.
+ * factory: 거래처의 공장을 방금 골랐으면 pickedFactory 로 이름·주소·연락처를 바꾼다.
  */
-export function templateFields(tpl, { company, quotation, current = {} } = {}) {
-  const f = { ...tpl.defaults(), ...Object.fromEntries(Object.entries(current || {}).filter(([, v]) => filled(v))) };
+export function templateFields(tpl, { company, factory, pickedFactory = false, quotation, current = {} } = {}) {
+  const keys = new Set([...allFields(tpl).map((x) => x.key), ...Object.keys(tpl.defaults())]);
+  // 다른 양식에서 넘어온 값은 이 양식에도 있는 칸만 가져온다 (예전에 넣은 공장 가격이 3자 양식에 남지 않게)
+  const f = { ...tpl.defaults(), ...Object.fromEntries(Object.entries(current || {}).filter(([k, v]) => filled(v) && keys.has(k))) };
+  const put = (k, v, force = false) => { if (keys.has(k) && filled(v) && (force || !filled(current?.[k]))) f[k] = v; };
   if (company) {
-    if (!filled(current.buyer_name)) f.buyer_name = company.company_name || f.buyer_name;
-    if (!filled(current.buyer_address) && company.address) f.buyer_address = company.address;
+    for (const p of ['buyer', 'client']) { put(`${p}_name`, company.company_name); put(`${p}_address`, company.address); }
+    put('client_contact', contactOf(company));
   }
+  if (factory) { put('factory_name', factory.company_name, pickedFactory); put('factory_address', factory.address, pickedFactory); put('factory_contact', contactOf(factory), pickedFactory); }
   if (quotation) {
     const name = quoteItemName(quotation);
-    if (name) f.items = parseItems(f.items).some((i) => i.ko === name) ? f.items : name;
-    const usd = quoteAmount(quotation).usd;
-    if (usd) { f.amount = Math.round(usd * 100) / 100; f.currency = 'USD'; }
-    if (quotation.advance_payment_percent) f.advance_pct = quotation.advance_payment_percent;
-    if (quotation.incoterms) f.incoterms = quotation.incoterms;
+    if (keys.has('items')) {
+      if (name) f.items = parseItems(f.items).some((i) => i.ko === name) ? f.items : name;
+      const usd = quoteAmount(quotation).usd;
+      if (usd) { f.amount = Math.round(usd * 100) / 100; f.currency = 'USD'; }
+      if (quotation.advance_payment_percent) f.advance_pct = quotation.advance_payment_percent;
+      if (quotation.incoterms) f.incoterms = quotation.incoterms;
+    } else if (!tpl.parties?.includes('FACTORY') || tpl.parties.includes('CLIENT')) put('product', name); // 공장만 보는 계약에는 견적 제목(고객 이름이 들어 있을 수 있다)을 넣지 않는다
   }
   return f;
 }
 
+/** 지금 값에서 보여 줄 칸 (조건이 맞지 않는 칸은 숨긴다) */
+export const visibleFields = (group, f) => group.fields.filter((fl) => !fl.when || fl.when(f || {}));
+
 /** 아직 안 채운 칸 (서명 요청 전에 보여 준다) */
 export function templateMissing(tpl, f) {
   const miss = [];
-  for (const g of tpl.groups) for (const fl of g.fields) {
+  for (const g of tpl.groups) for (const fl of visibleFields(g, f)) {
     const v = f?.[fl.key];
-    if (fl.required && (v === undefined || v === null || String(v).trim() === '')) miss.push(fl.label.replace(/\s*\(.*\)$/, ''));
+    const empty = v === undefined || v === null || (Array.isArray(v) ? !v.length : String(v).trim() === '');
+    const label = fl.label.replace(/\s*\((?!中文).*\)$/, ''); // '(中文)' 은 한국어 칸과 구별되게 남긴다
+    if (empty) { if (fl.required) miss.push(g.party ? `${g.party} ${label}` : label); continue; }
+    const wrong = fl.check?.(v, f);
+    if (wrong) miss.push(wrong);
   }
   const items = parseItems(f?.items);
   if (items.length && items.some((i) => !i.zh)) miss.push('중국어 품목명');
@@ -187,3 +207,29 @@ export function templateMissing(tpl, f) {
   if (adv !== null && (adv < 0 || adv > 100)) miss.push('선급금 비율 (0~100)');
   return miss;
 }
+
+/** 양식 값이 계약서의 목록·제목 칸에 주는 값 */
+export function templateContract(tpl, f) {
+  const ps = templateParties(tpl, f);
+  return {
+    contract_type: tpl.contract_type,
+    title: tpl.title(f),
+    client_name: ps.includes('CLIENT') ? f.client_name || f.buyer_name || '' : '',
+    factory_name: ps.includes('FACTORY') ? f.factory_name || '' : '',
+    // 계약 금액(USD) 칸은 고객에게 파는 가격이 있는 양식만 채운다
+    amount_usd: filled(f.amount) && (f.currency || 'USD') === 'USD' ? f.amount : null,
+  };
+}
+
+// 양식 고르는 화면의 순서: 거래가 나아가는 순서대로
+export const FORM_STAGES = [
+  { key: 'START', title: '1. 고객과 첫 상담 뒤', note: '도면이나 샘플을 받기 전' },
+  { key: 'FACTORY', title: '2. 공장을 알아볼 때', note: '공장에 도면을 보내기 전' },
+  { key: 'MAKE', title: '3. 개발 · 금형 · 생산', note: '3자 기본계약 + 가격이 있는 두 계약' },
+  { key: 'AFTER', title: '4. 체결한 뒤 바꿀 때', note: '' },
+];
+// 견적서나 구독 정보로 본문을 만드는 기존 양식 (칸을 채우지 않고 바로 만든다)
+export const QUOTE_FORMS = [
+  { type: 'SUPPLY', stage: 'MAKE', name: '제품 공급 계약서 (고객–이지스)', when: '견적을 확정한 고객과 공급 가격, 납기와 지급 조건을 정할 때', parties: ['CLIENT'], languages: '한국어', price: '고객 가격', from: '견적서' },
+  { type: 'SERVICE', stage: 'START', name: '월 구독 계약서 (고객–이지스)', when: '이지스 서비스를 매달 이용하기로 했을 때', parties: ['CLIENT'], languages: '한국어', price: '구독료', from: '구독 계약' },
+];

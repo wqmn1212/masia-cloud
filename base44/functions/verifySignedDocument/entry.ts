@@ -30,7 +30,7 @@ export default async function (req: Request) {
     return Response.json({
       match: {
         kind: completed.length ? 'COMPLETED' : 'ORIGINAL', document_no: hit.document_no, document_title: hit.document_title, version: hit.version,
-        status: hit.status, completed_at: hit.completed_at || '', signed_name: (hit.signers || []).find((s: any) => s.status === 'SIGNED')?.signed_name || '',
+        status: hit.status, completed_at: hit.completed_at || '', signed_name: (hit.signers || []).filter((s: any) => s.status === 'SIGNED').map((s: any) => s.signed_name).filter(Boolean).join(', '),
       },
     });
   } catch (error) {

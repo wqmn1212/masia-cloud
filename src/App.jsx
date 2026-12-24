@@ -84,6 +84,7 @@ const ClientProductCosts = lazy(() => import('@/pages/ClientProductCosts'));
 const ClientMolds = lazy(() => import('@/pages/ClientMolds'));
 const LogisticsRates = lazy(() => import('@/pages/LogisticsRates'));
 const FactoryUpload = lazy(() => import('@/pages/FactoryUpload'));
+const FactorySign = lazy(() => import('@/pages/FactorySign'));
 const MeetingShare = lazy(() => import('@/pages/MeetingShare'));
 const DesignReview = lazy(() => import('@/pages/DesignReview'));
 const Prototypes = lazy(() => import('@/pages/Prototypes'));
@@ -139,6 +140,8 @@ const AuthenticatedApp = () => {
   }
   // 공장 업로드 링크 — 공장 담당자가 계정 없이 링크 + PIN으로 연다
   if (location.pathname.startsWith('/f/')) return <Suspense fallback={<Spinner />}><FactoryUpload /></Suspense>;
+  // 공장 계약서 서명 링크 — 공장이 계정 없이 링크 + 비밀번호로 열어 서명한다
+  if (location.pathname.startsWith('/s/')) return <Suspense fallback={<Spinner />}><FactorySign /></Suspense>;
   // 공장 금형 제작 증빙 제출 — 로그인 없이 링크·PIN 으로 연다
   if (location.pathname.startsWith('/tooling-factory/')) return <Suspense fallback={<Spinner />}><ToolingFactory /></Suspense>;
   // 개발 미팅 공유 링크 — 고객이 계정 없이 링크 + PIN으로 연다

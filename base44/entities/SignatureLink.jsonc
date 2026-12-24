@@ -1,0 +1,70 @@
+{
+  "name": "SignatureLink",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "\uc18c\uc18d \ud300 ID"
+    },
+    "request_id": {
+      "type": "string",
+      "description": "SignatureRequest ID"
+    },
+    "signer_id": {
+      "type": "string",
+      "description": "\uacf5\uc7a5 \uc11c\uba85\uc790 ID (SignatureRequest.signers.user_id)"
+    },
+    "token_hash": {
+      "type": "string",
+      "description": "\ub9c1\ud06c \ud1a0\ud070 \ud574\uc2dc (\uc6d0\ubb38 \uc800\uc7a5 \uc548 \ud568)"
+    },
+    "pin_hash": {
+      "type": "string",
+      "description": "\ube44\ubc00\ubc88\ud638 6\uc790\ub9ac \ud574\uc2dc (\ud1a0\ud070\uacfc \ubb36\uc74c)"
+    },
+    "failed_pin_count": {
+      "type": "integer",
+      "description": "\ube44\ubc00\ubc88\ud638 \ud2c0\ub9b0 \ud69f\uc218"
+    },
+    "locked_until": {
+      "type": "string",
+      "description": "\uc7a0\uae08 \ud574\uc81c \uc2dc\uac01 (5\ud68c \uc2e4\ud328 \uc2dc 30\ubd84)"
+    },
+    "last_opened_at": {
+      "type": "string",
+      "description": "\ub9c8\uc9c0\ub9c9\uc73c\ub85c \uc5f0 \uc2dc\uac01"
+    },
+    "issued_by_name": {
+      "type": "string",
+      "description": "\ub9c1\ud06c\ub97c \ub9cc\ub4e0 \uc9c1\uc6d0"
+    }
+  },
+  "required": [
+    "request_id",
+    "signer_id",
+    "token_hash",
+    "pin_hash"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "data.account_tier": "system"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "data.account_tier": "system"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "data.account_tier": "system"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "data.account_tier": "system"
+      }
+    }
+  }
+}

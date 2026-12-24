@@ -2,31 +2,37 @@ import { clientLines } from './quoteCompare.js';
 import { formatMoney } from '../components/quotation/quoteCurrency.js';
 
 // 전자서명용 계약서 양식과 전자서명 조항. 양식 문구는 초안이며 운영 전에 법무 검토를 받는다.
-// 1단계 전자서명은 양자 계약(고객–이지스)만: 공급 계약(견적 발행 이지스·고객→이지스 송금)과 월 구독 계약.
-// 고객이 공장에 직접 송금하는 견적은 공장이 당사자인 3자 계약이라 2단계에서 지원한다.
+// 고객은 포털에서, 공장은 링크와 비밀번호로 서명한다. 종류마다 누가 서명하는지는 base44/shared/contractParties.ts 에 있다.
 
 export const CONTRACT_TYPES = {
   SUPPLY: '공급 계약 (고객–이지스)',
   SERVICE: '월 구독 계약',
+  NDA: '비밀유지 계약 (고객–이지스)',
+  FACTORY_NDA: '비밀유지 계약 (이지스–공장)',
+  FACTORY: '생산 계약 (이지스–공장)',
+  TRIPARTITE: '3자 계약 (고객–이지스–공장)',
   AMENDMENT: '변경 계약',
-  TRIPARTITE: '3자 계약 (공장 포함, PDF 로 진행)',
 };
 
 // 서버(base44/shared/signature.ts)의 hasEsignClause 와 같은 규칙
 export const hasEsignClause = (body) => /제\s?\d+\s?조\s*\(전자서명\)/.test(String(body || ''));
-export const esignClauseText = (n) => [
+const ESIGN_WHO = {
+  CLIENT: '서명자는 고객사 계정으로 로그인하고 계정 전자우편으로 받은 인증번호로 본인 확인을 한 뒤 서명한다.',
+  FACTORY: '공장의 서명자는 이지스가 보낸 링크와 비밀번호로 계약서를 열고, 자기 전자우편으로 받은 인증번호로 본인 확인을 한 뒤 서명한다.',
+};
+export const esignClauseText = (n, parties = ['CLIENT']) => [
   `제${n}조 (전자서명)`,
   '① 본 계약은 이지스 클라우드의 전자서명으로 체결하며, 각 당사자는 전자서명이 자필 서명 또는 기명날인과 같은 효력을 갖는 데 동의한다.',
   '② 계약의 원본은 서명 완료 시 발급되는 전자문서(전자서명 확인서와 감사 추적 페이지 포함)로 하며, 각 당사자는 이를 내려받아 보관한다.',
-  '③ 서명자는 고객사 계정으로 로그인하고 계정 전자우편으로 받은 인증번호로 본인 확인을 한 뒤 서명한다.',
+  ...parties.map((p, i) => `${'③④'[i]} ${parties.length > 1 && p === 'CLIENT' ? ESIGN_WHO.CLIENT.replace('서명자는', '고객의 서명자는') : ESIGN_WHO[p]}`),
 ].join('\n');
 
 // 본문에 전자서명 조항이 없으면 마지막 조 다음 번호로 서명란 앞에 넣는다
-export function addEsignClause(body) {
+export function addEsignClause(body, parties) {
   const text = String(body || '');
   if (hasEsignClause(text)) return text;
   const nums = [...text.matchAll(/^제\s?(\d+)\s?조/gm)].map((m) => Number(m[1]));
-  const clause = esignClauseText((nums.length ? Math.max(...nums) : 0) + 1);
+  const clause = esignClauseText((nums.length ? Math.max(...nums) : 0) + 1, parties);
   const lines = text.split('\n');
   const at = lines.findIndex((l) => /^(특약 사항|본 계약의 성립을 증명)/.test(l.trim()) || /\((서명\/인|전자서명)\)\s*$/.test(l));
   if (at < 0) return `${text.replace(/\s+$/, '')}\n\n${clause}\n`;

@@ -40,7 +40,7 @@ export default function ClientSignatureCard({ onOpen }) {
                 <Badge className={`${st.cls} shrink-0 border-0 text-micro`}>{st.label}</Badge>
                 <span className="min-w-0 truncate">{r.document_title}</span>
                 <span className="ml-auto shrink-0 text-label text-muted-foreground">
-                  {r.status === 'COMPLETED' ? `${kstDate(r.completed_at)} 체결` : r.status === 'OUT' ? (r.is_signer ? `기한 ${kstDate(r.due_at)}` : `${r.signer_name}님 서명 대기`) : kstDate(r.created_date)}
+                  {r.status === 'COMPLETED' ? `${kstDate(r.completed_at)} 체결` : r.status === 'OUT' ? (r.my_status === 'SIGNED' ? '내 서명 완료 · 다른 회사 서명 대기' : r.is_signer ? `기한 ${kstDate(r.due_at)}` : `${r.signer_name}님 서명 대기`) : kstDate(r.created_date)}
                 </span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
               </button>
