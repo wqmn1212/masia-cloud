@@ -75,7 +75,7 @@ export default function LeadEstimatePanel({ lead }) {
   const size = (i, k, v) => { const s = [...(form.parts[i].size || ['', '', ''])]; s[k] = v; part(i, { size: s, source: 'STAFF' }); };
   const draft = () => run('draft', async () => {
     const d = await call({ action: 'draft', lead_id: lead.id, force: true });
-    if (d.skipped) { setErr('제조팀 구독 상담과 견적 검증 신청은 가견적을 만들지 않습니다. 부품을 직접 넣어 계산할 수 있습니다.'); return; }
+    if (d.skipped) { setErr('제조팀 구독 상담, 견적 검증, 실사·검수 문의는 가견적을 만들지 않습니다. 부품을 직접 넣어 계산할 수 있습니다.'); return; }
     setRecord(d.record); show(d.estimate);
     if (steps.length && !d.record.parts?.some((p) => p.source === 'STEP')) await readSteps(d.record.parts || []);
   });

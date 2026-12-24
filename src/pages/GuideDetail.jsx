@@ -12,6 +12,7 @@ import { getHomePath } from '@/lib/menuPermissions';
 import { SITE, formatDate, usePageSeo, relatedGuides, guideTextUrl, rememberGuideTouch, GUIDE_INDEX_FIELDS } from '@/lib/guides';
 import { mentionsStep, VIEWER_PATH } from '@/lib/stepViewerContent';
 import { guideJsonLd } from '@/lib/guideSchema';
+import { serviceForGuide, servicePath } from '@/lib/serviceList';
 import LandingHeader from '@/components/landing/LandingHeader';
 import LandingFooter from '@/components/landing/LandingFooter';
 import GuideBody from '@/components/guides/GuideBody';
@@ -79,6 +80,7 @@ export default function GuideDetail() {
                 STEP 도면이 있다면 <span className="text-landing-brand">3D로 열어 크기와 부피를 확인하고 바로 문의</span>할 수 있습니다. 설치와 로그인은 필요 없습니다.
               </a>
             )}
+            <p className="mt-8 text-[15px] leading-[1.7] text-landing-ink3">이지스가 하는 일: <a href={servicePath(serviceForGuide(guide).slug)} onClick={() => rememberGuideTouch(guide.slug)} className="font-bold text-landing-brand underline underline-offset-4">{serviceForGuide(guide).name}</a></p>
             <GuideRelated guides={related} />
             <GuideAboutAegis slug={guide.slug} />
           </article>

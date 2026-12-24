@@ -69,7 +69,8 @@ export default async function (req) {
 
     // 초안: 이미 만든 것이 있으면 다시 만들지 않는다 (담당자가 고친 값을 덮지 않는다)
     if (saved && body.force !== true) return reply(saved, { skipped: 'exists' });
-    if (lead.interest === 'QUOTE_REVIEW' || lead.inquiry_type === 'monthly') return Response.json({ ok: true, skipped: 'not_product' });
+    const inspection = lead.source === 'service_page' && lead.inquiry_type === 'sourcing'; // 실사·검수 문의는 만들 제품이 없다
+    if (lead.interest === 'QUOTE_REVIEW' || lead.inquiry_type === 'monthly' || inspection) return Response.json({ ok: true, skipped: 'not_product' });
 
     const measured = partsFromDrawing(lead.drawing_parts);
     const atts = (lead.attachments || []).filter((f) => f?.url);

@@ -17,7 +17,7 @@ const MESSAGE = {
   limit_day: '오늘 보낼 수 있는 문의 수를 넘었습니다. 내일 다시 보내 주세요.',
 };
 
-// 같은 양식을 도면 뷰어(제조 문의)와 견적 검증 신청 페이지가 함께 쓴다
+// 같은 양식을 도면 뷰어(제조 문의), 견적 검증 신청, 서비스 소개 페이지가 함께 쓴다
 const KINDS = {
   viewer: {
     form: 'step_viewer', event: 'STEP_VIEWER', type: 'turnkey', accept: ATTACH_ACCEPT, consent: VIEWER_CONSENT, quantity: true,
@@ -31,10 +31,17 @@ const KINDS = {
     submit: '견적 검증 신청하기', foot: '견적서와 도면은 비공개로 보관하고 이 검토에만 씁니다.',
     doneTitle: '신청을 받았습니다', done: '영업일 기준 1일 안에 검토할 수 있는지와 일정을 알려 드립니다.', again: '다른 견적서 보내기',
   },
+  service: {
+    form: 'service_page', event: 'SERVICE_PAGE', type: 'turnkey', accept: QUOTE_ACCEPT, consent: VIEWER_CONSENT, quantity: 'optional',
+    title: '제조 문의', attach: '도면·사진 붙이기 (선택)', detail: '만들 제품이나 궁금한 점 (선택)', detailPh: '',
+    submit: '문의 보내기', foot: '도면의 권리는 고객에게 있으며, 이지스는 문의 상담과 견적에만 씁니다.',
+    doneTitle: '문의를 받았습니다', done: '영업일 기준 1일 안에 담당자가 적어 주신 연락처로 답변드립니다.', again: '다른 문의 보내기',
+  },
 };
 
-export default function ViewerInquiryForm({ drawingFile, droppedFile, facts, isTeam, kind = 'viewer' }) {
-  const k = KINDS[kind];
+export default function ViewerInquiryForm({ drawingFile, droppedFile, facts, isTeam, kind = 'viewer', service }) {
+  // 서비스 페이지는 제목·붙일 파일·설명 칸의 말이 페이지마다 다르다 (serviceContent.js)
+  const k = service ? { ...KINDS.service, title: service.formTitle || KINDS.service.title, attach: service.attachLabel || KINDS.service.attach, detail: service.detailLabel || KINDS.service.detail, detailPh: service.detailPh } : KINDS[kind];
   const [v, setV] = useState(EMPTY);
   const [files, setFiles] = useState([]);
   const [refused, setRefused] = useState([]);
@@ -66,7 +73,7 @@ export default function ViewerInquiryForm({ drawingFile, droppedFile, facts, isT
     try {
       const { attachments, omitted } = withFiles ? await prepareAttachments(files) : { attachments: [], omitted: omittedNames(files) };
       await base44.functions.invoke('submitInquiry', {
-        ...v, form: k.form, privacy: true, inquiry_type: k.type, lang: 'ko',
+        ...v, form: k.form, privacy: true, inquiry_type: k.type, lang: 'ko', ...(service ? { service: service.slug } : {}),
         attachments, omitted_files: omitted,
         drawings: files.map((f) => factsOf.current.get(f)).filter(Boolean),
         referrer: document.referrer || '',
@@ -125,7 +132,7 @@ export default function ViewerInquiryForm({ drawingFile, droppedFile, facts, isT
         <InquiryField label="이메일 *" type="email" value={v.email} onChange={set('email')} autoComplete="email" required maxLength={200} />
       </div>
       <div className="mt-3.5 space-y-3.5">
-        {k.quantity && <InquiryField label="예상 수량 *" value={v.quantity} onChange={set('quantity')} placeholder="예: 3,000개, 시제품 5개" required maxLength={200} />}
+        {k.quantity && <InquiryField label={k.quantity === true ? '예상 수량 *' : '예상 수량 (선택)'} value={v.quantity} onChange={set('quantity')} placeholder="예: 3,000개, 시제품 5개" required={k.quantity === true} maxLength={200} />}
         <InquiryField label={k.detail} textarea value={v.detail} onChange={set('detail')} placeholder={k.detailPh} maxLength={4000} />
       </div>
       <input type="text" name="website" tabIndex={-1} autoComplete="off" value={v.website} onChange={set('website')} className="absolute -left-[9999px] h-0 w-0 opacity-0" aria-hidden />

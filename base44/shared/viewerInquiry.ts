@@ -1,6 +1,15 @@
-// 로그인 없이 보내는 문의(도면 뷰어 /tools/step-viewer.html, 견적 검증 /quote-check.html) 규칙. 화면 쪽 사본: src/lib/stepViewer.js (검산이 비교)
+// 로그인 없이 보내는 문의(도면 뷰어 /tools/step-viewer.html, 견적 검증 /quote-check.html, 서비스 소개 /services/*.html) 규칙. 화면 쪽 사본: src/lib/stepViewer.js (검산이 비교)
 export const VIEWER_SOURCE = 'step_viewer';
 export const QUOTE_SOURCE = 'quote_check';
+export const SERVICE_SOURCE = 'service_page';
+// 서비스 페이지 이름. 화면의 글(src/lib/serviceList.js)과 같아야 한다 (check:service-pages 가 비교)
+export const SERVICE_NAMES: Record<string, string> = {
+  'china-oem': '중국 OEM 제조 대행',
+  'injection-mold': '중국 금형·사출 제작',
+  'electronics-odm': '소형가전·전자제품 개발',
+  'factory-inspection': '중국 공장 실사·검수 대행',
+  'cnc-sheet-metal': '중국 CNC·판금 부품 제작',
+};
 export const VIEWER_RETENTION_MONTHS = 24;
 export const VIEWER_PER_IP_DAY = 5;
 export const VIEWER_PER_DAY = 100;
@@ -10,10 +19,10 @@ export const QUOTE_CONSENT = '[필수] 개인정보 수집·이용 동의 — (�
 const DAY = 24 * 3600 * 1000;
 const clip = (v: unknown, max: number) => (typeof v === 'string' || typeof v === 'number' ? String(v).replace(/[\r\n\t]+/g, ' ').trim().slice(0, max) : '');
 
-/** 두 양식에만 더 보는 조건. 문제가 있으면 { error, code }. 수량은 도면 뷰어만 묻는다 */
+/** 이 양식들에만 더 보는 조건. 문제가 있으면 { error, code }. 수량은 도면 뷰어에서만 필수다 */
 export function checkViewerInquiry(body: any) {
   if (clip(body?.website, 10)) return { error: '자동 입력으로 보여 접수하지 않았습니다', code: 'bot' }; // 사람 눈에 안 보이는 칸
-  if (body?.form !== QUOTE_SOURCE && !clip(body?.quantity, 200)) return { error: '예상 수량을 적어 주세요', code: 'quantity' };
+  if (body?.form !== QUOTE_SOURCE && body?.form !== SERVICE_SOURCE && !clip(body?.quantity, 200)) return { error: '예상 수량을 적어 주세요', code: 'quantity' };
   if (body?.privacy !== true) return { error: '개인정보 수집·이용에 동의해야 문의를 보낼 수 있습니다', code: 'privacy' };
   return null;
 }

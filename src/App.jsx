@@ -6,6 +6,7 @@ import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from 'r
 import PageNotFound from './lib/PageNotFound';
 import { appParams } from '@/lib/app-params';
 import { getHomePath } from '@/lib/menuPermissions';
+import { serviceSlugFromPath } from '@/lib/serviceList';
 import { brochurePath } from '@/lib/brochurePath';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
@@ -64,6 +65,7 @@ const OutreachPublic = lazy(() => import('@/pages/OutreachPublic'));
 const LeadMagnetPublic = lazy(() => import('@/pages/LeadMagnetPublic'));
 const Showroom = lazy(() => import('@/pages/Showroom'));
 const StepViewer = lazy(() => import('@/pages/StepViewer'));
+const ServicePage = lazy(() => import('@/pages/ServicePage'));
 const QuoteCheck = lazy(() => import('@/pages/QuoteCheck'));
 const ClientPortalDashboard = lazy(() => import('@/pages/ClientPortalDashboard'));
 const ClientBoard = lazy(() => import('@/pages/ClientBoard'));
@@ -153,6 +155,8 @@ const AuthenticatedApp = () => {
   if (/^\/tools\/step-viewer(\.html)?\/?$/.test(location.pathname)) return <Suspense fallback={<Spinner />}><StepViewer /></Suspense>;
   // 견적 검증 신청 — 광고·소개서 링크로 로그인 없이 연다. 정적 본문은 scripts/guide-pages.mjs 가 만든다
   if (/^\/quote-check(\.html)?\/?$/.test(location.pathname)) return <Suspense fallback={<Spinner />}><QuoteCheck /></Suspense>;
+  // 서비스 소개 5개 — 검색과 AI 답변에서 로그인 없이 연다. 글은 serviceContent.js, 정적 본문은 scripts/guide-pages.mjs
+  if (serviceSlugFromPath(location.pathname)) return <Suspense fallback={<Spinner />}><ServicePage slug={serviceSlugFromPath(location.pathname)} /></Suspense>;
   // 웹 소개서 — public/brochure/ 의 HTML 이 본문이다. 짧은 주소로 들어오면 그 파일로 보낸다
   if (brochurePath(location.pathname)) return <LeaveTo href={`${brochurePath(location.pathname)}${location.search}`} />;
   // 물류비 계산기는 고객 전용 — 예전 공개 주소는 고객 포털로 보낸다 (로그인 필요)
