@@ -206,3 +206,45 @@ console.log('ops-digest mirror ok');
   for (const [k, token] of Object.entries(want)) assert.equal(D.MAIL_COLORS[k], hsl(token), `메일 색 ${k} = 토큰 --${token}`);
   console.log('ops-digest html ok');
 }
+
+// ── 카드 한 장('지금' 탭): 팀 전체를 읽던 때와 결과가 같고, 조회는 몇 번으로 끝난다 (앱마다 1분 210번 한도)
+{
+  const { loadOpsData } = await import('../base44/shared/opsDigestData.ts');
+  const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10), at = (n) => new Date(Date.now() + n * 86400000).toISOString();
+  const T = 't1', db = { Company: [], TaskCard: [], CardMilestone: [], TaskItem: [], FactoryRequest: [], CardChat: [], Quotation: [], ClientRequest: [], SignatureRequest: [], ProductPlan: [], SalesProspect: [{ id: 'sp', tenant_id: T, stage: 'SENT', next_follow_up: day(-1), owner_email: 'x' }], QCReport: [], QualitySpec: [], FileReview: [], QuoteComparison: [], Shipment: [], PaymentStage: [], ClientApproval: [] };
+  for (let i = 0; i < 27; i++) {
+    const id = `k${i}`, co = `co${i % 9}`, status = i % 9 === 8 && i > 20 ? 'DONE' : ['IN_PROGRESS', 'REVIEW', 'PRODUCTION'][i % 3];
+    if (i < 9) db.Company.push({ id: co, company_name: `회사${i}`, tenant_id: T });
+    db.TaskCard.push({ id, tenant_id: T, title: `카드 ${i}`, status, client_id: co, client_visible: i % 9 < 5, quote_deadline: i % 4 ? '' : day(-2), owner_id: i % 2 ? 's1' : '' });
+    db.CardMilestone.push({ id: `m${i}`, card_id: id, label: '금형', status: 'pending', planned_date: day(-i % 6), client_visible: true });
+    db.TaskItem.push({ id: `ti${i}`, card_id: id, title: '확인', status: 'TODO', due_date: day(-(i % 3)) });
+    db.Quotation.push({ id: `q${i}`, card_id: id, tenant_id: T, status: i % 2 ? 'REVIEW' : 'SENT', review_requested_at: at(-5), client_published_at: i % 2 ? '' : at(-9), quote_title: `견적 ${i}`, created_date: at(-9), updated_date: at(-9) });
+    db.QCReport.push({ id: `r${i}`, card_id: id, client_visible: true, inspection_type: 'SAMPLE', qc_result: 'PASS', published_at: at(-8) });
+    db.QualitySpec.push({ id: `sp${i}`, card_id: id, status: 'SENT', version: 1, sent_at: at(-7) });
+    db.FileReview.push({ id: `f${i}`, card_id: id, company_id: co, status: 'PENDING', file_name: 'a.png', requested_at: at(-6) });
+    db.FactoryRequest.push({ id: `fr${i}`, card_id: id, status: 'OPEN', factory_name: '공장', created_date: at(-6), items: [{ kind: 'QUOTE', status: 'WAITING' }, { kind: 'FILE', status: 'SUBMITTED' }] });
+    db.CardChat.push({ id: `ch${i}`, card_id: id, sender_role: 'CLIENT', message_text: '언제 되나요', created_date: at(-1) });
+    db.SignatureRequest.push({ id: `sg${i}`, card_id: id, tenant_id: T, status: 'OUT', sent_at: at(-9), created_date: at(-9), document_title: '계약' });
+    if (i % 5 === 0) db.ProductPlan.push({ id: `p${i}`, tenant_id: T, company_id: co, product_key: id, product_name: '상자', order_by: day(3), monthly_usage: 10 });
+  }
+  globalThis.__db = db;
+  const counted = () => { let n = 0; const e = createCounted((k) => { if (k !== 'get') n += 1; }); return { svc: { entities: e }, n: () => n }; };
+  const { createClientFromRequest } = await import('./fnmock/mocksdk.mjs');
+  const base = createClientFromRequest().asServiceRole.entities;
+  function createCounted(hit) { return new Proxy({}, { get: (_, name) => new Proxy(base[name], { get: (o, k) => (...a) => { hit(k); return o[k](...a); } }) }); }
+  const boss = { id: 's9', account_tier: 'service', tenant_id: T };
+  const team = counted();
+  const all = await loadOpsData(team.svc, T, { staffUser: boss });
+  let max = 0, signals = 0;
+  for (const c of db.TaskCard) {
+    const one = counted();
+    const data = await loadOpsData(one.svc, T, { staffUser: boss, cardId: c.id });
+    const make = (d) => D.buildOpsDigest({ user: boss, admin: true, today: day(0), now: at(0), data: d, focus: c.id });
+    const a = make(data), b = make(all);
+    assert.deepEqual(a, b, `${c.id}: 카드 한 장만 읽어도 같은 결과`);
+    max = Math.max(max, one.n()); signals += Object.values(a.sections).flat().length;
+  }
+  assert.ok(signals > 100, `신호 ${signals}개`);
+  assert.ok(max <= 24, `카드 한 장 조회 ${max}번`);
+  console.log(`ops-digest 카드 한 장 조회 최대 ${max}번 (팀 전체 ${team.n()}번)`);
+}

@@ -16,7 +16,7 @@ export default async function (req: Request) {
       if (user.is_active === false || !['master', 'service', 'sub'].includes(user.account_tier)) return Response.json({ error: 'Forbidden' }, { status: 403 });
       const card = await base44.asServiceRole.entities.TaskCard.get(String(body.card_id)).catch(() => null);
       if (!card || (user.account_tier !== 'master' && card.tenant_id !== user.tenant_id)) return Response.json({ error: 'Not found' }, { status: 404 });
-      const data = await loadOpsData(base44.asServiceRole, card.tenant_id, { staffUser: user });
+      const data = await loadOpsData(base44.asServiceRole, card.tenant_id, { staffUser: user, cardId: card.id });
       const digest = buildOpsDigest({ user, admin: user.account_tier !== 'sub', today: kstToday(), now: new Date().toISOString(), data, focus: card.id });
       return Response.json({ ok: true, digest }, { headers: { 'Cache-Control': 'no-store' } });
     }

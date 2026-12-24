@@ -146,7 +146,7 @@ export function buildOpsDigest({ user, admin = false, today, now, data, focus = 
       if (q.review_rejected_reason && (mine || q.review_requested_by_id === user.id)) push('to_check', q.card_id, `견적 반려됨 · ${qName(q)}: ${q.review_rejected_reason}`, `报价被退回 · ${qName(q)}：${q.review_rejected_reason}`);
       else if (q.factory_request_id && mine) push('to_check', q.card_id, `공장 견적 초안 · ${q.factory_name || qName(q)} (마진 확인 후 검토 요청)`, `工厂报价草稿 · ${q.factory_name || qName(q)}（确认利润后申请审核）`);
     }
-    if ((admin || (focus && q.card_id === focus)) && q.status === 'REVIEW' && !q.client_published_at && q.review_requested_at) {
+    if ((focus ? q.card_id === focus : admin) && q.status === 'REVIEW' && !q.client_published_at && q.review_requested_at) {
       const wait = dayDiff(kst(q.review_requested_at), today);
       if (wait >= APPROVAL_WAIT_DAYS) push('to_check', q.card_id, `견적 승인 대기 ${wait}일째 · ${qName(q)}${q.review_requested_by_name ? ` (요청 ${q.review_requested_by_name})` : ''}`, `报价待审批第${wait}天 · ${qName(q)}`, { days: wait });
     }
