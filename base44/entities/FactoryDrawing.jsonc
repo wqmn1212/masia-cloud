@@ -1,0 +1,55 @@
+{
+  "name": "FactoryDrawing",
+  "type": "object",
+  "description": "\uacf5\uc7a5 \ub9c8\uc2a4\ud130(Company FACTORY)\uc5d0 \uc5f0\uacb0\ub41c 2D \ub3c4\uba74 \ubcf4\uad00\uc18c. \uc77d\uae30\u00b7\uc4f0\uae30\ub294 factoryDrawings \ud568\uc218\ub85c\ub9cc (\uad8c\ud55c \ud655\uc778 \ud6c4 \uc9e7\uc740 \uc8fc\uc18c\ub85c \uc5f0\ub2e4)",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "\ud300 ID (\ub370\uc774\ud130 \uaca9\ub9ac \ud0a4)"
+    },
+    "company_id": {
+      "type": "string",
+      "description": "\uacf5\uc7a5 Company ID"
+    },
+    "company_name": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "description": "\ud30c\uc77c \uc774\ub984"
+    },
+    "file_uri": {
+      "type": "string",
+      "description": "\ube44\uacf5\uac1c \ud30c\uc77c uri (\ud654\uba74\uc5d0\ub294 \ubcf4\ub0b4\uc9c0 \uc54a\ub294\ub2e4)"
+    },
+    "size": {
+      "type": "number"
+    },
+    "note": {
+      "type": "string",
+      "description": "\uba54\ubaa8 (\ud488\ubc88\u00b7\ubc84\uc804 \ub4f1)"
+    },
+    "uploaded_by_id": {
+      "type": "string"
+    },
+    "uploaded_by_name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "company_id",
+    "name",
+    "file_uri"
+  ],
+  "rls": {
+    "create": false,
+    "update": false,
+    "delete": false,
+    "read": {
+      "user_condition": {
+        "collaborator_role": "editor"
+      }
+    }
+  }
+}

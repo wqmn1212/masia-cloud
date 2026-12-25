@@ -4,7 +4,7 @@ export const validMenuPaths = [
   '/', '/dashboard', '/leads', '/sales', '/outreach', '/portfolio-admin', '/quotations', '/contracts', '/decisions',
   '/bom-extractor', '/mold-review', '/prototypes', '/quick-cad', '/cad-2d', '/circuit-lab', '/pcb-studio', '/artcraft',
   '/financial-report', '/task-board', '/groups', '/assistant', '/file-center', '/settlement', '/knowledge',
-  '/factories', '/agent-quotes', '/requirements', '/china-holidays', '/clients', '/timeline', '/serials', '/as-requests',
+  '/factories', '/factory-drawings', '/agent-quotes', '/requirements', '/china-holidays', '/clients', '/timeline', '/serials', '/as-requests',
 ];
 
 export const normalizeMenuPaths = (paths) => {

@@ -14,7 +14,7 @@ export const SCREEN_WORDS = {
   '/portfolio-admin': '포트폴리오 사례 실적 案例', '/prototypes': '시제품 샘플 개발 펌웨어 견본 样机 prototype', '/quick-cad': '캐드 cad 3d 모델링 3면도 도면 그리기 채팅 치수 图纸 step',
   '/bom-extractor': 'bom 부품표 step 스텝 분석 物料', '/mold-review': '금형 사출 구배 살두께 모의 사출 mold 模具', '/circuit-lab': '회로도 시뮬레이션 전원 circuit 电路',
   '/pcb-studio': 'pcb 기판 거버 아트웍 gerber', '/design-archive': '설계 도면 보관 자료실 归档', '/cad-2d': 'dwg dxf 2d 도면함 캐드 图纸', '/artcraft': '이미지 영상 일러스트 포토샵 프리미어 디자인 편집 设计',
-  '/timeline': '생산 일정 간트 납기 gantt 排期', '/factories': '공장 업체 제조사 factory 供应商', '/china-holidays': '연휴 춘절 국경절 휴일 春节', '/serials': '시리얼 제품 번호 qr serial',
+  '/timeline': '생산 일정 간트 납기 gantt 排期', '/factories': '공장 업체 제조사 factory 供应商', '/factory-drawings': '공장 도면 보관 2d dwg dxf 工厂图纸', '/china-holidays': '연휴 춘절 국경절 휴일 春节', '/serials': '시리얼 제품 번호 qr serial',
   '/as-requests': 'as 수리 고장 售后', '/knowledge': '지식 불량 사례 노하우 知识', '/settlement': '정산 수익 배분 고정비 수수료 결제 结算', '/accounting': '회계 매출 지출 세금 장부 会计',
   '/financial-report': '재무 손익 보고서 财务', '/logistics-rates': '물류 운임 배송비 관세 运费', '/file-center': '파일 문서 자료 첨부 文件', '/decisions': '결정 회의 기록 决策',
   '/requirements': '요구사항 트래커 규격 需求', '/team': '팀원 초대 직원 역할 成员', '/user-permissions': '권한 접근 权限', '/master-admin': '마스터 관리 백업 오류 管理',

@@ -24,6 +24,7 @@ export const TEAM_MENU_OPTIONS = [
   { path: '/settlement', label: '정산 대시보드' },
   { path: '/knowledge', label: '지식 베이스' },
   { path: '/factories', label: '공장 관리' },
+  { path: '/factory-drawings', label: '공장 도면 보관소' },
   { path: '/agent-quotes', label: '견적 업로드' },
   { path: '/requirements', label: '요구사항 트래커' },
   { path: '/china-holidays', label: '중국 휴무' },
