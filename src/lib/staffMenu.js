@@ -26,7 +26,7 @@ export const STAFF_MENU = [
   ] },
   { key: 'quality', labelKey: 'nav.g.quality', items: [
     { key: 'timeline', labelKey: 'nav.timeline', tabs: [tab('/timeline', 'nav.timeline')] },
-    { key: 'factory', labelKey: 'nav.m.factory', tabs: [tab('/factories', 'nav.factories'), tab('/china-holidays', 'nav.chinaHolidays')] },
+    { key: 'factory', labelKey: 'nav.m.factory', tabs: [tab('/factories', 'nav.factories'), tab('/factory-drawings', 'nav.factoryDrawings'), tab('/china-holidays', 'nav.chinaHolidays')] },
     { key: 'serial', labelKey: 'nav.m.serial', tabs: [tab('/serials', 'nav.serials'), tab('/as-requests', 'nav.asrequests')] },
     { key: 'knowledge', labelKey: 'nav.knowledge', tabs: [tab('/knowledge', 'nav.knowledge')] },
   ] },
