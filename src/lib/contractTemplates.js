@@ -216,8 +216,8 @@ export function templateContract(tpl, f) {
     title: tpl.title(f),
     client_name: ps.includes('CLIENT') ? f.client_name || f.buyer_name || '' : '',
     factory_name: ps.includes('FACTORY') ? f.factory_name || '' : '',
-    // 계약 금액(USD) 칸은 고객에게 파는 가격이 있는 양식만 채운다
-    amount_usd: filled(f.amount) && (f.currency || 'USD') === 'USD' ? f.amount : null,
+    // 계약 금액(USD) 칸은 고객에게 파는 가격이 있는 양식만 채운다. amountUsd 가 있는 양식은 달러 계약이 아니면 빈칸('')으로 지운다
+    amount_usd: tpl.amountUsd ? tpl.amountUsd(f) : filled(f.amount) && (f.currency || 'USD') === 'USD' ? f.amount : null,
   };
 }
 
@@ -225,7 +225,7 @@ export function templateContract(tpl, f) {
 export const FORM_STAGES = [
   { key: 'START', title: '1. 고객과 첫 상담 뒤', note: '도면이나 샘플을 받기 전' },
   { key: 'FACTORY', title: '2. 공장을 알아볼 때', note: '공장에 도면을 보내기 전' },
-  { key: 'MAKE', title: '3. 개발 · 금형 · 생산', note: '3자 기본계약 + 가격이 있는 두 계약' },
+  { key: 'MAKE', title: '3. 개발 · 금형 · 생산', note: '고객과 맺는 계약에는 고객 가격, 공장과 맺는 계약에는 공장 가격' },
   { key: 'AFTER', title: '4. 체결한 뒤 바꿀 때', note: '' },
 ];
 // 견적서나 구독 정보로 본문을 만드는 기존 양식 (칸을 채우지 않고 바로 만든다)

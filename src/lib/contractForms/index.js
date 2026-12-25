@@ -1,10 +1,12 @@
-// 계약서 표준 양식 6종 (2026-12-25 초안 v1): 고객 비밀유지 · 공장 비밀유지 · 공장 생산 · 3자 비밀유지 · 3자 제조위탁 · 변경 계약.
+// 계약서 표준 양식 7종 (2026-12-25 초안 v1): 고객 비밀유지 · 고객 개발·금형 · 공장 비밀유지 · 공장 생산 · 3자 비밀유지 · 3자 제조위탁 · 변경 계약.
 // 한 번 넣은 값은 조건표에만 들어가고 조항은 조건표를 가리키므로, 한국어본과 중국어본의 숫자가 어긋나지 않는다.
 // 3자 양식에는 가격 칸이 없다: 고객과 공장이 같은 문서를 보기 때문이다. 운영 전에 한국·중국 법률 검토를 받는다.
+// 고객 개발·금형 양식의 가격·기간·책임 칸은 cust_ 로 시작한다: 양식을 바꿀 때 공장 계약의 값이 고객 계약으로 넘어오지 않게 한다.
+import { CLIENT_DEV_ARTICLES } from './clientDevArticles.js';
 import { CLIENT_NDA_ARTICLES, FACTORY_NNN_ARTICLES, FACTORY_PRODUCTION_ARTICLES } from './standardArticles.js';
 import { DISPUTE_CLAUSES, TRI_MANUFACTURING_ARTICLES, TRI_NNN_ARTICLES } from './tripartiteArticles.js';
 import {
-  AEGIS_GROUP, BLANK, CLIENT_GROUP, DISPUTES, FACTORY_GROUP, WORKS, aegisRowsBi, aegisRowsKo, articleLines, biDate, bilingualBody, clientRowsBi, clientRowsKo,
+  AEGIS_GROUP, BLANK, CLIENT_GROUP, DISPUTES, FACTORY_GROUP, WORKS, aegisRowsBi, aegisRowsKo, articleLines, biDate, bilingualBody, clientOnlyDefaults, clientRowsBi, clientRowsKo,
   esignArticle, factoryRowsBi, filled, fmt, has, koDate, partyDefaults, pick, pickLang, picks, row, rows, signLines, val, zhDate,
 } from './common.js';
 import { AMEND_PARTIES } from '../../../base44/shared/contractParties.ts';
@@ -37,7 +39,7 @@ const CLIENT_NDA = {
     { key: 'direct_limit', label: '공장 직거래 제한', type: 'select', options: YESNO, help: '적용하면 고객에게 꼭 설명해야 합니다' },
     { key: 'direct_months', label: '직거래 제한 기간 (개월)', type: 'number', required: true, when: (f) => f.direct_limit === 'YES' },
   ] }],
-  defaults: () => ({ ...partyDefaults, product: '', nda_works: ['QUOTE', 'DEV'], term_years: 2, secret_years: 3, direct_limit: 'NO', direct_months: 12 }),
+  defaults: () => ({ ...clientOnlyDefaults, product: '', nda_works: ['QUOTE', 'DEV'], term_years: 2, secret_years: 3, direct_limit: 'NO', direct_months: 12 }),
   build: (f, { contractDate } = {}) => [
     '비밀유지계약서', '', '아래 두 회사는 다음과 같이 비밀유지계약을 맺는다.', '', '## 계약 조건표',
     ...clientRowsKo(f), ...aegisRowsKo(f), ...rows('검토할 제품', f.product), row('검토할 일', picks(NDA_WORKS, f.nda_works, false)),
@@ -232,7 +234,7 @@ const TRI_NNN = {
 const TRI_MANUFACTURING = {
   key: 'TRI_MANUFACTURING', stage: 'MAKE', parties: ['CLIENT', 'FACTORY'], contract_type: 'TRIPARTITE', languages: '한국어 + 중국어', price: '가격 없음',
   name: '3자 제조위탁 기본계약서 (고객–이지스–공장)', short: '3자 제조위탁 (한·중)', when: '개발·금형·양산을 시작하면서 세 회사의 역할과 품질 기준을 정할 때',
-  description: '역할, 품질, 금형 소유, 결과물의 권리, 직거래 금지를 세 회사가 함께 약속합니다. 가격은 고객–이지스 공급 계약과 이지스–공장 생산 계약에 따로 적습니다.',
+  description: '역할, 품질, 금형 소유, 결과물의 권리, 직거래 금지를 세 회사가 함께 약속합니다. 가격은 고객–이지스 계약(개발·금형, 공급)과 이지스–공장 생산 계약에 따로 적습니다.',
   title: (f) => name(f.product, '3자 제조위탁 기본계약서 / 三方委托制造框架合同'),
   groups: [CLIENT_GROUP(true), FACTORY_GROUP, AEGIS_GROUP,
     { title: '제품과 맡기는 일', fields: [
@@ -281,7 +283,124 @@ const TRI_MANUFACTURING = {
   }),
 };
 
-// ── 6. 변경 계약서: 원래 계약의 당사자를 따라 한국어만 또는 한국어 + 중국어 ──
+// ── 6. 고객용 개발 · 금형 계약서 (고객 가격, 한국어) ──
+const DEV_WORKS = WORKS.slice(0, 2);
+const CURRENCY = [['KRW', '원화 (KRW)'], ['USD', '달러 (USD)'], ['CNY', '위안 (CNY)']];
+const VAT = [['EXCL', '별도'], ['INCL', '포함']];
+const CERT_BY = [['CLIENT', '고객이 신청하고 비용을 냄'], ['AEGIS_EXTRA', '이지스가 신청 대행, 인증 비용은 고객이 따로 냄'], ['AEGIS', '이지스가 신청하고 비용은 대금에 포함'], ['NONE', '인증 필요 없음']];
+const SHIP_BY = [['CLIENT', '고객 부담 (실비)'], ['AEGIS', '대금에 포함']];
+const OWNER_KO = [['CLIENT', '고객'], ['AEGIS', '이지스']];
+const LEAD = '공장이 약속한 기간에 확인과 배송 시간을 더하세요';
+const refundOn = (f) => on('DEV')(f) && f.cust_refund === 'YES';
+// 고른 일의 대금 합계. 하나라도 비어 있으면 null
+const custTotal = (f) => {
+  const fees = [[on('DEV')(f), f.cust_dev_fee], [on('MOLD')(f), f.cust_mold_fee]].filter(([use]) => use).map(([, v]) => v);
+  return fees.length && fees.every((v) => filled(v) && Number.isFinite(Number(v))) ? Math.round(fees.reduce((n, v) => n + Number(v), 0) * 100) / 100 : null;
+};
+const DEV_TITLE = (f) => (on('DEV')(f) === on('MOLD')(f) ? '제품 개발 · 금형 제작 계약서' : on('DEV')(f) ? '제품 개발 계약서' : '금형 제작 계약서');
+const CLIENT_DEV = {
+  key: 'CLIENT_DEV', stage: 'MAKE', parties: ['CLIENT'], contract_type: 'DEVELOPMENT', languages: '한국어', price: '고객 가격',
+  name: '개발·금형 계약서 (고객–이지스)', short: '고객 개발·금형', when: '고객에게 개발비나 금형비를 받고 개발, 금형 제작을 시작할 때',
+  description: '고객에게 받는 개발비와 금형비, 단계별 결과물과 승인, 금형 소유와 결과물의 권리를 정합니다. 양산 가격은 넣지 않고 제품 공급 계약서로 따로 맺습니다. 공장 이름과 공장에 주는 가격은 적지 마세요.',
+  title: (f) => name(f.client_name, String(f.product || '').split(' / ')[0], DEV_TITLE(f)),
+  // 계약서 목록의 달러 금액: 달러 계약만 합계를 넣고, 다른 통화는 비운다
+  amountUsd: (f) => (f.cust_currency === 'USD' ? custTotal(f) ?? '' : ''),
+  note: (f) => (custTotal(f) === null ? '' : `대금 합계는 ${f.cust_currency} ${fmt(custTotal(f))} (부가가치세 ${pick(VAT, f.cust_vat, false)})입니다. 잔금 비율은 자동으로 계산합니다.`),
+  groups: [
+    { ...CLIENT_GROUP(), fields: [...CLIENT_GROUP().fields, { key: 'client_contact', label: '승인 담당자 · 이메일', required: true, wide: true, help: '이 사람의 서면 승인을 고객의 승인으로 봅니다' }] },
+    AEGIS_GROUP,
+    { title: '제품과 맡는 일', fields: [
+      { key: 'product', label: '제품명', required: true, wide: true },
+      { key: 'works', label: '맡는 일', type: 'checks', options: DEV_WORKS, required: true },
+      { key: 'countries', label: '판매 국가', required: true },
+      { key: 'certs', label: '필요한 인증', required: true, placeholder: '예: KC, CE (없으면 "없음")' },
+      { key: 'cust_cert_by', label: '인증 신청과 비용', type: 'select', options: CERT_BY },
+      { key: 'cust_nda_ref', label: '비밀유지계약 이름과 체결일', required: true, help: '따로 맺지 않았으면 "없음"으로 두세요' },
+      { key: 'cust_frame_ref', label: '3자 제조위탁 기본계약 이름과 체결일', required: true, wide: true, help: '맺지 않았으면 "없음"으로 두세요' },
+    ] },
+    { title: '단계와 기간 (주)', fields: [
+      { key: 'cust_dev_weeks', label: '1단계 개발', type: 'number', required: true, when: on('DEV'), help: LEAD },
+      { key: 'cust_dev_samples', label: '기능 샘플 수량 (대)', type: 'number', required: true, when: on('DEV') },
+      { key: 'cust_mold_weeks', label: '2단계 금형 제작', type: 'number', required: true, when: on('MOLD'), help: LEAD },
+      { key: 'cust_mold_sets', label: '금형 수량 (세트)', type: 'number', required: true, when: on('MOLD') },
+      { key: 'cust_confirm_weeks', label: '3단계 금형 확정', type: 'number', required: true, when: on('MOLD'), help: LEAD },
+      { key: 'cust_final_samples', label: '최종 샘플 수량 (대)', type: 'number', required: true, when: on('MOLD') },
+      { key: 'cust_free_rev', label: '단계별 무상 수정 횟수', type: 'number', required: true, help: '승인된 사양 안에서 고객이 요청한 수정' },
+      { key: 'holiday', label: '춘절 휴무 (시작일 ~ 끝일)', required: true, placeholder: '예: 2027-02-05 ~ 2027-02-13' },
+    ] },
+    { title: '대금 (고객 가격)', fields: [
+      { key: 'cust_currency', label: '통화', type: 'select', options: CURRENCY },
+      { key: 'cust_vat', label: '부가가치세', type: 'select', options: VAT },
+      { key: 'cust_dev_fee', label: '개발비', type: 'number', required: true, when: on('DEV'), help: '고객에게 받는 금액. 공장에 주는 금액이 아닙니다' },
+      { key: 'cust_dev_pre', label: '개발비 선금 (%)', type: 'number', required: true, when: on('DEV'), check: pctOk('개발비 선금') },
+      { key: 'cust_mold_fee', label: '금형비', type: 'number', required: true, when: on('MOLD'), help: '고객에게 받는 금액. 공장에 주는 금액이 아닙니다' },
+      { key: 'cust_mold_pre', label: '금형비 선금 (%)', type: 'number', required: true, when: on('MOLD'), check: pctOk('금형비 선금') },
+      { key: 'cust_pay_days', label: '지급 기한 (일)', type: 'number', required: true },
+      { key: 'cust_ship_by', label: '샘플 운송비', type: 'select', options: SHIP_BY },
+      { key: 'cust_refund', label: '양산할 때 개발비 환급', type: 'select', options: [['NO', '없음'], ['YES', '있음']], when: on('DEV') },
+      { key: 'cust_refund_years', label: '환급 조건: 첫 출고 뒤 (년)', type: 'number', required: true, when: refundOn },
+      { key: 'cust_refund_qty', label: '환급 조건: 누적 출고 (대)', type: 'number', required: true, when: refundOn },
+      { key: 'cust_refund_amount', label: '환급 금액', type: 'number', required: true, when: refundOn, check: (v, f) => (filled(f.cust_dev_fee) && Number(v) > Number(f.cust_dev_fee) ? '환급 금액 (개발비보다 큼)' : '') },
+    ] },
+    { title: '권리와 책임', fields: [
+      { key: 'cust_result_owner', label: '결과물의 권리자', type: 'select', options: OWNER_KO },
+      { key: 'cust_mold_owner', label: '금형 소유자', type: 'select', options: OWNER_KO, when: on('MOLD') },
+      { key: 'cust_mold_shots', label: '금형 최소 사출 횟수', type: 'number', required: true, when: on('MOLD'), help: '공장이 보증한 횟수를 넘지 않게 적으세요' },
+      { key: 'cust_fix_months', label: '무상 보완 기간 (승인 뒤 개월)', type: 'number', required: true },
+      { key: 'cust_delay_rate', label: '지연 배상 (하루 %)', type: 'number', required: true },
+      { key: 'cust_delay_max', label: '지연 배상 최대 (%)', type: 'number', required: true },
+      { key: 'direct_limit', label: '공장 직거래 제한', type: 'select', options: YESNO, help: '적용하면 고객에게 꼭 설명해야 합니다' },
+      { key: 'direct_months', label: '직거래 제한 기간 (개월)', type: 'number', required: true, when: (f) => f.direct_limit === 'YES' },
+      { key: 'cust_liability', label: '배상 한도', required: true, wide: true },
+    ] },
+    { title: '별첨: 사양과 기술자료', fields: [
+      { key: 'spec', label: '확정 사양서 이름·버전과 주요 사양 (한 줄에 하나)', type: 'textarea', required: true, wide: true, placeholder: '사양서 V1.2 (2027-01-10)\n크기: 120 × 80 × 40 mm\n전원: USB-C 5V 2A' },
+      { key: 'cust_files', label: '고객에게 줄 기술자료', type: 'checks', options: TECH_FILES, required: true },
+    ] },
+  ],
+  defaults: () => ({
+    ...clientOnlyDefaults, product: '', works: ['DEV', 'MOLD'], countries: '', certs: '', cust_cert_by: 'CLIENT', cust_nda_ref: '없음', cust_frame_ref: '없음',
+    cust_dev_weeks: '', cust_dev_samples: 1, cust_mold_weeks: '', cust_mold_sets: 1, cust_confirm_weeks: '', cust_final_samples: 1, cust_free_rev: 2, holiday: '',
+    cust_currency: 'KRW', cust_vat: 'EXCL', cust_dev_fee: '', cust_dev_pre: 50, cust_mold_fee: '', cust_mold_pre: 50, cust_pay_days: 7, cust_ship_by: 'CLIENT', cust_refund: 'NO', cust_refund_years: 1, cust_refund_qty: '', cust_refund_amount: '',
+    cust_result_owner: 'CLIENT', cust_mold_owner: 'CLIENT', cust_mold_shots: 300000, cust_fix_months: 6, cust_delay_rate: 0.1, cust_delay_max: 10, direct_limit: 'YES', direct_months: 12, cust_liability: '본 계약의 대금 합계',
+    spec: '', cust_files: TECH_FILES.map((t) => t[0]),
+  }),
+  build: (f, { contractDate } = {}) => {
+    const dev = on('DEV')(f), mold = on('MOLD')(f), NO = '해당 없음';
+    const money = (v) => `${val(f.cust_currency)} ${fmt(v)}`;
+    const days = `${val(f.cust_pay_days)}일 안에`;
+    const pay = (pre, start, end) => (Number(pre) === 100 && filled(pre) ? `${start} ${days} 전액` : Number(pre) === 0 && filled(pre) ? `${end} ${days} 전액` : `${start} ${days} ${val(pre)}%, ${end} ${days} ${rest(pre)}%`);
+    const total = custTotal(f);
+    return [
+      DEV_TITLE(f), '', `고객과 이지스는 ${dev === mold ? '제품의 개발과 금형 제작' : dev ? '제품의 개발' : '제품의 금형 제작'}에 관하여 다음과 같이 계약을 맺는다.`, '',
+      '## 조건표 1. 당사자와 제품', ...clientRowsKo(f), row('고객 승인 담당자', val(f.client_contact)), ...aegisRowsKo(f),
+      ...rows('제품', f.product), row('맡는 일', picks(DEV_WORKS, f.works, false)), row('판매 국가', val(f.countries)),
+      row('필요한 인증', val(f.certs)), row('인증 신청과 비용', pick(CERT_BY, f.cust_cert_by, false)),
+      row('비밀유지계약', val(f.cust_nda_ref)), row('3자 제조위탁 기본계약', val(f.cust_frame_ref)), '',
+      '## 조건표 2. 단계와 합격 기준', row('단계', '시작 조건', '기간', '결과물', '합격 기준'),
+      dev ? row('1 개발', '사양 확정, 개발비 선금 입금', `${val(f.cust_dev_weeks)}주`, `기능 샘플 ${val(f.cust_dev_samples)}대, 기술자료`, '별첨 1 사양의 모든 기능이 동작') : row('1 개발', NO, '-', '-', '-'),
+      mold ? row('2 금형 제작', `${dev ? '1단계 승인과 잔금' : '도면과 사양 확정'}, 금형비 선금 입금`, `${val(f.cust_mold_weeks)}주`, `금형 ${val(f.cust_mold_sets)}세트, 첫 사출품(T0)`, '도면 치수에 맞고 조립이 됨') : row('2 금형 제작', NO, '-', '-', '-'),
+      mold ? row('3 금형 확정', '첫 사출품에 대한 고객 의견 전달', `${val(f.cust_confirm_weeks)}주`, `최종 샘플 ${val(f.cust_final_samples)}대, 한도 견본`, '외관, 기능과 치수를 고객이 승인') : row('3 금형 확정', NO, '-', '-', '-'), '',
+      '## 조건표 3. 대금', row('항목', '금액', '지급 시기'),
+      row('개발비', dev ? money(f.cust_dev_fee) : NO, dev ? pay(f.cust_dev_pre, '계약 체결 뒤', '1단계 승인 뒤') : '-'),
+      row('금형비', mold ? money(f.cust_mold_fee) : NO, mold ? pay(f.cust_mold_pre, dev ? '1단계 승인 뒤' : '계약 체결 뒤', '3단계 승인 뒤') : '-'),
+      row('합계', total === null ? money('') : money(total), `부가가치세 ${pick(VAT, f.cust_vat, false)}`),
+      row('샘플 운송비', pick(SHIP_BY, f.cust_ship_by, false), '-'),
+      row('개발비 환급', refundOn(f) ? money(f.cust_refund_amount) : '없음', refundOn(f) ? `양산품을 처음 출고한 뒤 ${val(f.cust_refund_years)}년 안에 누적 ${fmt(f.cust_refund_qty)}대를 출고했을 때` : '-'), '',
+      '## 조건표 4. 권리와 책임', row('결과물의 권리자', pick(OWNER_KO, f.cust_result_owner, false)),
+      row('금형 소유자', mold ? pick(OWNER_KO, f.cust_mold_owner, false) : NO), row('최소 사출 횟수', mold ? `${fmt(f.cust_mold_shots)}회` : NO),
+      row('무상 수정', `단계마다 ${val(f.cust_free_rev)}회 (승인된 사양 안에서 고객이 요청한 수정)`), row('무상 보완 기간', `각 단계를 승인한 날부터 ${val(f.cust_fix_months)}개월`), row('지연 배상', `하루 ${val(f.cust_delay_rate)}%, 최대 ${val(f.cust_delay_max)}% (그 단계의 대금 기준)`),
+      row('공장 직거래 제한 (제11조 제4항)', f.direct_limit === 'YES' ? `적용: 본 계약이 끝난 뒤 ${val(f.direct_months)}개월까지` : '적용하지 않음'),
+      row('배상 한도', val(f.cust_liability)), row('춘절 휴무', val(f.holiday)), row('체결일', koDate(contractDate)), '',
+      '[[다음 쪽]]', ...articleLines([...CLIENT_DEV_ARTICLES, esignArticle(['CLIENT'])]),
+      '[[다음 쪽]]', '## 별첨 1. 제품 사양과 기술자료', ...rows('확정 사양', f.spec), row('필요한 인증', val(f.certs)), row('고객에게 줄 기술자료', picks(TECH_FILES, f.cust_files, false)), '',
+      '두 당사자는 굵은 글씨로 쓴 조항을 포함한 주요 내용을 확인하고 협의한 뒤 본 계약을 맺는다.', '',
+      ...signLines(f, ['CLIENT']),
+    ].join('\n');
+  },
+};
+
+// ── 7. 변경 계약서: 원래 계약의 당사자를 따라 한국어만 또는 한국어 + 중국어 ──
 const AMEND_WHO = [['CLIENT', '고객–이지스'], ['FACTORY', '이지스–공장'], ['BOTH', '3자 (고객–이지스–공장)']];
 const isClient = (f) => f.parties !== 'FACTORY';
 const isFactory = (f) => f.parties === 'FACTORY' || f.parties === 'BOTH';
@@ -345,5 +464,5 @@ const AMENDMENT = {
   },
 };
 
-export const STANDARD_FORMS = [CLIENT_NDA, FACTORY_NNN, TRI_NNN, TRI_MANUFACTURING, FACTORY_PRODUCTION, AMENDMENT];
+export const STANDARD_FORMS = [CLIENT_NDA, FACTORY_NNN, TRI_NNN, TRI_MANUFACTURING, CLIENT_DEV, FACTORY_PRODUCTION, AMENDMENT];
 export const BILINGUAL_ARTICLES = { FACTORY_NNN_ARTICLES, FACTORY_PRODUCTION_ARTICLES, TRI_NNN_ARTICLES, TRI_MANUFACTURING_ARTICLES, AMENDMENT_ARTICLES };

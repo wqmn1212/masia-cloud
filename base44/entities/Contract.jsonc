@@ -57,11 +57,12 @@
     },
     "contract_type": {
       "type": "string",
-      "description": "SUPPLY \uacf5\uae09 \u00b7 SERVICE \uc6d4 \uad6c\ub3c5 \u00b7 NDA \ube44\ubc00\uc720\uc9c0(\uace0\uac1d) \u00b7 FACTORY_NDA \ube44\ubc00\uc720\uc9c0(\uacf5\uc7a5) \u00b7 FACTORY \uc0dd\uc0b0(\uacf5\uc7a5) \u00b7 TRIPARTITE 3\uc790 \u00b7 AMENDMENT \ubcc0\uacbd",
+      "description": "SUPPLY \uacf5\uae09 \u00b7 SERVICE \uc6d4 \uad6c\ub3c5 \u00b7 NDA \ube44\ubc00\uc720\uc9c0(\uace0\uac1d) \u00b7 DEVELOPMENT \uac1c\ubc1c\u00b7\uae08\ud615(\uace0\uac1d) \u00b7 FACTORY_NDA \ube44\ubc00\uc720\uc9c0(\uacf5\uc7a5) \u00b7 FACTORY \uc0dd\uc0b0(\uacf5\uc7a5) \u00b7 TRIPARTITE 3\uc790 \u00b7 AMENDMENT \ubcc0\uacbd",
       "enum": [
         "SUPPLY",
         "SERVICE",
         "NDA",
+        "DEVELOPMENT",
         "FACTORY_NDA",
         "FACTORY",
         "TRIPARTITE",

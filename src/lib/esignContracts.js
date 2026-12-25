@@ -8,6 +8,7 @@ export const CONTRACT_TYPES = {
   SUPPLY: '공급 계약 (고객–이지스)',
   SERVICE: '월 구독 계약',
   NDA: '비밀유지 계약 (고객–이지스)',
+  DEVELOPMENT: '개발·금형 계약 (고객–이지스)',
   FACTORY_NDA: '비밀유지 계약 (이지스–공장)',
   FACTORY: '생산 계약 (이지스–공장)',
   TRIPARTITE: '3자 계약 (고객–이지스–공장)',

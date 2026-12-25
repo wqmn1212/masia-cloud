@@ -100,6 +100,9 @@ export const FACTORY_GROUP = { title: '제조사 (공장)', party: '제조사', 
 ] };
 export const partyDefaults = { aegis_rep: '', aegis_contact: AEGIS.email, client_name: '', client_name_en: '', client_reg_no: '', client_rep: '', client_address: '', client_contact: '', factory_name: '', factory_code: '', factory_rep: '', factory_contact: '', factory_address: '' };
 
+/** 고객과만 맺는 계약: 앞 양식에 적은 공장 이름·주소가 남지 않게 공장 칸을 뺀다 */
+export const clientOnlyDefaults = Object.fromEntries(Object.entries(partyDefaults).filter(([k]) => !k.startsWith('factory_')));
+
 export const clientRowsKo = (f) => [row('고객', val(f.client_name)), row('사업자등록번호 · 대표자', `${val(f.client_reg_no)} · 대표자 ${val(f.client_rep)}`), row('고객 주소', val(f.client_address))];
 export const aegisRowsKo = (f) => [row('이지스', `${AEGIS.ko} (${AEGIS.zh})`), row('통일사회신용코드 · 대표자', `${AEGIS.code} · 대표자 ${val(f.aegis_rep)}`), row('이지스 주소', AEGIS.address), row('이지스 연락', val(f.aegis_contact))];
 export const clientRowsBi = (f) => [

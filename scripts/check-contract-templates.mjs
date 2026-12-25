@@ -1,6 +1,7 @@
 // 계약서 양식 검산: 기계 설비 공급 계약서 (한·중) — 도깨비산업기계 양식
 // 실행: npm run check:contract-templates
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { CONTRACT_TEMPLATES, templateOf, templateForCompany, templateFields, templateMissing, parseItems, itemsText } from '../src/lib/contractTemplates.js';
 import { hasEsignClause, addEsignClause } from '../src/lib/esignContracts.js';
 
@@ -103,6 +104,8 @@ const { STANDARD_FORMS, BILINGUAL_ARTICLES } = await import('../src/lib/contract
 const { moneyLines, partiesOf } = await import('../base44/shared/contractParties.ts');
 const { templateParties, templateContract, visibleFields: groupFields } = await import('../src/lib/contractTemplates.js');
 const { signInviteText } = await import('../src/lib/signInvite.js');
+const { CONTRACT_TYPES } = await import('../src/lib/esignContracts.js');
+const contractSchema = JSON.parse(fs.readFileSync(new URL('../base44/entities/Contract.jsonc', import.meta.url), 'utf8'));
 const visibleFields = (t, f) => t.groups.flatMap((g) => groupFields(g, f));
 const sample = (tpl) => {
   const f = tpl.defaults();
@@ -112,8 +115,8 @@ const sample = (tpl) => {
   }
   return f;
 };
-ok('표준 양식 6개: 빈칸 없이 만들어지고 전자서명 조항이 있다', () => {
-  assert.equal(STANDARD_FORMS.length, 6);
+ok('표준 양식 7개: 빈칸 없이 만들어지고 전자서명 조항이 있다', () => {
+  assert.equal(STANDARD_FORMS.length, 7);
   for (const t of STANDARD_FORMS) {
     assert.equal(templateOf(t.key)?.key, t.key, `${t.key} 등록`);
     const f = sample(t), b = t.build(f, { contractDate: '2027-01-15' });
@@ -165,6 +168,50 @@ ok('이지스–공장 양식에는 고객 이름 칸이 없고, 변경 계약�
     assert.equal(/第[一二三]条|变更/.test(am.build({ ...sample({ ...am, defaults: () => f }) }, {})), k !== 'CLIENT', `${k} 중국어본`);
   }
   assert.equal(templateContract(templateOf('TRI_NNN'), sample(templateOf('TRI_NNN'))).contract_type, 'TRIPARTITE');
+});
+ok('고객 개발·금형 계약: 맡는 일에 따라 제목·단계·합계가 맞고, 달러 계약만 금액 칸을 채운다', () => {
+  const t = templateOf('CLIENT_DEV');
+  const f = { ...sample(t), client_name: '가나테크', product: '무드등 / 氛围灯', cust_dev_fee: 12000000, cust_dev_pre: 40, cust_mold_fee: 20000000, cust_mold_pre: 100 };
+  const b = t.build(f, { contractDate: '2027-01-15' });
+  assert.match(b, /^제품 개발 · 금형 제작 계약서\n/);
+  assert.match(b, /\| 개발비 \| KRW 12,000,000 \| 계약 체결 뒤 7일 안에 40%, 1단계 승인 뒤 7일 안에 60% \|/);
+  assert.match(b, /\| 금형비 \| KRW 20,000,000 \| 1단계 승인 뒤 7일 안에 전액 \|/);
+  assert.match(b, /\| 합계 \| KRW 32,000,000 \| 부가가치세 별도 \|/);
+  assert.match(t.note(f), /KRW 32,000,000/);
+  assert.equal(t.title(f), '가나테크 무드등 제품 개발 · 금형 제작 계약서', '제목에는 한국어 제품명만');
+  const c = templateContract(t, f);
+  assert.equal(c.contract_type, 'DEVELOPMENT'); assert.equal(c.client_name, '가나테크'); assert.equal(c.factory_name, '');
+  assert.equal(c.amount_usd, '', '원화 계약은 달러 칸을 비운다');
+  assert.equal(templateContract(t, { ...f, cust_currency: 'USD', cust_dev_fee: 1000.5, cust_mold_fee: 2000 }).amount_usd, 3000.5);
+  assert.equal(templateContract(t, { ...f, cust_currency: 'USD', cust_mold_fee: '' }).amount_usd, '', '빈 금액이 있으면 합계를 내지 않는다');
+  const only = (k) => t.build({ ...f, works: [k] }, {});
+  assert.match(only('DEV'), /^제품 개발 계약서\n/); assert.match(only('DEV'), /이지스는 제품의 개발에 관하여/); assert.match(only('MOLD'), /이지스는 제품의 금형 제작에 관하여/); assert.match(only('DEV'), /\| 금형비 \| 해당 없음 \| - \|/); assert.match(only('DEV'), /\| 합계 \| KRW 12,000,000 /);
+  assert.match(only('MOLD'), /^금형 제작 계약서\n/); assert.match(only('MOLD'), /\| 1 개발 \| 해당 없음 /); assert.match(only('MOLD'), /도면과 사양 확정, 금형비 선금 입금/); assert.match(only('MOLD'), /\| 금형비 \| KRW 20,000,000 \| 계약 체결 뒤 /);
+  assert.ok(!templateMissing(t, { ...f, works: ['MOLD'], cust_dev_fee: '' }).some((m) => /개발/.test(m)), '맡지 않는 일의 칸은 묻지 않는다');
+  assert.ok(templateMissing(t, { ...f, cust_refund: 'YES', cust_refund_years: 1, cust_refund_qty: 100, cust_refund_amount: 13000000 }).some((m) => /개발비보다 큼/.test(m)));
+  assert.deepEqual([...templateParties(t, f)], ['CLIENT']); assert.deepEqual([...partiesOf({ contract_type: 'DEVELOPMENT' })], ['CLIENT']);
+  assert.ok(CONTRACT_TYPES.DEVELOPMENT && contractSchema.properties.contract_type.enum.includes('DEVELOPMENT'), '화면과 저장 구조에 계약 종류가 있다');
+});
+ok('고객 개발·금형 계약: 공장 계약의 가격·기간이 넘어오지 않고, 조 번호가 가리키는 조가 맞다', () => {
+  const t = templateOf('CLIENT_DEV'), fac = templateOf('FACTORY_PRODUCTION');
+  const nums = (x) => x.groups.flatMap((g) => g.fields).filter((y) => y.type === 'number').map((y) => y.key);
+  assert.deepEqual(nums(t).filter((k) => nums(fac).includes(k)), [], '숫자 칸 이름이 겹치지 않는다');
+  const from = { ...sample(fac), dev_fee: 45678, mold_fee: 56789, unit_price: 67.8, factory_name: '东莞示例制造有限公司', liability: '工厂', nda_ref: '保密协议' };
+  const to = JSON.stringify(templateFields(t, { company: { company_name: '가나' }, quotation: { product_name: '무드등', final_price_usd: 34.9 }, current: from }));
+  assert.ok(!/45678|56789|67\.8|34\.9|工厂|保密协议|东莞示例/.test(to), to);
+  const back = JSON.stringify(templateFields(fac, { current: { ...sample(t), cust_dev_fee: 987654 } }));
+  assert.ok(!back.includes('987654'), '고객 가격도 공장 계약으로 가지 않는다');
+  const b = t.build(sample(t), { contractDate: '2027-01-15' });
+  const heads = Object.fromEntries([...b.matchAll(/^제(\d+)조 \((.+)\)$/gm)].map((m) => [m[1], m[2]]));
+  assert.equal(Object.keys(heads).length, 17);
+  assert.deepEqual([heads[9], heads[10], heads[11], heads[17]], ['금형', '결과물의 권리와 기술자료', '비밀유지와 공장 정보', '전자서명']);
+  assert.match(b, /제9조와 제10조에 따라 넘긴다/);
+  assert.match(b.split('제11조 (비밀유지와 공장 정보)')[1].split('제12조')[0], /④ \*\*조건표에서 직거래 제한을/, '조건표의 "제11조 제4항"');
+  assert.ok(!/[一-鿿]/.test(b.replace(/东莞艾吉斯商贸有限公司/g, '')), '한국어 계약서');
+  assert.ok((b.match(/\*\*/g) || []).length % 2 === 0);
+  // 고객에게 한 약속은 공장에 요구할 수 있는 범위 안에 있다 (기본값)
+  const c = t.defaults(), d = fac.defaults();
+  assert.ok(c.cust_mold_shots <= d.mold_shots && c.cust_delay_rate <= d.delay_rate && c.cust_delay_max <= d.delay_max);
 });
 ok('공장에 보내는 안내문: 링크·비밀번호·기한만, 한국어 없이', () => {
   const t = signInviteText({ factory: { name: '张伟', url: 'https://a.example/s/x', pin: '012345', email: 'a@b.example' }, document_title: '三方保密协议', document_no: 'SG-2027-0001', due_at: '2027-01-15T16:30:00Z' });

@@ -3,7 +3,7 @@
 export type Party = 'CLIENT' | 'FACTORY';
 export const PARTY_LABEL: Record<string, string> = { CLIENT: '고객', FACTORY: '공장' };
 const BY_TYPE: Record<string, Party[]> = {
-  SUPPLY: ['CLIENT'], SERVICE: ['CLIENT'], NDA: ['CLIENT'],
+  SUPPLY: ['CLIENT'], SERVICE: ['CLIENT'], NDA: ['CLIENT'], DEVELOPMENT: ['CLIENT'],
   FACTORY_NDA: ['FACTORY'], FACTORY: ['FACTORY'],
   TRIPARTITE: ['CLIENT', 'FACTORY'],
 };
