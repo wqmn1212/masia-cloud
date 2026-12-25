@@ -45,7 +45,7 @@ export default function PortfolioDetail() {
       ) : !state.item ? (
         <div className="py-32 text-center">
           <p className="text-[16px] text-landing-muted">해당 품목을 찾을 수 없습니다.</p>
-          <a href="/portfolio" className="mt-4 inline-block text-[14px] font-bold text-landing-brand">취급 품목 전체 보기</a>
+          <a href="/#category" className="mt-4 inline-block text-[14px] font-bold text-landing-brand">취급 품목 전체 보기</a>
         </div>
       ) : (
         <PortfolioDetailBody item={state.item} lang={lang} contactHref="/#contact" />

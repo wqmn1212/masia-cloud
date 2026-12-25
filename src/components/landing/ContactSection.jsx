@@ -1,6 +1,5 @@
 import React from 'react';
 import { contact, tx } from '@/lib/landingContent';
-import { homeEyebrow } from '@/lib/homeSections';
 import SectionHeading from './SectionHeading';
 import ShortInquiryForm from './ShortInquiryForm';
 import ContactEmail from './ContactEmail';
@@ -12,7 +11,7 @@ export default function ContactSection({ lang }) {
     <section id="contact" className="px-5 lg:px-8 py-16 lg:py-[88px]">
       <div className="mx-auto max-w-[1200px] lg:grid-rows-[auto_1fr] lg:!gap-y-7">
         <div className="min-w-0">
-          <SectionHeading eyebrow={homeEyebrow('contact')} title={tx(contact.h2, lang)} maxWidth="" />
+          <SectionHeading eyebrow={contact.eyebrow} title={tx(contact.h2, lang)} maxWidth="" />
           <p className="mt-4 text-base leading-[1.68] text-landing-ink3 max-w-[440px]">{tx(contact.short, lang)}</p>
         </div>
         <ShortInquiryForm lang={lang} className="lg:col-start-2 lg:row-span-2 lg:row-start-1" />

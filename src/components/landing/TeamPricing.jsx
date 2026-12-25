@@ -19,8 +19,8 @@ export default function TeamPricing({ lang }) {
               {tx(p.name, lang)}
               {p.recommended && <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-extrabold text-white', t.bar)}>{tx(recommendedLabel, lang)}</span>}
             </div>
-            <div className={cn('lm-plan-price mt-3 text-[26px] font-extrabold tracking-[-1px]', t.text)}>
-              {tx(p.price, lang)} <span className="whitespace-nowrap text-sm font-semibold tracking-normal text-landing-muted">{tx(team.perMonth, lang)}</span>
+            <div className={cn('mt-3 text-[26px] font-extrabold tracking-[-1px]', t.text)}>
+              {tx(p.price, lang)} <span className="text-sm font-semibold text-landing-muted">{tx(team.perMonth, lang)}</span>
             </div>
             <div className="lm-plan-placeholder" aria-hidden="true" />
             <p className="mt-2 text-sm leading-[1.62] text-landing-muted">{tx(p.ex, lang)}</p>

@@ -3,7 +3,6 @@ import { useAuth } from '@/lib/AuthContext';
 import useLandingLang from '@/lib/useLandingLang';
 import { getHomePath } from '@/lib/menuPermissions';
 import usePublicPortfolio from '@/lib/usePublicPortfolio';
-import useHashTarget from '@/lib/useHashTarget';
 import LandingHeader from '@/components/landing/LandingHeader';
 import HeroSection from '@/components/landing/HeroSection';
 import SketchTrySection from '@/components/landing/SketchTrySection';
@@ -12,6 +11,8 @@ import ValueSection from '@/components/landing/ValueSection';
 import CloudFeatureSection from '@/components/landing/CloudFeatureSection';
 import BrandSection from '@/components/landing/BrandSection';
 import ProcessSection from '@/components/landing/ProcessSection';
+import MadeProductsSection from '@/components/landing/MadeProductsSection';
+import GuangdongSection from '@/components/landing/GuangdongSection';
 import FastShippingSection from '@/components/landing/FastShippingSection';
 import CategorySection from '@/components/landing/CategorySection';
 import TeamServiceSection from '@/components/landing/TeamServiceSection';
@@ -26,7 +27,6 @@ export default function Landing() {
   const [cat, setCat] = useState('all');
   const { isAuthenticated, user, navigateToLogin } = useAuth();
   const { items: portfolioItems } = usePublicPortfolio();
-  useHashTarget();
 
   return (
     <div
@@ -42,19 +42,21 @@ export default function Landing() {
         onLogin={navigateToLogin}
       />
       <main>
-      {/* 순서: 무엇을 만드나 → 누구에게 맞나 → 어떻게 만드나 → 왜 믿나 → 비용 → 시작. 번호는 lib/homeSections.js 에서 나온다 */}
+      {/* 순서: 실제로 만든 제품 → 스케치 시안 체험 → 기술력 → 합리적인 가격 → 고객 편의 기능 → 진행 방식 → 브랜드 → 현장·물류 → 구독 → 대상 → 품목 → 보안 → 문의 */}
       <HeroSection lang={lang} />
-      <CategorySection lang={lang} cat={cat} setCat={setCat} source={portfolioItems} />
-      <FitSection lang={lang} />
-      <CapabilitySection lang={lang} />
-      <ProcessSection lang={lang} />
-      <CloudFeatureSection lang={lang} />
-      <ValueSection lang={lang} />
-      <BrandSection lang={lang} />
-      <FastShippingSection lang={lang} />
-      <TrustSection lang={lang} />
-      <TeamServiceSection lang={lang} />
+      <MadeProductsSection lang={lang} />
       <SketchTrySection lang={lang} />
+      <CapabilitySection lang={lang} />
+      <ValueSection lang={lang} />
+      <CloudFeatureSection lang={lang} />
+      <ProcessSection lang={lang} />
+      <BrandSection lang={lang} />
+      <GuangdongSection lang={lang} />
+      <FastShippingSection lang={lang} />
+      <TeamServiceSection lang={lang} />
+      <FitSection lang={lang} />
+      <CategorySection lang={lang} cat={cat} setCat={setCat} source={portfolioItems} />
+      <TrustSection lang={lang} />
       <ContactSection lang={lang} />
       </main>
       <LandingFooter lang={lang} />

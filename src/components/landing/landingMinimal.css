@@ -9,8 +9,6 @@
 .landing-minimal main > section > div { max-width: 1200px; margin-left: auto; margin-right: auto; min-width: 0; }
 .landing-minimal h1, .landing-minimal h2, .landing-minimal h3 { word-break: keep-all; overflow-wrap: break-word; }
 .landing-minimal p { word-break: keep-all; overflow-wrap: break-word; }
-.landing-minimal[lang='zh'] :is(p, h1, h2, h3) { word-break: normal; line-break: strict; }
-.landing-minimal main > section > div > p { text-wrap: pretty; }
 .landing-minimal h3 { letter-spacing: -.3px; }
 .landing-minimal button, .landing-minimal a { -webkit-tap-highlight-color: transparent; }
 .landing-minimal button, .landing-minimal a[href='#contact'], .landing-minimal a[href='#process'], .landing-minimal header a {
@@ -38,7 +36,7 @@
 }
 .landing-minimal header .lm-desktop-nav a[href] { font-size: 14px; font-weight: 650; color: var(--landing-body); }
 .landing-minimal header .lm-desktop-nav a[href]:hover { background: transparent; color: var(--landing-blue); }
-.landing-minimal header .lm-mobile-menu a[href] { display: block; padding: 12px; text-align: left; font-size: 14px; color: var(--landing-body); }
+.landing-minimal header .lm-mobile-menu a[href] { display: block; padding: 12px; font-size: 14px; color: var(--landing-body); }
 .landing-minimal header .lm-mobile-menu a[href]:hover { background: var(--landing-soft); color: var(--landing-blue); }
 .landing-minimal header > div > a[href]:first-child { display: flex; align-items: center; }
 .landing-minimal header > div > a[href]:first-child:hover { background: transparent; }
@@ -73,8 +71,6 @@
 .landing-minimal .lm-connector { text-align: center; font-size: 14px; line-height: 1.65; color: var(--landing-body); }
 .landing-minimal .lm-connector strong { color: var(--landing-ink); margin: 3px 0; }
 .landing-minimal .lm-removed { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; color: #8c8d91; font-size: 12px; }
-.landing-minimal .lm-short { display: none; }
-.landing-minimal header .lm-mobile-menu .lm-menu-login { display: none; }
 .landing-minimal .lm-stats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 0; margin-top: 24px; border-top: 1px solid #dedee1; }
 .landing-minimal .lm-stats > div { padding: 20px 18px 4px; background: transparent; border-right: 1px solid #e6e6e8; }
 .landing-minimal .lm-stats > div:last-child { border: 0; }
@@ -89,7 +85,7 @@
 .landing-minimal .lm-list-dot { position: absolute; left: 0; top: 31px; width: 5px; height: 5px; border-radius: 50%; background: var(--landing-blue); }
 .landing-minimal .lm-about-list h3 { margin: 0; font-size: 16px; }
 .landing-minimal .lm-about-list p { margin-top: 8px; color: var(--landing-muted); font-size: 14px; line-height: 1.75; }
-.landing-minimal #process, .landing-minimal #fit, .landing-minimal #shipping, .landing-minimal #sketch { background: var(--landing-soft); }
+.landing-minimal #process, .landing-minimal #fit { background: var(--landing-soft); }
 .landing-minimal .lm-steps { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 1px; margin-top: 26px; border: 1px solid #e2e2e4; border-radius: 10px; overflow: hidden; background: var(--landing-line); }
 .landing-minimal .lm-steps > div { border: 0; border-radius: 0; padding: 20px 18px; background: var(--landing-paper); }
 .landing-minimal .lm-steps > div > div { color: var(--landing-blue); font-family: inherit; font-size: 11px; }
@@ -106,9 +102,9 @@
 .landing-minimal #team .mt-12 > h3, .landing-minimal #fit h3 { font-size: 18px; letter-spacing: -.4px; }
 .landing-minimal #team .mt-12 > .grid { margin-top: 14px; }
 .landing-minimal #team .mt-12 > .grid > div { border-radius: 10px; padding: 20px; }
+.landing-minimal #team .mt-12 > .grid.gap-px { grid-template-columns: repeat(4,minmax(0,1fr)); border-radius: 9px; }
+.landing-minimal #team .mt-12 > .grid.gap-px > div { border-radius: 0; }
 .landing-minimal #team .mt-12 > .grid > div > div { letter-spacing: -.3px; }
-.landing-minimal #team .lm-plan-card > a[href='#contact'] { background: var(--landing-paper); color: var(--landing-ink); }
-.landing-minimal #team .lm-plan-card > a[href='#contact']:hover { background: var(--landing-blue); color: var(--landing-paper); }
 .landing-minimal #team dl { margin-top: 14px; border-radius: 9px; }
 .landing-minimal #team dl > div { padding: 12px 20px; }
 .landing-minimal #team dl dt { font-size: 13px; }
@@ -120,20 +116,7 @@
 .landing-minimal #fit > div > .grid p { font-size: 14px; line-height: 1.75; }
 .landing-minimal #fit > div > h3 { margin-top: 28px; }
 /* Category controls, actual portfolio cards and security band. */
-.landing-minimal .lm-tabs { display: flex; flex-wrap: wrap; gap: 7px; margin: 14px 0 18px; }
-/* 만든 제품: 사진 왼쪽, 글 오른쪽. 품목 카드와 같은 테두리·바탕을 쓴다 */
-.landing-minimal .lm-made { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; margin-top: 24px; }
-.landing-minimal .lm-made > article { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); min-width: 0; overflow: hidden; border: 1px solid var(--landing-line); border-radius: 10px; background: var(--landing-soft); }
-.landing-minimal .lm-made img { width: 100%; height: 100%; aspect-ratio: 4/3; object-fit: cover; }
-.landing-minimal .lm-made > article > div { align-self: center; min-width: 0; padding: 20px 22px; }
-.landing-minimal .lm-made h3 { margin-top: 6px; font-size: 18px; line-height: 1.45; }
-.landing-minimal .lm-made p { margin-top: 6px; font-size: 14px; line-height: 1.75; }
-/* 물류 네 단계: 영상 옆에 세로로 */
-.landing-minimal .lm-route { display: flex; flex-direction: column; min-width: 0; padding: 4px 20px; border: 1px solid var(--landing-line); border-radius: 10px; background: var(--landing-paper); }
-.landing-minimal .lm-route > li { display: flex; flex: 1; gap: 14px; align-items: center; padding: 14px 0; border-bottom: 1px solid #ededee; }
-.landing-minimal .lm-route > li:last-child { border: 0; }
-.landing-minimal .lm-route h3 { font-size: 16px; line-height: 1.5; }
-.landing-minimal .lm-route p { margin-top: 2px; font-size: 14px; line-height: 1.65; }
+.landing-minimal #category > div > .flex.flex-wrap { margin: 22px 0; gap: 7px; }
 .landing-minimal #category button { padding: 9px 14px; min-height: 44px; border-radius: 20px; font-size: 14px; font-weight: 700; }
 .landing-minimal .lm-cases { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; margin-top: 20px; }
 .landing-minimal .lm-cases > * { background: var(--landing-soft); border: 1px solid var(--landing-line); border-radius: 10px; }
@@ -181,46 +164,16 @@
   .landing-minimal header > div { padding: 12px 20px; gap: 10px; min-height: 70px; }
   .landing-minimal #top { padding: 42px 20px 28px; }
   .landing-minimal #top h1 { font-size: clamp(30px,6vw,42px); letter-spacing: -.8px; line-height: 1.32; }
-  .landing-minimal .lm-section-heading h2 { font-size: 26px; letter-spacing: -.5px; text-wrap: balance; }
-  .landing-minimal .lm-team-grid, .landing-minimal .lm-about-list, .landing-minimal .lm-made, .landing-minimal #fit > div > .grid, .landing-minimal #trust .grid { grid-template-columns: minmax(0,1fr); }
+  .landing-minimal .lm-section-heading h2 { font-size: 26px; letter-spacing: -.5px; }
+  .landing-minimal .lm-team-grid, .landing-minimal .lm-about-list, .landing-minimal .lm-cases, .landing-minimal #fit > div > .grid, .landing-minimal #trust .grid { grid-template-columns: minmax(0,1fr); }
+  .landing-minimal #team .mt-12 > .grid:not(.gap-px) { grid-template-columns: minmax(0,1fr); }
+  .landing-minimal #team .mt-12 > .grid.gap-px { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .landing-minimal .lm-stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .landing-minimal .lm-stats > div:nth-child(2) { border-right: 0; }
   .landing-minimal .lm-stats > div:nth-child(-n+2) { border-bottom: 1px solid #e6e6e8; padding-bottom: 16px; }
   .landing-minimal .lm-stats > div:nth-child(n+3) { padding-top: 16px; }
-  /* 공급 구조: 세 칸을 한 줄에 */
-  .landing-minimal .lm-supply { padding: 16px 14px; margin-top: 24px; }
-  .landing-minimal .lm-supply-title { margin-bottom: 12px; }
-  .landing-minimal .lm-flow { grid-template-columns: minmax(0,.85fr) minmax(0,1.2fr) minmax(0,1fr); gap: 8px; align-items: stretch; }
-  .landing-minimal .lm-node, .landing-minimal .lm-connector { display: flex; flex-direction: column; justify-content: center; }
-  .landing-minimal .lm-node { padding: 12px 6px; }
-  .landing-minimal .lm-node strong { font-size: 14px; line-height: 1.45; }
-  .landing-minimal .lm-flow small { font-size: 10px; line-height: 1.45; }
-  .landing-minimal .lm-connector p { display: none; }
-  /* 카드가 여러 장 쌓이는 구역은 한 상자 안의 목록으로 */
-  .landing-minimal .lm-stack, .landing-minimal #fit > div > .lm-stack { gap: 0; margin-top: 20px; border: 1px solid var(--landing-line); border-radius: 10px; overflow: hidden; background: var(--landing-paper); }
-  .landing-minimal .lm-stack > *, .landing-minimal #fit > div > .lm-stack > div { padding: 15px 18px; border: 0; border-bottom: 1px solid var(--landing-line); border-radius: 0; background: var(--landing-paper); }
-  .landing-minimal .lm-stack > :last-child, .landing-minimal #fit > div > .lm-stack > div:last-child { border-bottom: 0; }
-  .landing-minimal .lm-stack h3, .landing-minimal #fit > div > .lm-stack h3 { margin-top: 3px; }
-  .landing-minimal .lm-stack p, .landing-minimal #fit > div > .lm-stack p { margin-top: 3px; font-size: 14px; line-height: 1.65; }
-  .landing-minimal .lm-stack-icon > * { display: grid; grid-template-columns: 36px minmax(0,1fr); column-gap: 14px; }
-  .landing-minimal .lm-stack-icon > * > span { grid-row: span 2; }
-  .landing-minimal .lm-stack-icon h3 { margin-top: 0; }
-  /* 제품·품목은 두 칸씩, 카테고리는 옆으로 넘겨 고른다 */
-  .landing-minimal .lm-cases { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
-  .landing-minimal .lm-cases > * > div:last-child { padding: 12px; }
-  .landing-minimal .lm-cases h3 { margin-top: 4px; font-size: 15px; }
-  .landing-minimal .lm-cases p { margin-top: 3px; font-size: 13px; line-height: 1.6; }
-  .landing-minimal .lm-made { gap: 10px; }
-  .landing-minimal .lm-made > article { grid-template-columns: minmax(0,1fr) minmax(0,1.15fr); }
-  .landing-minimal .lm-made > article > div { padding: 12px 14px; }
-  .landing-minimal .lm-made h3 { margin-top: 3px; font-size: 16px; }
-  .landing-minimal .lm-made p { margin-top: 3px; font-size: 13.5px; line-height: 1.6; }
-  .landing-minimal .lm-tabs { flex-wrap: nowrap; overflow-x: auto; margin: 12px -20px 14px; padding: 2px 20px; scrollbar-width: none; }
-  .landing-minimal .lm-tabs::-webkit-scrollbar { display: none; }
-  .landing-minimal .lm-steps > div { padding: 14px 16px; }
-  .landing-minimal .lm-steps h3 { margin-top: 6px; }
-  .landing-minimal .lm-steps p { margin-top: 3px; line-height: 1.65; }
-  .landing-minimal .lm-route { padding: 2px 18px; }
+  .landing-minimal .lm-flow { grid-template-columns: minmax(0,1fr); gap: 14px; }
+  .landing-minimal .lm-connector { padding: 3px; }
   .landing-minimal #contact form, .landing-minimal #contact > div > div.text-center { padding: 20px; }
   .landing-minimal footer { padding: 24px 20px; }
 }
@@ -229,12 +182,9 @@
   .landing-minimal header > div > .flex-1 { display: none; }
   .landing-minimal header > div > a:first-child { margin-right: auto; }
   .landing-minimal .lm-languages { margin-left: auto; }
-  /* 위쪽 메뉴는 한 줄: 로고, 언어, 문의, 메뉴. 로그인은 메뉴 안에 있다 */
-  .landing-minimal .lm-long, .landing-minimal header .lm-header-actions .lm-login { display: none; }
-  .landing-minimal .lm-short { display: inline; }
-  .landing-minimal header .lm-header-actions a[href] { padding: 11px 13px; white-space: nowrap; }
-  .landing-minimal header .lm-mobile-menu .lm-menu-login { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 11px 12px; }
-  .landing-minimal section { scroll-margin-top: 90px; }
+  .landing-minimal header > div > .flex.items-center.gap-2.flex-none { order: 5; width: 100%; }
+  .landing-minimal header > div > .flex.items-center.gap-2.flex-none > * { flex: 1; }
+  .landing-minimal section { scroll-margin-top: 148px; }
   .landing-minimal .lm-steps { grid-template-columns: minmax(0,1fr); }
   .landing-minimal .lm-hero-actions { flex-direction: column; align-items: stretch; }
   .landing-minimal .lm-hero-badge { font-size: 11px; letter-spacing: 0; }

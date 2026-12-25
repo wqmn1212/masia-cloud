@@ -2,7 +2,7 @@ import React from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import useLandingLang from '@/lib/useLandingLang';
 import { getHomePath } from '@/lib/menuPermissions';
-import { tx, footer, guangdong, LANDING_LANGS } from '@/lib/landingContent';
+import { tx, footer, LANDING_LANGS } from '@/lib/landingContent';
 import { COMPANY_FAQ, FAQ_TITLE, companyJsonLd } from '@/lib/companyFacts';
 import { SITE, usePageSeo } from '@/lib/guides';
 import { about } from '@/lib/aboutContent';
@@ -68,7 +68,6 @@ export default function About() {
 
         <h2 className="mt-14 text-[24px] font-extrabold tracking-[-.5px]">{tx(about.areaTitle, lang)}</h2>
         <p className="mt-3 text-[16px] text-landing-muted">{tx(about.area, lang)}</p>
-        <p className="mt-3 max-w-[820px] text-[15.5px] leading-[1.85] text-landing-muted">{tx(guangdong.body, lang)}</p>
 
         <h2 className="mt-14 text-[24px] font-extrabold tracking-[-.5px]">{tx(about.infoTitle, lang)}</h2>
         <dl className="mt-5 border border-landing-line rounded-[13px] bg-white divide-y divide-landing-line">

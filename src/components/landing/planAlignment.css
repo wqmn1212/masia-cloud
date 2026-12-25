@@ -1,15 +1,5 @@
 .lm-plan-placeholder { display: none; }
 
-/* 휴대폰: 구독 카드는 이름·금액·대상만 보여 준다. 방문 횟수 같은 조건은 /pricing 비교표에 있다 */
-@media (max-width: 767px) {
-  .landing-minimal #team .lm-pricing-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
-  .landing-minimal #team .lm-pricing-grid .lm-plan-card { padding: 16px 14px; }
-  .landing-minimal #team .lm-pricing-grid .lm-plan-price { margin-top: 8px; font-size: 18px; letter-spacing: -.5px; }
-  .landing-minimal #team .lm-pricing-grid .lm-plan-card > p { font-size: 13px; line-height: 1.6; }
-  .landing-minimal #team .lm-pricing-grid .lm-plan-card > a { min-height: 40px; margin-top: 12px; padding: 8px; font-size: 13px; line-height: 1.4; }
-  .landing-minimal #team .lm-pricing-grid .lm-plan-card dl { display: none; }
-}
-
 /* Keep contract-table padding from squeezing the details inside plan cards. */
 .landing-minimal #team .lm-pricing-grid .lm-plan-card dl {
   border-radius: 0;

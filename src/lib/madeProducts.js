@@ -1,7 +1,8 @@
 // 홈 '이지스가 만든 제품'. 포트폴리오에 이미 공개한 내용만 적는다.
 // 진행 중인 고객사 개발 건은 이름도 제품도 적지 않는다. 고객 이름, 수량, 금액도 적지 않는다. [ko, en, zh]
 export const made = {
-  tag: ['실제 제작', 'MADE BY AEGIS', '实际制作'],
+  h2: ['이지스가 만든 제품', 'Products we made', '我们制作的产品'],
+  sub: ['설계부터 맡은 전자제품도, 현장에서 쓰는 장비도 만듭니다.', 'From electronics we designed to equipment used on the shop floor.', '既有从设计开始承接的电子产品，也有现场使用的设备。'],
   // 사진이 있는 제품
   photos: [
     {
@@ -24,4 +25,5 @@ export const made = {
       d: ['한 번에 두 개씩 자르고, 측면 각도를 조절해 자투리까지 모두 쓸 수 있습니다.', 'Cuts two at a time, and the adjustable side angle means no offcuts are wasted.', '一次可切两个，侧面角度可调，边角料也能全部利用。'],
     },
   ],
+  more: ['제작 품목 모두 보기', 'See everything we make', '查看全部制作品类'],
 };

@@ -8,9 +8,6 @@ import LandingFooter from '@/components/landing/LandingFooter';
 import PricingTable from '@/components/pricing/PricingTable';
 import { PLAN_KEYS } from '@/lib/planTheme';
 import PricingBlock from '@/components/pricing/PricingBlock';
-import TeamRolesScope from '@/components/landing/TeamRolesScope';
-import TeamDeliverables from '@/components/landing/TeamDeliverables';
-import { team } from '@/lib/landingTeamContent';
 import { page, modes, modesNotes, plans, compareRows, compareNotes, included, includedNotes, singles, singleNotes, terms, termsNote, enterprise, recommendedLabel } from '@/lib/pricingContent';
 import '@/components/landing/landingMinimal.css';
 
@@ -32,12 +29,6 @@ export default function Pricing() {
 
         <PricingBlock title={page.modesTitle} notes={modesNotes} lang={lang}>
           <PricingTable head={page.modesHead} rows={modes} lang={lang} />
-        </PricingBlock>
-        {/* 홈에서 옮겨 온 내용: 팀 구성, 제공 범위, 산출물 기준 */}
-        <PricingBlock title={team.h2} lang={lang}>
-          <p className="-mt-1 max-w-[820px] text-[15px] leading-[1.8] text-landing-ink3">{tx(team.sub, lang)}</p>
-          <TeamRolesScope lang={lang} />
-          <TeamDeliverables lang={lang} />
         </PricingBlock>
         <PricingBlock title={page.compareTitle} notes={compareNotes} lang={lang}>
           <PricingTable head={[page.item, ...plans]} rows={compareRows} lang={lang} colThemes={[null, ...PLAN_KEYS]} badgeCol={2} badgeLabel={recommendedLabel} priceRow={0} />

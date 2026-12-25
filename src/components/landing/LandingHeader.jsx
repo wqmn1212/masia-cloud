@@ -42,26 +42,24 @@ export default function LandingHeader({ lang, setLang, isAuthenticated, homePath
           ))}
         </div>
         {isAuthenticated ? (
-          <div className="lm-header-actions flex-none">
-            <Link to={homePath} className="bg-landing-ink hover:bg-landing-brand-hover text-white text-sm font-bold px-[18px] py-2.5 rounded-[9px] transition-colors">
-              <span className="lm-long">{tx(header.dashboard, lang)}</span><span className="lm-short">{tx(header.dashboardShort, lang)}</span>
-            </Link>
-          </div>
+          <Link to={homePath} className="flex-none bg-landing-ink hover:bg-landing-brand-hover text-white text-sm font-bold px-[18px] py-2.5 rounded-[9px] transition-colors">
+            {tx(header.dashboard, lang)}
+          </Link>
         ) : (
-          <div className="lm-header-actions flex items-center gap-2 flex-none">
+          <div className="flex items-center gap-2 flex-none">
             <button
               type="button"
               onClick={onLogin}
-              className="lm-login border border-landing-line3 bg-white hover:border-landing-brand hover:text-landing-brand text-landing-ink2 text-sm font-bold px-[16px] py-2.5 rounded-[9px] transition-colors"
+              className="border border-landing-line3 bg-white hover:border-landing-brand hover:text-landing-brand text-landing-ink2 text-sm font-bold px-[16px] py-2.5 rounded-[9px] transition-colors"
             >
               {tx(header.login, lang)}
             </button>
             <a href={link('#contact')} className="bg-landing-ink hover:bg-landing-brand-hover text-white text-sm font-bold px-[18px] py-2.5 rounded-[9px] transition-colors">
-              <span className="lm-long">{tx(header.cta, lang)}</span><span className="lm-short">{tx(header.ctaShort, lang)}</span>
+              {tx(header.cta, lang)}
             </a>
           </div>
         )}
-        <LandingMobileMenu lang={lang} onLogin={isAuthenticated ? null : onLogin} />
+        <LandingMobileMenu lang={lang} />
       </div>
     </header>
   );
