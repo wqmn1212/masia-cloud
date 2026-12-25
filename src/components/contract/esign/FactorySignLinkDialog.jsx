@@ -15,7 +15,7 @@ export default function FactorySignLinkDialog({ invite, onClose }) {
   };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-h-[96vh] max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-1.5 text-title"><KeyRound className="h-4 w-4 text-primary" />공장에 보낼 서명 링크</DialogTitle>
           <DialogDescription className="text-label">이 창을 닫으면 비밀번호를 다시 볼 수 없습니다. 지금 복사해 위챗으로 보내세요.</DialogDescription>

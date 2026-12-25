@@ -205,9 +205,10 @@ export default function SignatureDialog({ requestId, open, onOpenChange }) {
 
   return (
     <Dialog open={open} onOpenChange={(o) => (o ? onOpenChange(true) : close())}>
-      <DialogContent className="max-h-[96vh] max-w-3xl overflow-y-auto p-4 sm:p-6">
+      {/* 긴 계약서 제목이 창을 화면보다 넓히지 않게 한 칸의 최소 너비를 0 으로 둔다 (휴대폰) */}
+      <DialogContent className="max-h-[96vh] max-w-3xl grid-cols-[minmax(0,1fr)] overflow-y-auto p-4 sm:p-6">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 pr-6 text-title"><FileSignature className="h-4 w-4 shrink-0 text-primary" /><span className="truncate">{r?.document_title || '계약서'}</span></DialogTitle>
+          <DialogTitle className="flex items-start gap-2 pr-6 text-left text-title leading-snug"><FileSignature className="mt-1 h-4 w-4 shrink-0 text-primary" /><span className="min-w-0 break-words">{r?.document_title || '계약서'}</span></DialogTitle>
           <DialogDescription asChild><div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-label">
             {r ? <>
               <span>{r.document_no}{r.version > 1 ? ` · ${r.version}번째 버전` : ''}</span>
