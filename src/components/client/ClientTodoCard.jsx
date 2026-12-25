@@ -41,7 +41,7 @@ export default function ClientTodoCard({ onOpen, onSign }) {
   const count = toApprove.length + returned.length + payments.length + specs.length + qc.length + destCosts.length + comparisons.length + signatures.length + reviews.length + reorders.length;
 
   return (
-    <Card className="grid gap-5 p-5 xl:grid-cols-2">
+    <Card className="grid grid-cols-[minmax(0,1fr)] gap-5 p-5 xl:grid-cols-2">
       <section>
         <h2 className="flex items-center gap-1.5 text-body font-semibold">
           <ClipboardCheck className="h-4 w-4 text-primary" />고객님이 확인하실 일
