@@ -1,12 +1,15 @@
 // 홈 첫 문의(세 칸) 검산: 화면과 서버의 규칙·동의 문구가 같은지, 이메일만·전화번호만으로 접수되는지, 하루 제한과 봇 막기,
 // 예전 양식은 네 칸이 여전히 필수인지, 확인 메일은 이메일을 적은 사람에게만 가는지,
-// 홈에 실제 제품이 있고 가상 사례가 없는지, 자세히 적기·개인정보 처리방침 페이지와 연결.
+// 홈에 실제 제품이 있고 가상 사례가 없는지, 구역 순서·번호·금액이 맞는지, 자세히 적기·개인정보 처리방침 페이지와 연결.
 // 실행: npm run check:home-inquiry
 import assert from 'node:assert/strict';
 import { access, readFile, stat } from 'node:fs/promises';
 import * as H from '../src/lib/homeInquiry.js';
 import * as S from '../base44/shared/viewerInquiry.ts';
-import { LANDING_LANGS } from '../src/lib/landingContent.js';
+import { LANDING_LANGS, portfolio } from '../src/lib/landingContent.js';
+import { HOME_SECTIONS, homeEyebrow, homePicks } from '../src/lib/homeSections.js';
+import { ways } from '../src/lib/landingTeamContent.js';
+import { planCards, singles } from '../src/lib/pricingContent.js';
 import { made } from '../src/lib/madeProducts.js';
 import { PRIVACY_DATE, PRIVACY_SECTIONS } from '../src/lib/privacyContent.js';
 import { retentionOver, sourceLabel } from '../src/components/leads/leadMeta.js';
@@ -94,8 +97,36 @@ assert.deepEqual(required, ['company', 'contact_name'], '이메일이나 전화�
 // 홈: 실제 제품이 있고 가상 사례와 긴 양식은 없다
 const read = (p) => readFile(p, 'utf8');
 const home = await read('src/pages/Landing.jsx');
-assert.ok(home.includes('<MadeProductsSection') && !home.includes('DevCase'), '가상 사례는 /portfolio 에만 둔다');
+assert.ok(!home.includes('DevCase'), '가상 사례는 /portfolio 에만 둔다');
+assert.ok(home.includes('useHashTarget()'), '다른 페이지의 문의 버튼(/#contact)이 문의 구역으로 가야 한다');
+assert.ok((await read('src/components/landing/CategorySection.jsx')).includes('made.photos.map'), '품목 구역에서 만든 제품을 먼저 보여 준다');
 assert.ok((await read('src/components/landing/ContactSection.jsx')).includes('<ShortInquiryForm') && (await read('src/pages/PortfolioList.jsx')).includes('<DevCaseStudy'));
+// 구역 순서와 번호: Landing.jsx 에 놓인 순서가 homeSections.js 와 같고, 구역마다 자기 번호를 쓴다
+const PARTS = { category: 'CategorySection', fit: 'FitSection', capabilities: 'CapabilitySection', process: 'ProcessSection', 'cloud-features': 'CloudFeatureSection', value: 'ValueSection', brand: 'BrandSection', shipping: 'FastShippingSection', trust: 'TrustSection', team: 'TeamServiceSection', sketch: 'SketchTrySection', contact: 'ContactSection' };
+assert.deepEqual([...home.matchAll(/^\s+<(\w+Section)\b/gm)].map((m) => m[1]), ['HeroSection', ...HOME_SECTIONS.map(([id]) => PARTS[id])]);
+for (const [i, [id]] of HOME_SECTIONS.entries()) {
+  const src = await read(`src/components/landing/${PARTS[id]}.jsx`);
+  assert.ok(src.includes(`id="${id}"`) && src.includes(`homeEyebrow('${id}')`), `${id} 구역 주소와 번호`);
+  assert.ok(homeEyebrow(id).startsWith(`${String(i + 1).padStart(2, '0')} — `));
+}
+// 품목 '전체' 탭은 여섯 가지. 서버에서 못 읽어도, 이름이 바뀌어도 여섯 가지가 나온다
+for (const list of [portfolio, portfolio.map((p, i) => ({ ...p, slug: i ? `x${i}` : 'cosmetic-containers' }))]) {
+  const picks = homePicks(list);
+  assert.deepEqual([picks.length, new Set(picks).size, new Set(picks.map((p) => p.cat)).size], [6, 6, 6]);
+}
+assert.equal(homePicks(portfolio.slice(0, 2)).length, 2);
+// 맡기는 방법 세 가지의 금액은 /pricing 과 같다
+const won = (v) => Number(v.replace(/[^\d]/g, ''));
+const single = singles.map((x) => won(x[3][0]));
+assert.equal(ways.items[0].p[0], `건당 ${Math.min(...single)}만~${Math.max(...single)}만원`);
+assert.equal(ways.items[2].p[0], `월 ${planCards[0].price[0]}부터`);
+for (const m of ways.items) for (const k of ['k', 't', 'p', 'd']) assert.ok(m[k].length === 3 && m[k].every(Boolean));
+// 홈에서 뺀 내용은 하위 페이지에 있다: 팀 구성·제공 범위·산출물 → /pricing, 광둥성 설명·지키는 네 가지 → /about
+const [pricingPage, aboutPage] = [await read('src/pages/Pricing.jsx'), await read('src/pages/About.jsx')];
+assert.ok(pricingPage.includes('<TeamRolesScope') && pricingPage.includes('<TeamDeliverables') && aboutPage.includes('guangdong.body') && aboutPage.includes('<BrandGuards'));
+// 휴대폰에서 무겁지 않게: 품목 사진은 보일 때 받고, 물류 영상·지도는 작은 파일을 쓴다
+assert.ok((await read('src/components/landing/PortfolioCard.jsx')).includes('loading="lazy"'));
+for (const [f, kb] of [['shipping-route.mp4', 700], ['shipping-route.webp', 60], ['guangdong-map.webp', 60]]) assert.ok((await stat(`public/home/${f}`)).size < kb * 1024, `${f} 용량`);
 for (const m of made.photos) { await access(`public${m.src}`); assert.ok((await stat(`public${m.src}`)).size < 200 * 1024, `${m.src} 용량`); }
 for (const m of [...made.photos, ...made.texts]) for (const k of ['t', 'd']) assert.ok(m[k].length === 3 && m[k].every(Boolean));
 // 카카오톡·전화 문의는 받지 않는다. 화면에는 이메일만 적는다

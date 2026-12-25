@@ -2,6 +2,7 @@ import React from 'react';
 import { Box, Cpu, Layers, FlaskConical, ShieldCheck, FileCheck } from 'lucide-react';
 import { capabilities } from '@/lib/landingCapabilities';
 import { tx } from '@/lib/landingContent';
+import { homeEyebrow } from '@/lib/homeSections';
 import SectionHeading from './SectionHeading';
 import ConceptDemo from './ConceptDemo';
 
@@ -12,11 +13,14 @@ export default function CapabilitySection({ lang }) {
   return (
     <section id="capabilities" className="border-t border-landing-line bg-white px-5 lg:px-8 py-16 lg:py-[88px]">
       <div className="max-w-[1200px] mx-auto">
-        <SectionHeading eyebrow={capabilities.eyebrow} title={tx(capabilities.h2, lang)} maxWidth="max-w-[760px]" />
+        <SectionHeading eyebrow={homeEyebrow('capabilities')} title={tx(capabilities.h2, lang)} maxWidth="max-w-[760px]" />
         <p className="mt-4 max-w-[760px] text-[15.5px] leading-[1.75] text-landing-ink3">{tx(capabilities.sub, lang)}</p>
         <div className="mt-10 grid gap-8 lg:grid-cols-[1.05fr_1fr] items-start">
-          <ConceptDemo lang={lang} />
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="min-w-0">
+            <ConceptDemo lang={lang} />
+            <p className="mt-2 text-[12.5px] text-landing-muted">{tx(capabilities.note, lang)}</p>
+          </div>
+          <div className="lm-stack lm-stack-icon grid gap-3 sm:grid-cols-2">
             {capabilities.items.map((c) => {
               const Icon = ICONS[c.icon] || Box;
               return (
@@ -29,7 +33,6 @@ export default function CapabilitySection({ lang }) {
             })}
           </div>
         </div>
-        <p className="mt-6 text-[12.5px] text-landing-muted">{tx(capabilities.note, lang)}</p>
       </div>
     </section>
   );

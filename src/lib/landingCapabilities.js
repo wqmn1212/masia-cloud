@@ -2,12 +2,11 @@
 // 화면에 소개하는 기능은 실제로 앱에 있는 것만 적는다. 수치로 된 약속(절감률 등)은 근거 없이 넣지 않는다.
 
 export const capabilities = {
-  eyebrow: '01 — CAPABILITIES',
-  h2: ['도면이 없어도, 아이디어부터 양산까지 만듭니다', 'No drawings? We take your idea all the way to mass production', '没有图纸也没关系，从创意一路做到量产'],
+  h2: ['도면이 없어도 시작할 수 있습니다', 'You can start without drawings', '没有图纸也可以开始'],
   sub: [
-    '좋은 제품은 공장을 찾는 것만으로 나오지 않습니다. 한국과 중국의 개발팀이 설계, 회로, 금형, 시험, 품질 관리를 직접 다루고, 자체 도구로 개발 기간과 시행착오를 줄입니다.',
-    'Good products take more than finding a factory. Our development teams in Korea and China handle design, circuits, tooling, testing and quality control themselves, using our own tools to cut development time and trial and error.',
-    '好产品不只是找到工厂。韩国与中国的开发团队亲自负责设计、电路、模具、测试与品质管理，并以自有工具缩短开发周期、减少反复试错。',
+    '설계, 회로, 금형, 시험, 품질 관리를 직접 다룹니다. 자체 도구로 개발 기간과 시행착오를 줄입니다.',
+    'We handle design, circuits, tooling, testing and quality control ourselves, using our own tools to cut development time and trial and error.',
+    '设计、电路、模具、测试与品质管理均由我们亲自负责，并以自有工具缩短开发周期、减少反复试错。',
   ],
   demoTitle: ['컨셉 스튜디오', 'Concept Studio', '概念工作室'],
   demoCaption: [
@@ -31,7 +30,6 @@ export const capabilities = {
 };
 
 export const value = {
-  eyebrow: '02 — WHY IT COSTS LESS',
   h2: ['좋은 제품을, 합리적인 가격에', 'Better products, at a fair price', '好产品，合理的价格'],
   sub: [
     '싸게 만드는 방법은 단가를 깎는 것만이 아닙니다. 설계부터 공장 선정, 물류, 품질까지 비용이 새는 곳을 막습니다.',
@@ -48,7 +46,6 @@ export const value = {
 };
 
 export const cloudFeatures = {
-  eyebrow: '03 — AEGIS CLOUD',
   h2: ['맡긴 뒤에도, 고객 화면에서 다 보입니다', 'After you hand it over, you still see everything', '交给我们之后，一切仍尽在眼前'],
   sub: [
     '문의하면 AEGIS Cloud 계정을 드립니다. 진행 상황, 견적, 승인, 결제, 서류를 담당자에게 묻지 않고 화면에서 바로 확인하고 처리합니다.',

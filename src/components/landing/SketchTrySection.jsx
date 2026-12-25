@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowRight } from 'lucide-react';
 import { sketchTry as T } from '@/lib/landingSketch';
 import { tx } from '@/lib/landingContent';
+import { homeEyebrow } from '@/lib/homeSections';
 import SectionHeading from './SectionHeading';
 import SketchTryCard from './SketchTryCard';
 
@@ -16,12 +17,12 @@ export default function SketchTrySection({ lang }) {
     <section id="sketch" className="border-t border-landing-line bg-landing-page px-5 lg:px-8 py-16 lg:py-[88px] scroll-mt-16">
       <div className="max-w-[1200px] mx-auto grid gap-10 lg:grid-cols-[1fr_520px] items-start">
         <div className="min-w-0">
-          <SectionHeading eyebrow={T.eyebrow} title={tx(T.h2, lang)} maxWidth="max-w-[600px]" />
+          <SectionHeading eyebrow={homeEyebrow('sketch')} title={tx(T.h2, lang)} maxWidth="max-w-[600px]" />
           <p className="mt-4 max-w-[600px] text-[15.5px] leading-[1.75] text-landing-ink3">{tx(T.sub, lang)}</p>
 
-          <ol className="mt-8 grid gap-3 sm:grid-cols-3">
+          <ol className="mt-8 grid grid-cols-3 gap-2 sm:gap-3">
             {T.steps.map(([title, desc], i) => (
-              <li key={title[0]} className="rounded-[14px] border border-landing-line bg-white p-4">
+              <li key={title[0]} className="rounded-[14px] border border-landing-line bg-white p-3 sm:p-4">
                 <span className="font-mono text-[12px] font-bold text-landing-brand">0{i + 1}</span>
                 <p className="mt-1.5 text-[15px] font-bold tracking-[-0.3px] text-landing-ink">{tx(title, lang)}</p>
                 <p className="mt-1 text-[12.5px] leading-[1.55] text-landing-ink3">{tx(desc, lang)}</p>

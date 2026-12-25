@@ -7,6 +7,7 @@ import { ReviewMock, ApprovalMock } from '@/components/client/guide/clientMocksD
 import { CostsMock } from '@/components/client/guide/clientMocksE';
 import { cloudFeatures } from '@/lib/landingCapabilities';
 import { tx } from '@/lib/landingContent';
+import { homeEyebrow } from '@/lib/homeSections';
 import SectionHeading from './SectionHeading';
 
 const MOCKS = { dash: DashMock, quote: QuoteMock, review: ReviewMock, approval: ApprovalMock, costs: CostsMock, pay: PayMock };
@@ -20,7 +21,7 @@ export default function CloudFeatureSection({ lang }) {
   return (
     <section id="cloud-features" className="border-t border-landing-line bg-white px-5 lg:px-8 py-16 lg:py-[88px]">
       <div className="max-w-[1200px] mx-auto">
-        <SectionHeading eyebrow={cloudFeatures.eyebrow} title={tx(cloudFeatures.h2, lang)} />
+        <SectionHeading eyebrow={homeEyebrow('cloud-features')} title={tx(cloudFeatures.h2, lang)} />
         <p className="mt-4 max-w-[760px] text-[15.5px] leading-[1.75] text-landing-ink3">{tx(cloudFeatures.sub, lang)}</p>
 
         <div className="mt-10 grid gap-6 lg:grid-cols-[340px_1fr] lg:items-stretch">
@@ -41,7 +42,7 @@ export default function CloudFeatureSection({ lang }) {
           </div>
           <div role="tabpanel" className="flex min-w-0 flex-col justify-center rounded-[14px] border border-landing-line bg-landing-page p-4 sm:p-6">
             <p className="mb-3 text-[13.5px] leading-[1.6] text-landing-ink3 lg:hidden">{tx(tab.d, lang)}</p>
-            <div className="mx-auto w-full max-w-[560px] text-left lg:my-10 lg:origin-center lg:scale-[1.2]"><MockPlainContext.Provider value={true}><Mock /></MockPlainContext.Provider></div>
+            <div className="mx-auto w-full max-w-[560px] text-left xl:my-10 xl:origin-center xl:scale-[1.2]"><MockPlainContext.Provider value={true}><Mock /></MockPlainContext.Provider></div>
             <p className="mt-3 text-center text-[11px] text-landing-muted2 lg:mt-6">{tx(cloudFeatures.sample, lang)}</p>
           </div>
         </div>

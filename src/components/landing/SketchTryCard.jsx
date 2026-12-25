@@ -96,6 +96,8 @@ export default function SketchTryCard({ lang }) {
         </label>
       </FileDropArea>
 
+      {!image && <p className="mt-3 text-[13px] leading-[1.6] text-landing-muted lg:hidden">{tx(T.next, lang)}</p>}
+      <div className={image ? '' : 'hidden lg:block'}>
       <div className="mt-4">
         <InquiryField label={tx(T.idea, lang)} placeholder={tx(T.ideaPh, lang)} value={values.idea} onChange={set('idea')} required />
       </div>
@@ -109,9 +111,10 @@ export default function SketchTryCard({ lang }) {
       <input type="text" name="website" tabIndex={-1} autoComplete="off" value={values.website} onChange={set('website')} className="hidden" aria-hidden="true" />
 
       <button type="submit" className="mt-5 w-full bg-landing-ink hover:bg-landing-brand-hover text-white text-[15.5px] font-bold py-[15px] rounded-[11px] transition-colors">{tx(T.submit, lang)}</button>
+      </div>
       {error && <p className="mt-3 text-[13px] text-landing-danger bg-landing-danger-bg rounded-lg px-3 py-2">{error}</p>}
       <p className="mt-3 text-center text-[12.5px] font-semibold text-landing-brand">{tx(T.free, lang)}</p>
-      <p className="mt-2 text-xs leading-[1.55] text-landing-muted2">{tx(T.consent, lang)}</p>
+      <p className={`mt-2 text-xs leading-[1.55] text-landing-muted2 ${image ? '' : 'hidden lg:block'}`}>{tx(T.consent, lang)}</p>
     </form>
   );
 }

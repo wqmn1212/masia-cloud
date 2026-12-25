@@ -1,11 +1,10 @@
 // 브랜드 문장 · 일하는 방식 · 지키는 네 가지 — 메인 BrandSection 과 /about 이 함께 쓴다. [ko, en, zh]
 export const brand = {
-  eyebrow: 'WHY AEGIS',
-  h2: ['개발한 팀이 양산까지 책임집니다.', 'The team that develops it takes it to mass production.', '负责开发的团队，一直负责到量产。'],
+  h2: ['개발한 팀이 양산까지 책임집니다', 'The team that develops it takes it to mass production', '负责开发的团队，一直负责到量产'],
   lead: [
-    '설계하는 곳과 만드는 곳이 따로 움직이면, 금형 단계에서 설계를 다시 고치고 단가와 일정이 흔들립니다. AEGIS는 한국과 중국의 개발 인력이 같은 제품을 함께 설계하고, 중국 현지에서 협력 공장의 개발팀과 양산까지 직접 이끕니다.',
-    'When the people who design and the people who build work apart, designs get reworked at the tooling stage and cost and schedule slip. At AEGIS, our developers in Korea and China design the same product together, then lead it through mass production on the ground in China with our partner factories’ engineering teams.',
-    '设计方与生产方各自为战，就会在开模阶段返工设计，单价与交期随之波动。AEGIS 由韩国与中国的开发人员共同设计同一款产品，并在中国现场与合作工厂的开发团队一起，亲自推进到量产。',
+    '설계하는 곳과 만드는 곳이 다르면, 금형 단계에서 설계를 다시 고치고 단가와 일정이 흔들립니다. 이지스는 한국과 중국의 개발팀이 같은 제품을 함께 설계하고, 공장의 금형과 공정을 현장에서 보며 양산까지 이끕니다.',
+    'When design and production sit apart, designs get reworked at the tooling stage and cost and schedule slip. At AEGIS, our teams in Korea and China design the same product together and lead it through mass production with the factory’s tooling and process in view.',
+    '设计方与生产方分开时，往往在开模阶段返工，单价与交期随之波动。AEGIS 由韩国与中国团队共同设计同一款产品，并在现场对照工厂的模具与工艺，一直推进到量产。',
   ],
   story: [
     [

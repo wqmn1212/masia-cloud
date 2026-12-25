@@ -9,27 +9,21 @@ export const regionCities = [
 ];
 
 export const guangdong = {
-  title: ['개발도 생산도, 중국 현장에서 직접 합니다.', 'We develop and produce on the ground in China.', '开发与生产，都在中国现场亲自完成。'],
   body: [
     '동관 지사의 개발·생산팀은 한국 본사 개발팀과 같은 제품을 동시에 설계합니다. 공장의 금형과 공정을 현장에서 보며 설계하기 때문에 처음부터 양산에 맞는 설계가 나옵니다. 선전·동관·광저우·포산·중산 등 광둥성 전역의 협력 공장과 그 개발팀을 AEGIS가 직접 조율하고, 시제품부터 양산·QC·출하까지 현장에서 관리합니다.',
     'Our Dongguan development and production team designs the same product at the same time as our Korea HQ developers. Because they design while looking at the factory’s tooling and processes, the design is ready for mass production from the start. Across Guangdong — Shenzhen, Dongguan, Guangzhou, Foshan, Zhongshan — AEGIS directly coordinates partner factories and their engineering teams, and manages prototypes, mass production, QC and dispatch on site.',
     '东莞分公司的开发生产团队与韩国总部开发团队同步设计同一款产品。由于在现场对照工厂的模具与工艺进行设计，从一开始就是适合量产的设计。深圳、东莞、广州、佛山、中山等广东全省的合作工厂及其开发团队由 AEGIS 直接协调，从样机到量产、QC 与出货均在现场管理。',
   ],
-  alt: ['광저우 스카이라인과 광둥성 제조·항만 물류를 표현한 이미지', 'Conceptual view of Guangzhou and Guangdong manufacturing and port logistics', '展现广州天际线与广东制造及港口物流的概念图'],
-  caption: ['광둥성의 도시·제조·물류를 표현한 AI 생성 컨셉 이미지입니다.', 'AI-generated concept image representing Guangdong’s cities, manufacturing and logistics.', 'AI 生成概念图，展现广东的城市、制造与物流。'],
+  alt: ['광둥성을 파란색으로 표시한 중국 지도', 'Map of China with Guangdong highlighted in blue', '以蓝色标出广东省的中国地图'],
 };
 
 export const fastShipping = {
-  title: ['선전에서 인천까지, 단 2일.', 'Shenzhen to Incheon in just 2 days.', '深圳至仁川，仅需 2 天。'],
+  title: ['선전에서 인천까지, 단 2일', 'Shenzhen to Incheon in just 2 days', '深圳至仁川，仅需 2 天'],
   body: [
-    '광둥성 전역의 화물을 선전으로 모아 출발합니다. 선전에서 위해(웨이하이)까지 육로 1일, 웨이하이에서 인천까지 해운 1일 — 총 2일 만에 한국에 도착합니다.',
-    'Freight from across Guangdong is consolidated and dispatched from Shenzhen. One day overland from Shenzhen to Weihai, one day by sea from Weihai to Incheon — arriving in Korea in just two days.',
-    '广东各地货物汇集至深圳后出发。深圳至威海陆运 1 天，威海至仁川海运 1 天——共 2 天即可运抵韩国。',
+    '광둥성 전역의 화물을 선전으로 모아, 육로 1일과 해운 1일로 인천까지 보냅니다.',
+    'Freight from across Guangdong is consolidated in Shenzhen and reaches Incheon in one day by land and one day by sea.',
+    '广东各地货物汇集至深圳，陆运 1 天、海运 1 天即可运抵仁川。',
   ],
-  seaLabel: ['빠른 배송의 핵심 · 선전 → 인천', 'THE FAST ROUTE · SHENZHEN → INCHEON', '快速运输的关键 · 深圳 → 仁川'],
-  seaRoute: ['선전 → 위해(웨이하이) → 인천', 'Shenzhen → Weihai → Incheon', '深圳 → 威海 → 仁川'],
-  duration: ['육로 1일 + 해운 1일 = 총 2일', '1 day by land + 1 day by sea = 2 days', '陆运 1 天 + 海运 1 天 = 共 2 天'],
-  videoPlaceholder: ['물류 인포그래픽 영상 준비 중', 'Logistics infographic video coming soon', '物流信息图视频即将上线'],
   videoCaption: ['선전에서 인천까지 2일 물류 경로', '2-day shipping route from Shenzhen to Incheon', '深圳至仁川 2 天物流路线'],
   steps: [
     { title: ['광둥성 전역', 'Across Guangdong', '广东全省'], body: ['선전·동관·광저우·포산·중산 등 각 지역의 출하 물류를 연결합니다.', 'Coordinate outgoing freight from Shenzhen, Dongguan, Guangzhou, Foshan, Zhongshan and beyond.', '对接深圳、东莞、广州、佛山、中山等各地的出货物流。'] },
@@ -58,6 +52,9 @@ export const header = {
   cta: ['개발·제조 문의', 'Start a project', '咨询开发·制造'],
   login: ['로그인', 'Log in', '登录'],
   dashboard: ['대시보드로 이동', 'Go to dashboard', '前往控制台'],
+  // 휴대폰에서는 한 줄에 들어가도록 짧게 쓴다
+  ctaShort: ['문의하기', 'Contact', '咨询'],
+  dashboardShort: ['대시보드', 'Dashboard', '控制台'],
 };
 
 export const hero = {
@@ -98,34 +95,33 @@ export const stats = [
 ];
 
 export const process = {
-  eyebrow: '04 — PROCESS',
-  h2: ['아이디어부터 양산까지, 한 팀이 끝까지', 'From idea to mass production, one team all the way', '从创意到量产，一个团队负责到底'],
-  sub: ['각 단계는 AEGIS Cloud 계정에 기록되어, 지금 어디까지 왔는지 항상 확인할 수 있습니다.', 'Each step is logged in your AEGIS Cloud account, so you always know where the project stands.', '每个环节都记录在您的 AEGIS Cloud 账号中，随时掌握项目进度。'],
+  h2: ['문의부터 납품까지 여덟 단계', 'Eight steps from inquiry to delivery', '从咨询到交付，共八个步骤'],
+  sub: ['새로 개발하면 STEP\u00a001부터, 완성된 제품이 있으면 STEP\u00a004부터 시작합니다.', 'New products start at STEP\u00a001. If yours is already finished, start at STEP\u00a004.', '新品开发从 STEP\u00a001 开始，已有成品则从 STEP\u00a004 开始。'],
   phases: { dev: ['개발', 'DEVELOP', '开发'], prod: ['양산', 'PRODUCE', '量产'] },
   existing: {
     t: ['이미 완성된 제품이 있나요?', 'Already have a finished product?', '已有成品？'],
     d: [
-      '도면·샘플·기존 제품이 있다면 개발 단계를 건너뛰고 STEP 04부터 바로 양산을 맡기시면 됩니다. 공장 선정부터 생산 관리, 출고 전 검수까지 AEGIS가 공장을 직접 관리해 양산에 문제가 없게 합니다.',
-      'If you have drawings, a sample or an existing product, skip development and start mass production from STEP 04. From factory selection to production control and pre-shipment inspection, AEGIS manages the factory directly so production runs without problems.',
-      '如有图纸、样品或现有产品，可跳过开发阶段，从 STEP 04 直接委托量产。从工厂选定、生产管理到出货前检验，AEGIS 直接管控工厂，确保量产顺利无误。',
+      '도면이나 샘플이 있으면 양산만 맡기셔도 됩니다. 공장 선정, 생산 관리, 출고 전 검수까지 이지스가 공장을 직접 관리합니다.',
+      'With drawings or a sample, you can hand us just the mass production. AEGIS manages the factory directly, from selection and production control to pre-shipment inspection.',
+      '如有图纸或样品，也可以只委托量产。从工厂选定、生产管理到出货前检验，均由 AEGIS 直接管控工厂。',
     ],
   },
   steps: [
-    { phase: 'dev', t: ['문의 · 요구사항 정리', 'Inquiry & requirements', '咨询与需求整理'], d: ['아이디어 한 문장, 스케치, 도면 어느 단계든 괜찮습니다. 용도 · 사양 · 수량 · 목표 단가를 함께 정리합니다.', 'A one-line idea, a sketch or a full drawing — any stage works. We define use, spec, quantity and target price with you.', '一句话创意、草图或完整图纸，任何阶段都可以。我们与您共同确定用途、规格、数量与目标价格。'] },
-    { phase: 'dev', t: ['컨셉 · 설계', 'Concept & design', '概念与设计'], d: ['한국과 중국 개발팀이 함께 외형 · 기구 · 회로를 설계합니다. 처음부터 금형과 공정을 고려해 양산에 맞는 구조로 잡습니다.', 'Our Korea and China teams design the exterior, mechanics and circuits together, planning for tooling and process from the start so the design suits mass production.', '韩国与中国开发团队共同设计外观、结构与电路，从一开始就考虑模具与工艺，形成适合量产的结构。'] },
-    { phase: 'dev', t: ['시제품 · 시험', 'Prototype & testing', '样机与测试'], d: ['중국 현지에서 시제품을 만들어 시험하고, 결과를 버전마다 기록해 다음 시제품에 반영합니다.', 'We build and test prototypes in China, log the results per version and feed them into the next round.', '在中国当地制作并测试样机，按版本记录结果并反映到下一版样机。'] },
-    { phase: 'prod', t: ['공장 선정 · 원가 확정', 'Factory & cost', '选定工厂与确定成本'], d: ['NNN을 체결한 협력 공장의 개발팀과 공정 · 단가를 맞추고, 여러 공장을 비교해 한국 도착 원가까지 정리한 견적을 드립니다.', 'We align process and price with the engineering teams of partner factories under NNN, compare factories, and quote you the landed cost in Korea.', '与签署 NNN 的合作工厂开发团队对齐工艺与单价，多家比较后提供含韩国落地成本的报价。'] },
-    { phase: 'prod', t: ['금형 · 양산 준비', 'Tooling & readiness', '模具与量产准备'], d: ['금형을 만들고 초도 샘플로 치수 · 외관을 확인합니다. 사양 · 검사 기준 · 불량 처리를 계약서로 확정한 뒤 라인을 엽니다.', 'Moulds are built and first-shot samples checked for dimensions and finish. Spec, inspection standard and defect handling are fixed in a contract before the line starts.', '制作模具并用首批样品确认尺寸与外观。规格、检验标准与不良处理以合同确定后再开线。'] },
-    { phase: 'prod', t: ['양산 · QC', 'Mass production & QC', '量产与 QC'], d: ['현지 직원이 공장 생산을 직접 관리하고, 생산 중 · 출하 전 검사 결과를 사진 · 영상 리포트로 공유합니다.', 'Our staff manage production at the plant and share in-line and pre-shipment inspection results as photo and video reports.', '本地员工直接管理工厂生产，并以照片与视频报告分享生产中及出货前的检验结果。'] },
-    { phase: 'prod', t: ['배송 · 통관', 'Shipping & customs clearance', '运输与通关'], d: ['해상 · 항공 운송, 수출 서류, 한국 수입 통관과 관세까지 하나의 업무로 처리합니다.', 'Sea or air, export paperwork, Korean import clearance and duties — arranged by us as one job.', '海运或空运、出口单证、韩国进口清关与关税，均由我们统一处理。'] },
-    { phase: 'prod', t: ['고객사 납품', 'Delivered to your site', '送达贵司现场'], d: ['국내 공장 · 창고까지 배송하고, A/S 요청도 같은 계정에서 처리합니다.', 'Domestic delivery to your factory or warehouse, with after-sales requests handled through the same account.', '国内配送至贵司工厂或仓库，售后同样通过该账号处理。'], highlight: true },
+    { phase: 'dev', t: ['문의 · 요구사항 정리', 'Inquiry & requirements', '咨询与需求整理'], d: ['아이디어 한 문장이나 스케치여도 됩니다. 용도 · 수량 · 목표 단가를 함께 정리합니다.', 'A one-line idea or a sketch is enough. We define use, quantity and target price with you.', '一句话创意或草图即可。我们与您共同确定用途、数量与目标价格。'] },
+    { phase: 'dev', t: ['컨셉 · 설계', 'Concept & design', '概念与设计'], d: ['외형 · 기구 · 회로를 설계합니다. 처음부터 금형과 공정을 함께 봅니다.', 'We design the exterior, mechanics and circuits, with tooling and process in view from the start.', '设计外观、结构与电路，从一开始就同时考虑模具与工艺。'] },
+    { phase: 'dev', t: ['시제품 · 시험', 'Prototype & testing', '样机与测试'], d: ['중국 현지에서 시제품을 만들어 시험하고, 결과를 다음 시제품에 반영합니다.', 'We build and test prototypes in China and feed the results into the next round.', '在中国当地制作并测试样机，将结果反映到下一版样机。'] },
+    { phase: 'prod', t: ['공장 선정 · 원가 확정', 'Factory & cost', '选定工厂与确定成本'], d: ['NNN을 맺은 공장 여러 곳을 비교해, 한국 도착 원가까지 적은 견적을 드립니다.', 'We compare several factories under NNN and quote you down to the landed cost in Korea.', '比较多家已签署 NNN 的工厂，提供含韩国落地成本的报价。'] },
+    { phase: 'prod', t: ['금형 · 양산 준비', 'Tooling & readiness', '模具与量产准备'], d: ['초도 샘플로 치수 · 외관을 확인하고, 검사 기준과 불량 처리를 계약서로 정합니다.', 'We check dimensions and finish on first-shot samples, and fix inspection standards and defect handling in the contract.', '用首批样品确认尺寸与外观，并以合同确定检验标准与不良处理。'] },
+    { phase: 'prod', t: ['양산 · QC', 'Mass production & QC', '量产与 QC'], d: ['현지 직원이 생산을 직접 관리하고, 검사 결과를 사진 · 영상으로 보내 드립니다.', 'Our staff manage production at the plant and send you inspection results as photos and video.', '本地员工直接管理生产，并以照片与视频发送检验结果。'] },
+    { phase: 'prod', t: ['배송 · 통관', 'Shipping & customs clearance', '运输与通关'], d: ['해상 · 항공 운송, 수출 서류, 한국 수입 통관과 관세까지 처리합니다.', 'Sea or air freight, export paperwork, Korean import clearance and duties.', '海运或空运、出口单证、韩国进口清关与关税，均由我们处理。'] },
+    { phase: 'prod', t: ['고객사 납품', 'Delivered to your site', '送达贵司现场'], d: ['국내 공장 · 창고까지 배송하고, A/S 요청도 이어서 받습니다.', 'Delivery to your factory or warehouse, with after-sales requests handled afterwards.', '国内配送至贵司工厂或仓库，售后也由我们继续受理。'], highlight: true },
   ],
 };
 
 export const categories = {
-  eyebrow: '07 — CATEGORIES',
-  h2: ['우리가 다루는 품목', 'What we make', '我们承接的品类'],
-  sub: ['기계설비부터 굿즈까지. 카테고리를 선택하면 대표 사례를 볼 수 있습니다.', 'Machinery to goods — pick a category to see representative work.', '从机械设备到周边商品，选择品类查看代表案例。'],
+  h2: ['이지스가 만든 제품과 다루는 품목', 'Products we made, and what we make', '我们制作的产品与承接的品类'],
+  sub: ['설계부터 맡은 전자제품도, 현장에서 쓰는 장비도 만듭니다.', 'From electronics we designed to equipment used on the shop floor.', '既有从设计开始承接的电子产品，也有现场使用的设备。'],
+  listTitle: ['다루는 품목', 'What we make', '承接品类'],
   footnote: ['목록에 없는 품목도 문의해 주세요. 대부분 광둥성에서 제작 가능합니다.', 'Not on the list? Send the drawing anyway — most items we have not listed are still made in Guangdong.', '未列出的品类也可咨询。广东省大多可以生产。'],
   tabs: [
     { id: 'all', label: ['전체', 'All', '全部'] },
@@ -175,8 +171,7 @@ export const portfolio = [
 ];
 
 export const trust = {
-  eyebrow: '08 — SECURITY & CONTRACT',
-  h2: ['도면은 유출되지 않습니다', 'Your drawings do not leave the room', '您的图纸不会外流'],
+  h2: ['도면을 보내기 전에, 계약부터 합니다', 'Contract first, drawings second', '先签合同，再发图纸'],
   cards: [
     { t: ['NNN 계약 선행', 'NNN agreement, always first', 'NNN 协议，始终优先'], d: ['비공개 · 비사용 · 우회금지. 도면이나 샘플을 공유하기 전, 협력하는 모든 공장과 체결합니다.', 'Non-disclosure, non-use, non-circumvention — signed with every partner factory before drawings or samples are shared.', '不披露、不使用、不规避 —— 在共享图纸或样品之前，与每一家合作工厂签署。'] },
     { t: ['계약서 작성 후 양산', 'Contract before mass production', '量产前签订合同'], d: ['사양 · 단가 · 납기 · 검사 기준 · 불량 처리를 문서로 확정한 뒤 라인을 돌립니다.', 'Spec, unit price, schedule, inspection standard and defect handling are fixed in writing before the line starts.', '规格、单价、交期、检验标准与不良处理，在开线前以书面固定。'] },
@@ -185,7 +180,6 @@ export const trust = {
 };
 
 export const contact = {
-  eyebrow: '09 — GET STARTED',
   h2: ['만들고 싶은 것을 알려주세요', 'Send us what you want made', '告诉我们您想生产什么'],
   body: ['아이디어 한 문장부터 완성된 제품까지, 어느 단계든 시작할 수 있습니다. 영업일 기준 1일 이내 회신드리며, 견적 · QC 리포트 · 물류 현황을 한곳에서 보는 AEGIS Cloud 계정을 발급해 드립니다.', 'From a one-line idea to a finished product, you can start at any stage. We reply within one business day, and open an AEGIS Cloud account where your quote, QC reports and shipping status live in one place.', '从一句话的创意到已完成的产品，任何阶段都可以开始。我们将在一个工作日内回复，并开通 AEGIS Cloud 账号，报价、QC 报告与物流状态集中可见。'],
   short: ['아이디어 한 문장이나 사진 한 장이면 됩니다. 영업일 기준 1일 안에 답변드리고, 필요한 내용은 담당자가 여쭤봅니다.', 'One line or one photo is enough. We reply within one business day and ask for anything else we need.', '一句话或一张照片就够了。我们将在一个工作日内回复，所需信息由负责人向您确认。'],

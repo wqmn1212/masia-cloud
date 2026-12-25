@@ -1,6 +1,5 @@
 // 메인페이지 '스케치 → 디자인 시안 3장' 체험 문구 ([한국어, 영어, 중국어])
 export const sketchTry = {
-  eyebrow: 'TRY IT — SKETCH TO DESIGN',
   h2: ['스케치 한 장으로 디자인 시안 3장을 받아 보세요', 'Upload one sketch, get three design concepts', '上传一张草图，立即获得三张设计方案'],
   sub: [
     '공책에 그린 낙서, 휴대폰으로 찍은 사진이면 충분합니다. 형태는 그대로 두고 색과 재질이 다른 시안 3장을 만들어 드립니다. 마음에 드는 시안을 고르면 그 디자인으로 개발·양산 견적까지 이어집니다.',
@@ -20,6 +19,7 @@ export const sketchTry = {
   drop: ['스케치 이미지를 끌어 놓거나 눌러서 선택', 'Drop your sketch here or click to choose', '拖放草图或点击选择'],
   dropSub: ['PNG · JPG · WEBP 한 장 (정면에서 그린 그림이 가장 정확합니다)', 'One PNG · JPG · WEBP (a front view works best)', '一张 PNG · JPG · WEBP（正面视图效果最佳）'],
   change: ['다른 이미지로 바꾸기', 'Choose another image', '更换图片'],
+  next: ['그림을 고르면 시안을 받을 이름과 이메일을 적는 칸이 나옵니다.', 'After you choose an image, you can enter your name and email to receive the concepts.', '选择图片后，会出现填写姓名与邮箱的栏位。'],
   idea: ['어떤 제품인가요?', 'What is the product?', '这是什么产品？'],
   ideaPh: ['예: 책상 위에 두는 미니 가습기, 높이 12cm 정도', 'e.g. a desktop mini humidifier, about 12 cm tall', '例如：桌面迷你加湿器，高约 12 厘米'],
   name: ['이름', 'Name', '姓名'],
