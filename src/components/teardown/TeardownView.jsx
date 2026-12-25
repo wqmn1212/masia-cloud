@@ -98,15 +98,15 @@ export default function TeardownView({ parts, savedTour, dev, title, overall, co
           <div className="absolute left-3 top-3 z-10 flex flex-wrap gap-1.5">
             {Object.entries(VIEW_LABEL).map(([k, l]) => <Chip key={k} active={st.view === k} onClick={() => api.current?.setView(k)} icon={VIEW_ICON[k]}>{l}</Chip>)}
           </div>
-          <div className="absolute right-3 top-3 z-10 flex flex-wrap items-center justify-end gap-1.5">
+          <div className="absolute bottom-3 right-3 z-10 flex flex-wrap items-center justify-end gap-1.5 sm:bottom-auto sm:top-3">
             <label className="inline-flex items-center gap-2 rounded-full border bg-card/85 px-3 py-1.5 text-label backdrop-blur">
               <Move3d className="h-3.5 w-3.5" />분해
               <input type="range" min="0" max="100" value={Math.round(st.explode * 100)} onChange={(e) => api.current?.setExplode(Number(e.target.value) / 100)} className="w-20 accent-primary" aria-label="분해 정도" />
             </label>
             <Chip active={st.labels !== 'off'} onClick={() => api.current?.setLabels({ focus: 'all', all: 'off', off: 'focus' }[st.labels])} icon={Tag}>{LABEL_MODE[st.labels]}</Chip>
           </div>
-          {error && <p className="absolute bottom-3 left-3 right-3 z-10 rounded-xl bg-destructive/10 px-3 py-2 text-caption text-destructive backdrop-blur">{error}</p>}
-          {recording && <p className="absolute bottom-3 left-3 z-10 inline-flex items-center gap-2 rounded-full bg-destructive px-3 py-1.5 text-caption font-medium text-destructive-foreground"><span className="h-2 w-2 animate-pulse rounded-full bg-destructive-foreground" />녹화 중 {st.index + 1}/{st.count}</p>}
+          {error && <p className="absolute bottom-14 left-3 right-3 z-10 rounded-xl bg-destructive/10 px-3 py-2 text-caption text-destructive backdrop-blur sm:bottom-3">{error}</p>}
+          {recording && <p className="absolute bottom-14 left-3 z-10 inline-flex items-center gap-2 rounded-full bg-destructive px-3 py-1.5 text-caption font-medium text-destructive-foreground sm:bottom-3"><span className="h-2 w-2 animate-pulse rounded-full bg-destructive-foreground" />녹화 중 {st.index + 1}/{st.count}</p>}
         </div>
 
         <div className="rounded-2xl border bg-card p-4">
