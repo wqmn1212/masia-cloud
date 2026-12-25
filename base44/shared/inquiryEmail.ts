@@ -1,7 +1,7 @@
 import { emailLayout, p, facts, esc, steps, heading, strong } from './emailLayout.ts';
 
 // 문의자 접수 확인 메일 (한·영·중) — 공통 메일 틀
-export function inquiryReceivedEmail(lang: string, d: { company: string; typeLabel: string; categories: string[]; quantity: string; attachments: number; quoteCheck?: boolean; inspection?: boolean; guideTitle?: string }) {
+export function inquiryReceivedEmail(lang: string, d: { company: string; typeLabel: string; categories: string[]; quantity: string; attachments: number; quoteCheck?: boolean; inspection?: boolean; homeName?: string; guideTitle?: string }) {
   const L = lang === 'en' || lang === 'zh' ? lang : 'ko';
   const t = {
     ko: { kind: '문의 접수', eyebrow: '접수 완료', title: '제조 문의가 접수되었습니다', pre: '영업일 기준 1일 안에 담당자가 회신드립니다',
@@ -34,6 +34,15 @@ export function inquiryReceivedEmail(lang: string, d: { company: string; typeLab
     lead: `안녕하세요. 보내 주신 문의를 잘 받았습니다.<br>영업일 기준 ${strong('1일 안에')} 가능한 일정과 범위를 알려 드립니다. 문의만으로는 비용이 청구되지 않습니다.`,
     rows: [['회사명', d.company], ['문의 내용', d.typeLabel], ['수량', d.quantity || '-'], ['첨부', `${d.attachments}개`]],
     steps: [['범위와 일정 확인', '공장 위치와 수량을 보고 무엇을 몇 개 검사할지 정합니다'], ['현장 방문', '중국 동관 지사 직원이 공장에서 확인하고 사진으로 남깁니다'], ['보고서 전달', '한국어 보고서를 보내 드립니다']],
+  });
+  // 홈 첫 문의: 회사명·품목을 묻지 않았으니 이름과 첨부만 되짚고, 더 보낼 자료를 이 메일에 답장으로 받는다
+  if (d.homeName) Object.assign(t, {
+    lead: {
+      ko: `안녕하세요. 보내 주신 문의를 잘 받았습니다.<br>영업일 기준 ${strong('1일 안에')} 담당자가 이 이메일 주소로 회신드립니다.`,
+      en: `Hello, thank you for your request.<br>Our team will reply to this address ${strong('within one business day')}.`,
+      zh: `您好，我们已收到您的询价。<br>我们将在${strong('一个工作日内')}回复到此邮箱。`,
+    }[L],
+    rows: { ko: [['이름', d.homeName], ['첨부', `${d.attachments}개`]], en: [['Name', d.homeName], ['Files', String(d.attachments)]], zh: [['姓名', d.homeName], ['附件', `${d.attachments}个`]] }[L],
   });
   // 제조 가이드 문의 버튼으로 들어온 경우: 어떤 글을 보고 문의했는지 감사 인사에 넣는다
   const g = d.guideTitle ? esc(d.guideTitle) : '';

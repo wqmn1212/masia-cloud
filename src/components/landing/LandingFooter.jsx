@@ -1,6 +1,7 @@
 import React from 'react';
 import { footer, tx } from '@/lib/landingContent';
 import { SERVICE_LIST, servicePath } from '@/lib/serviceList';
+import { CONTACT_EMAIL, PRIVACY_PATH, homeForm } from '@/lib/homeInquiry';
 
 export default function LandingFooter({ lang }) {
   return (
@@ -24,6 +25,10 @@ export default function LandingFooter({ lang }) {
           <p key={a.address} className="flex flex-col sm:flex-row sm:gap-2"><span className="font-semibold text-landing-ink2 whitespace-nowrap">{tx(a.label, lang)}</span><span>{a.address}</span></p>
         ))}
       </address>
+      <p className="mx-auto mt-4 flex max-w-[1200px] flex-wrap items-center gap-x-6 gap-y-1 text-[13px] font-semibold">
+        <a href={`mailto:${CONTACT_EMAIL}`} className="inline-flex min-h-[44px] items-center text-landing-ink2 hover:text-landing-brand">{CONTACT_EMAIL}</a>
+        <a href={PRIVACY_PATH} className="inline-flex min-h-[44px] items-center text-landing-ink2 hover:text-landing-brand">{tx(homeForm.policy, lang)}</a>
+      </p>
     </footer>
   );
 }

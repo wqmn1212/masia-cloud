@@ -54,8 +54,8 @@ export default function LeadDetailDialog({ lead, open, onClose, onSave, saving }
               : lead.inquiry_type === 'sourcing' ? '단건 상품' : '턴키 납품 의뢰'}
           </Field>
           <Field label="담당자">{lead.contact_name}</Field>
-          <Field label="연락처">{lead.phone}</Field>
-          <Field label="이메일"><a href={`mailto:${lead.email}`} className="text-primary hover:underline">{lead.email}</a></Field>
+          <Field label="연락처">{lead.phone || '-'}</Field>
+          <Field label="이메일">{lead.email ? <a href={`mailto:${lead.email}`} className="text-primary hover:underline">{lead.email}</a> : '-'}</Field>
           <Field label="언어 / 유입">{lead.lang?.toUpperCase()} · {sourceLabel(lead)}</Field>
           {lead.utm_source === 'guide' && (
             <Field label="보고 온 가이드 글">
