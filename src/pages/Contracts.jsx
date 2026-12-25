@@ -106,7 +106,9 @@ export default function Contracts() {
       const next = build(prev);
       const auto = templateOf(prev.template_key)?.title(prev.template_fields || {});
       const keepTitle = prev.contract_title && prev.contract_title !== auto && !Object.values(TITLE_SUFFIX).some((x) => prev.contract_title.endsWith(x)) && partiesOf(next).includes('CLIENT');
-      return { ...next, body: '', contract_title: keepTitle ? prev.contract_title : '', ...(partiesOf(next).includes('FACTORY') ? { amount_usd: '' } : {}) };
+      // 공장 계약에는 고객 금액을 두지 않고, 개발·금형 계약의 금액은 양식이 계산한다: 앞 계약의 금액을 남기지 않는다
+      const clearAmount = partiesOf(next).includes('FACTORY') || [prev, next].some((x) => x.contract_type === 'DEVELOPMENT');
+      return { ...next, body: '', contract_title: keepTitle ? prev.contract_title : '', ...(clearAmount ? { amount_usd: '' } : {}) };
     });
   };
   const chooseTemplate = (key) => {
@@ -174,7 +176,7 @@ export default function Contracts() {
         contract_title: prev.contract_title || (tpl ? tpl.title(tf) : `${q.client_name || ''} ${q.quote_title || q.product_name || ''} ${TITLE_SUFFIX[type]}`.trim()),
         client_name: q.client_name || prev.client_name,
         factory_name: q.factory_name || prev.factory_name,
-        amount_usd: tpl && partiesOf({ contract_type: type }).includes('FACTORY') ? '' : quoteAmount(q).usd ?? prev.amount_usd,
+        amount_usd: tpl?.amountUsd ? tpl.amountUsd(tf) : tpl && partiesOf({ contract_type: type }).includes('FACTORY') ? '' : quoteAmount(q).usd ?? prev.amount_usd,
       };
     });
   };

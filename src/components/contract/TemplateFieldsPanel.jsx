@@ -102,6 +102,7 @@ export default function TemplateFieldsPanel({ template, fields, onChange, locked
       {Number.isFinite(adv) && fields.advance_pct !== '' && adv >= 0 && adv <= 100 && (
         <p className="text-caption text-muted-foreground">잔금은 자동으로 {Math.round((100 - adv) * 100) / 100}% (공장 출고 전)입니다.</p>
       )}
+      {template.note?.(fields) && <p className="text-caption text-muted-foreground">{template.note(fields)}</p>}
       {missing.length
         ? <p className="flex items-start gap-1.5 text-label text-warning-text"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />아직 비어 있음: {missing.join(', ')} — 본문에는 ________ 로 들어가고, 서명 요청 전에 다시 알려 드립니다.</p>
         : <p className="flex items-center gap-1.5 text-label text-muted-foreground"><CheckCircle2 className="h-3.5 w-3.5 text-primary" />모든 칸을 채웠습니다.</p>}

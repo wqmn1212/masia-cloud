@@ -36,6 +36,7 @@ export const ENTITY_NAMES: string[] = [
   'FactoryAccount',
   'FactoryClosure',
   'FactoryDocument',
+  'FactoryDrawing',
   'FactoryRequest',
   'FileReview',
   'FinancialLedger',

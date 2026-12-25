@@ -157,7 +157,7 @@ export default function ContractEditor({
             <Label>계약 체결일</Label>
             <Input type="date" value={form.contract_date} disabled={locked} onChange={(e) => onChange('contract_date', e.target.value)} />
           </div>
-          {!withFactory && <div>
+          {!withFactory && !template?.amountUsd && <div>
             <Label>계약 금액 (USD)</Label>
             <Input type="number" value={form.amount_usd} disabled={locked} onChange={(e) => onChange('amount_usd', e.target.value)} />
           </div>}

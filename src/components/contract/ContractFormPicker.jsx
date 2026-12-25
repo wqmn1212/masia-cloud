@@ -52,7 +52,7 @@ export default function ContractFormPicker({ templateKey, contractType, onTempla
             );
           })}
           <p className="text-caption text-muted-foreground">
-            3자 계약에는 가격을 적지 않습니다. 고객에게 파는 가격은 공급 계약서에, 공장에 주는 가격은 이지스–공장 생산 계약서에 따로 적습니다.
+            3자 계약에는 가격을 적지 않습니다. 고객에게 받는 개발비와 금형비는 개발·금형 계약서에, 제품 가격은 공급 계약서에, 공장에 주는 가격은 이지스–공장 생산 계약서에 따로 적습니다.
             {' '}표준 양식은 초안이므로 큰 금액의 계약에 쓰기 전에 변호사 검토를 받으세요.
           </p>
           <Button type="button" variant="ghost" size="sm" className="h-7 text-caption text-muted-foreground" onClick={() => { onQuoteForm('TRIPARTITE'); setOpen(false); }}>예전 3자 양식 쓰기 (한국어, 견적서로 만들기)</Button>
