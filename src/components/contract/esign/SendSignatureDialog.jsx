@@ -71,7 +71,7 @@ export default function SendSignatureDialog({ open, onOpenChange, contract, orig
 
   return (
     <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[96vh] max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Send className="h-4 w-4 text-primary" />전자서명 요청</DialogTitle>
           <DialogDescription>지금 저장된 본문으로 PDF 를 만들어 고정합니다. 보낸 뒤에는 본문을 고칠 수 없고, 고치려면 회수한 뒤 새 버전으로 보냅니다.</DialogDescription>
