@@ -8,7 +8,7 @@ import NewPrototypeDialog from '@/components/prototype/NewPrototypeDialog';
 import { useMedia } from '@/components/assembly/PadPanel';
 import StudioRoom from '@/components/assembly/StudioRoom';
 import { useAuth } from '@/lib/AuthContext';
-import { useAssemblies } from '@/lib/assembly/api';
+import { latestAssembly, useAssemblies } from '@/lib/assembly/api';
 import { errorText, protoKeys, useProtoProject } from '@/lib/prototypeApi';
 import { isModelFile } from '@/lib/protoModel';
 
@@ -54,13 +54,15 @@ function Pick() {
 function Room({ projectId }) {
   const { user } = useAuth(), wide = useWide();
   const { data: project, error, isLoading } = useProtoProject(projectId);
-  const { data: rows, error: rowError } = useAssemblies(projectId);
+  const { data: rows, error: rowError, isFetchedAfterMount: fresh } = useAssemblies(projectId);
   const [slot, setSlot] = useState(null); // { n, row } 지금 연 조립안. 저장으로 id 가 생겨도 화면을 다시 만들지 않는다
-  useEffect(() => { if (rows && !slot) setSlot({ n: 0, row: rows[0] || null }); }, [rows, slot]);
-  const bad = error || rowError;
+  const [opening, setOpening] = useState(false);
+  const open = async (row) => { setOpening(true); const now = await latestAssembly(row); setSlot((s) => ({ n: s.n + 1, row: now })); setOpening(false); };
+  useEffect(() => { if (rows && fresh && !slot) setSlot({ n: 0, row: rows[0] || null }); }, [rows, fresh, slot]);
+  const bad = slot ? null : error || rowError; // 이미 연 설계실은 목록을 다시 받다 실패해도 닫지 않는다 (저장 전 작업이 사라진다)
   if (bad || (!isLoading && !project)) return <Frame><div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center"><p className="text-body text-destructive">{bad ? errorText(bad) : '시제품을 찾을 수 없습니다.'}</p><Button asChild variant="outline"><Link to="/prototypes">시제품 목록으로</Link></Button></div></Frame>;
-  if (!project || !slot || !user) return <Wait text="설계실 여는 중" />;
-  return <Frame><StudioRoom key={slot.n} project={project} user={user} row={slot.row} rows={rows || []} wide={wide} onOpen={(row) => setSlot((s) => ({ n: s.n + 1, row }))} /></Frame>;
+  if (!project || !slot || !user || opening) return <Wait text="설계실 여는 중" />;
+  return <Frame><StudioRoom key={slot.n} project={project} user={user} row={slot.row} rows={rows || []} wide={wide} onOpen={open} /></Frame>;
 }
 
 // 통합 설계실: 처음부터 3D 화면이 보이고, 케이스에 부품을 끌어다 붙이며 겹침·틈·구멍을 확인한다

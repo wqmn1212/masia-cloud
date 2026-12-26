@@ -5,7 +5,10 @@ import { cleanAssembly } from './model.js';
 import { actorName } from '@/lib/prototypeApi';
 
 export const asmKey = (projectId) => ['proto-assemblies', projectId];
-export const useAssemblies = (projectId) => useQuery({ queryKey: asmKey(projectId), queryFn: () => base44.entities.ProtoAssembly.filter({ project_id: projectId }, '-updated_date', 50), enabled: !!projectId, refetchOnWindowFocus: false });
+/** 브라우저에 남은 사본은 예전 것일 수 있다. 열 때마다 새로 받고, 받기 전(isFetchedAfterMount 가 false)에는 화면을 만들지 않는다 */
+export const useAssemblies = (projectId) => useQuery({ queryKey: asmKey(projectId), queryFn: () => base44.entities.ProtoAssembly.filter({ project_id: projectId }, '-updated_date', 50), enabled: !!projectId, staleTime: 0, refetchOnMount: 'always', refetchOnWindowFocus: false });
+/** 다른 안을 열 때: 목록을 받은 뒤에 누가 고쳤을 수 있어 그 안만 다시 받는다 */
+export const latestAssembly = async (row) => (row?.id ? (await base44.entities.ProtoAssembly.get(row.id).catch(() => null)) || row : null);
 
 export class SaveConflict extends Error { constructor(row) { super('다른 사람이 먼저 저장했습니다'); this.row = row; } }
 
