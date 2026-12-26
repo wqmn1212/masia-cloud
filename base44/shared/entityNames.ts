@@ -104,6 +104,7 @@ export const ENTITY_NAMES: string[] = [
   'StudioWork',
   'TaskCard',
   'TaskItem',
+  'TeamPart',
   'TeamRole',
   'Tenant',
   'ToolingRun',

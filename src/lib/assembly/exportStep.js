@@ -2,6 +2,7 @@
 // 올린 STEP 은 화면 메시와 같은 범위의 솔리드를 찾아 옮긴다. 원본 파일은 읽기만 한다.
 import { buildAssembly } from '../cad/builders.js';
 import { STD_PARTS, buildStdParts } from '../cad/stdParts.js';
+import { buildPart } from '../cad/partRecipe.js';
 import { qToAxisAngle, boxSize } from './math.js';
 
 const boundsOf = (s) => { const [a, b] = s.boundingBox.bounds; return [...a, ...b]; };
@@ -16,7 +17,7 @@ export function placeShape(shape, p, q) {
 }
 
 /**
- * @param data { items: [{ id, name, color, src, p, q, bbox }], files: { [fileId]: ArrayBuffer }, designs }
+ * @param data { items: [{ id, name, color, src, p, q, bbox }], files: { [fileId]: ArrayBuffer }, designs, parts }
  * @returns { buffer, count, missing: [이름] }
  */
 export async function assemblyStep(R, data, progress = () => {}) {
@@ -44,6 +45,13 @@ export async function assemblyStep(R, data, progress = () => {}) {
       continue;
     }
     if (src.kind === 'design') { const s = designs[src.design]?.get(src.part); if (s) push(it, s.clone()); else missing.push(it.name); continue; }
+    if (src.kind === 'part') {
+      const s = data.parts?.[`${src.part}@${src.rev}`];
+      if (!s) { missing.push(it.name); continue; }
+      const { body, pins } = buildPart(R, s.recipe);
+      push(it, pins.length ? R.makeCompound([body, ...pins]) : body);
+      continue;
+    }
     if (src.kind !== 'step') continue;
     const pool = solids[src.file];
     if (!pool || !it.bbox) { missing.push(it.name); continue; }

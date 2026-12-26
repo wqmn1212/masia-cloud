@@ -122,7 +122,7 @@ export function createFit() {
   };
   /**
    * 쌍을 하나씩 보며 진행을 알리는 검사 (워커가 틈틈이 다른 요청을 받을 수 있게)
-   * @param list [{ id, key, p, q, axis?, nut?, base? }]  base: 원본 자리 그대로인 부품 묶음 이름. 같은 묶음끼리는 withBase 일 때만 본다
+   * @param list [{ id, key, p, q, axis?, nut?, base?, host? }]  base: 원본 자리 그대로인 부품 묶음 이름. 같은 묶음끼리는 withBase 일 때만 본다
    * @param opt  { moving?: Set, withBase?, gaps? }
    */
   function* walk(list, { moving, withBase = false, gaps = true } = {}) {
@@ -137,7 +137,9 @@ export function createFit() {
       const both = !!A.base && A.base === B.base;
       if (both && !withBase) continue;
       if (!near(A.box, B.box, gaps && !both ? GAP_LIMIT : TOL)) continue;
-      todo.push([A, B, both]);
+      // 핀이 있는 부품과 그 부품이 꽂힌 기판: 핀을 뺀 본체(열쇠#b)로 잰다
+      const bare = (X, Y) => (X.host === Y.id && shapes.has(`${X.key}#b`) ? { ...X, key: `${X.key}#b` } : X);
+      todo.push([bare(A, B), bare(B, A), both]);
     }
     for (const [A, B, both] of todo) {
       const r = pair(A, B, gaps && !both ? GAP_LIMIT : 0);

@@ -9,6 +9,7 @@ import { skipPcbPair } from './pcbParts.js';
 import { MATERIALS, stepName, DRAWING_VIEWS } from './catalog.js';
 import { buildStdParts, STD_PARTS } from './stdParts.js';
 import { assemblyStep } from '../assembly/exportStep.js';
+import { partMesh } from './partRecipe.js';
 import { programToStep } from './programStep.js';
 
 let ready = null;
@@ -87,6 +88,14 @@ self.onmessage = async (event) => {
         shape.delete?.();
       }
       post({ id, done: true, result: out }, Object.values(out).flatMap((m) => [m.V.buffer, m.F.buffer, m.N.buffer]));
+      return;
+    }
+    if (cmd === 'partMesh') {
+      // 데이터시트에서 확인한 치수로 만든 부품 하나의 메시
+      post({ id, progress: '3D 엔진 불러오는 중' });
+      await init();
+      const m = partMesh(R, data.recipe);
+      post({ id, done: true, result: m }, [m.V.buffer, m.F.buffer, m.N.buffer]);
       return;
     }
     if (cmd === 'assemblyStep') {

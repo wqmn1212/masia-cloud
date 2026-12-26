@@ -15,6 +15,7 @@ self.onmessage = async (event) => {
       self.postMessage({ id, done: true, result: a }, [a.V.buffer, a.F.buffer, a.reg.buffer, a.bvh.nb.buffer, a.bvh.left.buffer, a.bvh.right.buffer, a.bvh.start.buffer, a.bvh.cnt.buffer, a.bvh.order.buffer]);
       return;
     }
+    if (cmd === 'add') { fit.add(d.key, d.V, d.F); self.postMessage({ id, done: true }); return; } // 핀까지 넣은 전체 (면 찾기는 본체로만 한다)
     if (cmd === 'drop') { fit.drop(d.key); self.postMessage({ id, done: true }); return; }
     if (cmd === 'near') { self.postMessage({ id, done: true, result: fit.run(d.list, { moving: new Set(d.moving), gaps: false }) }); return; }
     if (cmd === 'check') {
