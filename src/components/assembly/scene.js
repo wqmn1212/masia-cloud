@@ -515,7 +515,7 @@ export function createScene(host, props, emit) {
   function rule(e) {
     const ray = rayAt(e), hit = hitAt(ray, null);
     if (!hit) return;
-    const m = measurePick(hit, ray, solid(), perPx(hit.t) * 10, clipOf(P.section));
+    const m = measurePick(hit, ray, solid(), perPx(hit.t) * 10, clipOf(props().section));
     ruler = ruler.length === 1 ? [ruler[0], m] : [m];
     drawRuler();
     emit.measure({ picks: ruler, ...(ruler.length === 2 ? measureBetween(ruler[0], ruler[1]) : {}) });
