@@ -11,7 +11,7 @@ import { fitList, withChildren } from '@/lib/assembly/model';
 import { allOn, ampText, createRun, daysOf, glowOf, heatOf, heatRgb, lifeOf, limitOf, liveIssues, planOf, press, shellsOf, solve, spanText, step, tempOf, voltText } from '@/lib/assembly/live';
 import { circuitNote, circuitOf } from '@/lib/assembly/liveCircuit';
 import { withElec, withOut, withRun } from '@/lib/assembly/liveEdit';
-import { newOverlaps, posedItems, posesOf, turnedBy } from '@/lib/assembly/motion';
+import { ease, newOverlaps, posedItems, posesOf, turnedBy } from '@/lib/assembly/motion';
 import { boltAxis } from '@/lib/assembly/seat';
 import { mul } from '@/lib/assembly/math';
 import { actorName, errorText } from '@/lib/prototypeApi';
@@ -66,7 +66,7 @@ export default function RunRoom({ api, asm, store, boxes, around, apply, panel, 
       last = t;
       const { plan: p, asm: a, boxes: b, fast: f, heat: h, bboxOf: bb } = P.current, s = sim.current;
       step(p, s, Math.min(dt, 0.1), { fast: f, boxes: b });
-      for (const [id, to] of Object.entries(want.current)) { const now = open.current[id] || 0; if (now !== to) open.current[id] = Math.abs(to - now) < 0.03 ? to : now + Math.sign(to - now) * Math.min(dt, 0.1) * 1.6; }
+      for (const [id, to] of Object.entries(want.current)) { const now = open.current[id] || 0; if (now !== to) open.current[id] = ease(now, to, dt); }
       const glow = new Map(), near = new Set(), sink = {}, turn = {}, warm = new Map();
       for (const o of p.outs) {
         const d = s.sol.outs[o.id];

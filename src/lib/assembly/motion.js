@@ -28,7 +28,7 @@ export function makeMove(item, box, { kind = 'swing', side = kind === 'swing' ? 
 }
 
 /** 무리(ids)를 점 c 둘레로 dq 만큼 돌리고 d 만큼 옮긴다. pos: 부품 id → { p, q } */
-function shift(pos, ids, dq, c, d) { for (const id of ids) { const o = pos.get(id); if (o) pos.set(id, { p: add(add(qRot(dq, sub(o.p, c)), c), d), q: qMul(dq, o.q) }); } }
+export function shift(pos, ids, dq, c, d) { for (const id of ids) { const o = pos.get(id); if (o) pos.set(id, { p: add(add(qRot(dq, sub(o.p, c)), c), d), q: qMul(dq, o.q) }); } }
 
 /** 모터의 도는 축 (부품 안 좌표): 축이 따로 솟은 데이터시트 부품은 그 자리, 아니면 가운데 */
 export function motorAxis(item, asm, bbox) {
@@ -64,6 +64,8 @@ export function posesOf(asm, st, bboxOf) {
   }
   return new Map([...pos].filter(([id]) => hit.has(id)));
 }
+/** 여닫기를 dt 초만큼 진행한다 (0.6초쯤에 다 열린다). 끝을 지나치지 않는다 */
+export const ease = (now, to, dt) => { const by = Math.min(dt, 0.1) * 1.6; return Math.abs(to - now) <= by ? to : now + Math.sign(to - now) * by; };
 /** 여닫는 동안의 조립: 겹침 검사에 넘길 부품 목록 */
 export const posedItems = (asm, st, bboxOf) => { const pos = posesOf(asm, st, bboxOf); return asm.items.map((i) => (pos.has(i.id) ? { ...i, ...pos.get(i.id) } : i)); };
 /** 처음부터 닿아 있던 것을 빼고, 움직이면서 새로 겹친 것만 */

@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Camera, ChevronDown, Download, FileText, Files, HelpCircle, Layers, Loader2, Magnet, MousePointer2, Move3d, PanelLeft, PanelRight, PencilRuler, Power, Redo2, RefreshCw, Rotate3d, Ruler, Scissors, Undo2 } from 'lucide-react';
+import { ArrowLeft, Camera, ChevronDown, Download, FileText, Files, HelpCircle, Layers, Loader2, Magnet, MousePointer2, Move3d, PackageCheck, PanelLeft, PanelRight, PencilRuler, Power, Redo2, RefreshCw, Rotate3d, Ruler, Scissors, Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { toast } from '@/components/ui/use-toast';
@@ -35,6 +35,7 @@ const SheetRoom = lazy(() => import('@/components/assembly/SheetRoom'));
 const SketchRoom = lazy(() => import('@/components/assembly/SketchRoom'));
 const DrawingRoom = lazy(() => import('@/components/assembly/DrawingRoom'));
 const RunRoom = lazy(() => import('@/components/assembly/RunRoom'));
+const MakeRoom = lazy(() => import('@/components/assembly/MakeRoom'));
 
 const TOOLS = [['select', '고르기', MousePointer2, 'Q'], ['move', '옮기기', Move3d, 'W'], ['rotate', '돌리기', Rotate3d, 'E'], ['measure', '재기', Ruler, 'T']];
 const NO_MARKS = [], NO_SEL = new Set();
@@ -44,7 +45,7 @@ const save2 = (blob, name) => { const a = document.createElement('a'); a.href = 
 const safe = (s) => String(s || '').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 60) || 'assembly';
 
 function Help({ onClose }) {
-  const rows = [['부품 넣기', '왼쪽 부품함의 카드를 끌어 화면의 부품 위에 놓습니다. 카드를 누르기만 하면 커서를 따라다닙니다.'], ['부품 옮기기', '부품을 한 번 눌러 고른 다음 끕니다. 다른 면 위로 가면 그 면에 붙습니다. Shift 를 누르고 있으면 지금 면에서만 움직입니다.'], ['화면 돌리기', '빈 곳이나 고르지 않은 부품을 끕니다. 휠은 확대, 오른쪽 단추로 끌면 화면 이동입니다.'], ['90° 돌리기', '끄는 중이나 고른 뒤에 R'], ['조금씩 옮기기', '화살표 키 (Shift 와 함께 10배), PageUp·PageDown 은 위아래'], ['면에 그리기', '위쪽 그리기(S)를 누르고 평평한 면을 누르면 그 면을 정면으로 봅니다. 선·사각형·원을 그리고 치수를 넣은 다음 두께를 정하면 살이 붙거나 파입니다. 올린 STEP 원본은 바뀌지 않습니다.'], ['작동 보기', '위쪽 작동을 누르면 제품을 켜 볼 수 있습니다. 화면의 버튼을 누르거나 숫자 키를 누르면 LED 가 켜지고 모터가 돕니다. 배터리 시간과 온도는 어림 계산입니다.'], ['도면 만들기', '내보내기에서 도면 만들기를 누르면 조립 전체나 부품 하나를 앞·위·옆에서 본 도면으로 만들어 PDF 와 DXF 로 내려받습니다.'], ['되돌리기', 'Ctrl+Z, 다시 하기 Ctrl+Y'], ['복사·빼기', 'Ctrl+D, Delete'], ['크게 보기', '부품을 고르고 F, 숨기기 H']];
+  const rows = [['부품 넣기', '왼쪽 부품함의 카드를 끌어 화면의 부품 위에 놓습니다. 카드를 누르기만 하면 커서를 따라다닙니다.'], ['부품 옮기기', '부품을 한 번 눌러 고른 다음 끕니다. 다른 면 위로 가면 그 면에 붙습니다. Shift 를 누르고 있으면 지금 면에서만 움직입니다.'], ['화면 돌리기', '빈 곳이나 고르지 않은 부품을 끕니다. 휠은 확대, 오른쪽 단추로 끌면 화면 이동입니다.'], ['90° 돌리기', '끄는 중이나 고른 뒤에 R'], ['조금씩 옮기기', '화살표 키 (Shift 와 함께 10배), PageUp·PageDown 은 위아래'], ['면에 그리기', '위쪽 그리기(S)를 누르고 평평한 면을 누르면 그 면을 정면으로 봅니다. 선·사각형·원을 그리고 치수를 넣은 다음 두께를 정하면 살이 붙거나 파입니다. 올린 STEP 원본은 바뀌지 않습니다.'], ['작동 보기', '위쪽 작동을 누르면 제품을 켜 볼 수 있습니다. 화면의 버튼을 누르거나 숫자 키를 누르면 LED 가 켜지고 모터가 돕니다. 배터리 시간과 온도는 어림 계산입니다.'], ['도면 만들기', '내보내기에서 도면 만들기를 누르면 조립 전체나 부품 하나를 앞·위·옆에서 본 도면으로 만들어 PDF 와 DXF 로 내려받습니다.'], ['마무리', '조립이 끝나면 위쪽 마무리를 누릅니다. 금형 검사, 부품표와 견적 초안, 고객에게 보낼 3D 링크, 공장에 보낼 묶음을 차례로 만듭니다. 고객 링크와 공장 묶음에는 단가가 들어가지 않습니다.'], ['되돌리기', 'Ctrl+Z, 다시 하기 Ctrl+Y'], ['복사·빼기', 'Ctrl+D, Delete'], ['크게 보기', '부품을 고르고 F, 숨기기 H']];
   return (
     <div className="absolute right-3 top-14 z-20 w-80 rounded-xl border bg-card p-4 shadow-lg" data-studio-panel="">
       <div className="flex items-center justify-between"><h2 className="text-label font-semibold">사용 방법</h2><Button size="sm" variant="ghost" onClick={onClose}>닫기</Button></div>
@@ -66,6 +67,7 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
   const [busy, setBusy] = useState(''), [saving, setSaving] = useState('idle'), [conflict, setConflict] = useState(null), [savedAt, setSavedAt] = useState(first?.updated_date || null);
   const [result, setResult] = useState(null), [checking, setChecking] = useState(false), [withBase, setWithBase] = useState(false), [picked, setPicked] = useState(null);
   const [draw, setDraw] = useState(null), [drawPhase, setDrawPhase] = useState('draw'), [panel, setPanel] = useState(null); // draw: 그리는 중 { host, p, q, pl, feat, phase, canHost }
+  const [make, setMake] = useState(false); // 마무리: 금형 검사, 부품표와 견적, 고객 보기, 공장 전달
   const [print, setPrint] = useState(null); // 도면 만들기: 'all' 이나 부품 id
   const [run, setRun] = useState(false), [runView, setRunView] = useState({ press: NO_SEL, ghosts: [] }), runOn = useRef({ press: null, pick: null }); // 작동 보기: 켜 보는 동안에는 자리를 옮기지 않는다
   const sketchOn = useRef({ event: null, view: null });
@@ -321,7 +323,7 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
   // ── 단축키
   const keys = useRef(null);
   keys.current = (e) => {
-    if (draw || print) return; // 그리는 동안에는 그리기 화면이, 도면을 만들 때는 도면 화면이 키를 받는다
+    if (draw || print || make) return; // 그리는 동안에는 그리기 화면이, 도면을 만들 때는 도면 화면이 키를 받는다
     const held = api.current?.busy();
     if (!held && (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName) || e.target?.isContentEditable || document.querySelector('[role="dialog"]'))) return;
     const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey, s = api.current;
@@ -399,9 +401,10 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
               </DropdownMenuContent>
             </DropdownMenu>
           )}
+          {editable && <Button size="sm" disabled={!total || !ready || !!busy || !!draw} title="금형 검사, 부품표와 견적, 고객 보기, 공장 전달" onClick={() => { api.current?.cancel(); if (run) toggleRun(); setTool('select'); setMake(true); }}><PackageCheck className="h-4 w-4" />마무리</Button>}
           {editable && (
             <DropdownMenu>
-              <DropdownMenuTrigger asChild><Button size="sm" disabled={!total || !!busy || !!draw}><Download className="h-4 w-4" />내보내기</Button></DropdownMenuTrigger>
+              <DropdownMenuTrigger asChild><Button size="sm" variant="outline" disabled={!total || !!busy || !!draw}><Download className="h-4 w-4" />내보내기</Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuItem onClick={() => exportStep(false)}>STEP 으로 내려받기</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => exportStep(true)}>STEP 을 시제품 자료함에 저장</DropdownMenuItem>
@@ -528,6 +531,7 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
           </aside>
         )}
       </div>
+      {make && store && <Suspense fallback={null}><MakeRoom asm={asm} store={store} version={version} title={title} project={project} user={user} apply={apply} quiet={quiet} issues={issues} checking={checking || loading} lost={lost} boxes={boxes} solidData={solidData} keepFile={keepFile} onDraw={() => { setMake(false); setTool('select'); setPrint('all'); }} onClose={() => setMake(false)} /></Suspense>}
       {print && store && <Suspense fallback={null}><DrawingRoom asm={asm} store={store} title={title} first={print} data={solidData} onSheet={(k, v) => apply((a) => ({ ...a, sheets: { ...a.sheets, [k]: v } }), `sheet${k}`)} onKeep={(f) => keepFile(f, 'DRAWING', '통합 설계실 도면')} onClose={() => setPrint(null)} /></Suspense>}
       {maker && <Suspense fallback={null}><SheetRoom key={maker.row?.id || maker.file?.id} project={project} user={user} file={maker.file} row={maker.row} onClose={() => setMaker(null)} onSaved={madePart} onHidden={(r) => { setMaker(null); qc.setQueryData(partsKey(project.tenant_id), (old = []) => old.map((x) => (x.id === r.id ? { ...x, archived: true } : x))); toast({ title: `${r.name} 을 부품함에서 숨겼습니다`, description: '조립에 넣은 것은 그대로 있습니다.' }); }} /></Suspense>}
     </div>

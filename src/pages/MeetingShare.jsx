@@ -1,13 +1,32 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Check, Circle, Loader2, Lock, CheckCircle2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
+const ClientView = lazy(() => import('@/components/assembly/ClientView'));
+
 const call = async (body) => {
   try { return (await base44.functions.invoke('protoShare', body)).data; }
   catch (e) { return e?.response?.data || { error: e?.message || '열지 못했습니다' }; }
 };
+
+// 제품 3D 보기 링크: 10분짜리 주소로 보기용 파일을 받아 그린다
+function ProductView({ share }) {
+  const [bytes, setBytes] = useState(null), [error, setError] = useState('');
+  useEffect(() => { fetch(share.view_url).then((r) => { if (!r.ok) throw new Error(); return r.arrayBuffer(); }).then((b) => setBytes(new Uint8Array(b))).catch(() => setError('3D 파일을 받지 못했습니다. 화면을 새로 고친 뒤 다시 열어 주세요.')); }, [share]);
+  const wait = <p role="status" className="flex flex-1 items-center justify-center gap-2 text-body text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" />3D 여는 중</p>;
+  return (
+    <div className="flex h-[100dvh] flex-col bg-background">
+      <header className="shrink-0 border-b bg-card px-4 py-3">
+        <h1 className="truncate text-title font-semibold">{share.title}</h1>
+        <p className="text-caption text-muted-foreground">{share.date} 기준 · {String(share.expires_at).slice(0, 10)} 까지 열립니다</p>
+      </header>
+      {error ? <p role="alert" className="flex flex-1 items-center justify-center p-6 text-center text-body text-destructive">{error}</p> : bytes ? <Suspense fallback={wait}><ClientView bytes={bytes} className="flex-1" /></Suspense> : wait}
+      <p className="shrink-0 border-t bg-card px-4 py-2 text-center text-micro text-muted-foreground">개발 중인 모습이라 실제 제품과 색, 밝기, 모양이 다를 수 있습니다.</p>
+    </div>
+  );
+}
 
 // 고객용 개발 미팅 화면 (/m/<토큰>): 계정 없이 링크 + PIN 으로 연다. 진행 단계·요약·결정 사항·할 일을 보고 결정 사항에 확인을 남긴다.
 export default function MeetingShare() {
@@ -17,12 +36,12 @@ export default function MeetingShare() {
   const [share, setShare] = useState(null);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(-1);
-  useEffect(() => { call({ action: 'open', token }).then((r) => setState(r.needs_pin ? { pin: true } : { error: r.error || '링크를 찾을 수 없습니다' })); }, [token]);
+  useEffect(() => { call({ action: 'open', token }).then((r) => setState(r.needs_pin ? { pin: true, view: r.kind === 'view3d' } : { error: r.error || '링크를 찾을 수 없습니다' })); }, [token]);
   const open = async (e) => {
     e?.preventDefault();
-    setState({ pin: true, loading: true });
+    setState((s) => ({ pin: true, view: s.view, loading: true }));
     const r = await call({ action: 'open', token, pin });
-    if (r.ok) { setShare(r.share); setState({}); } else setState({ pin: true, error: r.error });
+    if (r.ok) { setShare(r.share); setState({}); } else setState((s) => ({ pin: true, view: s.view, error: r.error }));
   };
   const confirm = async (index) => {
     setBusy(index);
@@ -35,7 +54,7 @@ export default function MeetingShare() {
     return (
       <div className="min-h-screen bg-background px-4 py-16">
         <div className="mx-auto max-w-sm space-y-4 rounded-xl border bg-card p-6">
-          <p className="flex items-center gap-2 text-title font-semibold"><Lock className="w-5 h-5 text-primary" />개발 미팅 내용</p>
+          <p className="flex items-center gap-2 text-title font-semibold"><Lock className="w-5 h-5 text-primary" />{state.view ? '제품 3D 보기' : '개발 미팅 내용'}</p>
           {state.loading && !state.pin ? <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /> : state.pin ? (
             <form onSubmit={open} className="space-y-3">
               <label className="block space-y-1 text-label">받으신 PIN 6자리<Input aria-label="PIN" inputMode="numeric" autoFocus maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} className="text-center font-mono text-xl tracking-[0.4em]" /></label>
@@ -47,6 +66,7 @@ export default function MeetingShare() {
       </div>
     );
   }
+  if (share.kind === 'view3d') return <ProductView share={share} />;
   const done = new Map((share.confirmations || []).map((c) => [c.index, c]));
   return (
     <div className="min-h-screen bg-background px-4 py-8">

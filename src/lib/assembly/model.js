@@ -11,6 +11,7 @@ import { cleanFeats, featsKey } from '../sketch/feature.js';
 import { cleanSnapshot } from './partData.js';
 import { cleanRun } from './live.js';
 import { cleanSheets } from './sheet.js';
+import { cleanMake } from './make.js';
 import { QI, add, qMul, qNorm, qRot, sub, qInv } from './math.js';
 
 export const MAX_ITEMS = 600;
@@ -87,6 +88,8 @@ export function cleanAssembly(raw) {
   if (raw?.sheets) out.sheets = cleanSheets(raw.sheets, new Set(out.items.map((i) => i.id)));
   const run = cleanRun(raw?.run, new Set(out.items.map((i) => i.id)));
   if (run) out.run = run;
+  const make = cleanMake(raw?.make, out.items);
+  if (make) out.make = make;
   return out;
 }
 
