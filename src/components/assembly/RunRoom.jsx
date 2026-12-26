@@ -171,7 +171,7 @@ export default function RunRoom({ api, asm, store, boxes, around, apply, panel, 
       </Row>
       </> : (
         <Row title="켜 볼 부품이 아직 없습니다">
-          <ol className="list-decimal space-y-1 pl-4 text-caption text-muted-foreground"><li>그만 보기를 누르고 부품함에서 LED, 모터, 배터리, 스위치를 끌어다 놓습니다.</li><li>올린 STEP 에 이미 들어 있으면, 그 부품을 누르고 무엇을 하는 부품인지 고릅니다.</li><li>여기로 돌아와 버튼을 누르면 켜집니다.</li></ol>
+          <ol className="list-decimal space-y-1 pl-4 text-caption text-muted-foreground"><li>{wide ? '그만 보기를 누르고 부품함에서 LED, 모터, 배터리, 스위치를 끌어다 놓습니다.' : '그만 보기를 누르고 부품 넣기에서 LED, 모터, 배터리, 스위치를 고릅니다.'}</li><li>{wide ? '올린 STEP 에 이미 들어 있으면, 그 부품을 누르고 무엇을 하는 부품인지 고릅니다.' : '올린 STEP 에 이미 들어 있으면, 컴퓨터에서 그 부품이 무엇을 하는지 먼저 고릅니다.'}</li><li>여기로 돌아와 버튼을 누르면 켜집니다.</li></ol>
           {plan.srcs.length > 0 && <p className="text-caption">전원 {plan.srcs.map((x) => x.name).join(', ')}{plan.sws.length ? ` · 버튼 ${plan.sws.length}개` : ''}는 준비되어 있습니다.</p>}
         </Row>
       )}

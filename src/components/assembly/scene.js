@@ -369,6 +369,26 @@ export function createScene(host, props, emit) {
     return true;
   }
 
+  // ── 끌지 않고 놓기 (휴대폰)
+  /** 화면 가운데에 보이는 곳의 맨 위에 놓을 자리. 나사·인서트는 가까운 구멍이 있으면 그 구멍에 */
+  function middle(item) {
+    const P = props(), rec = recOf(item), r = el.getBoundingClientRect(), clip = clipOf(P.section), targets = solid(), seat = seatOf(item.src);
+    if (!rec?.pick) return null;
+    const seen = pickRay(targets, rayAt({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }), { clip }), c = seen?.point || orbit.target.toArray();
+    const ray = { o: [c[0], c[1], (box ? Math.max(box[5], c[2]) : c[2]) + 200], d: [0, 0, -1] }, got = pickRay(targets, ray, { clip }) || floorHit(ray, floorZ);
+    const hit = { ...got, n: [0, 0, 1], face: got.face && got.n[2] > 0.99 ? got.face : null }, part = { id: null, shape: rec.pick, seat };
+    const hole = seat.into ? placeOn(hit, part, { targets, ray, clip, tol: 5, step: P.step }) : null;
+    return hole?.hole ? hole : placeOn(hit, { ...part, seat: { ...seat, into: false } }, { targets, step: P.step, magnet: false });
+  }
+  /** 고른 나사·인서트를 바로 아래(붙은 면 쪽)에서 가장 가까운 구멍에 맞춘 자리. 가까이에 구멍이 없으면 null */
+  function socket(id) {
+    const P = props(), item = P.items.find((i) => i.id === id), rec = item && recOf(item), seat = item && seatOf(item.src);
+    if (!rec?.pick || !seat.into) return null;
+    const n = item.on || [0, 0, 1], ray = { o: add(item.p, mul(n, 200)), d: mul(n, -1) }, targets = solid(withChildren(P.items, id)), hit = pickRay(targets, ray) || farHit(ray);
+    const got = placeOn(hit, { id, shape: rec.pick, seat, ...(item.on ? { q: item.q, on: item.on } : {}) }, { targets, ray, tol: 8, step: P.step });
+    return got?.hole ? got : null;
+  }
+
   // ── 손잡이(옮기기·돌리기)
   function attach() {
     const P = props(), id = P.selectedId, it = P.items.find((i) => i.id === id), on = P.editable && it && !P.sketch && !P.locks.has(id) && !drag && !P.explode && (P.tool === 'move' || P.tool === 'rotate');
@@ -410,7 +430,7 @@ export function createScene(host, props, emit) {
     if (drag) { dragTo(e); return; }
     if (props().sketch) { emit.sketch('move', e, e.target === el); return; }
     if (down) {
-      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) < 4) return;
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) < (e.pointerType === 'touch' ? 10 : 4)) return; // 손가락은 누르는 동안에도 조금 흔들린다
       const can = down.can; down.moved = true;
       if (can && startMove(props().selectedId, e)) { down = null; dragTo(e); }
       return;
@@ -573,6 +593,11 @@ export function createScene(host, props, emit) {
       const best = axes.map((a) => [a, dot(a, want)]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
       return best[0].map((v) => v * Math.sign(best[1]));
     },
+    /** 카메라의 오른쪽·위쪽 (휴대폰 조이스틱이 옮길 축을 고를 때) */
+    axes: () => ({ right: new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).toArray(), up: new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).toArray() }),
+    /** 휴대폰: 겹친 부품을 빨갛게 칠한다 */
+    warn: (ids) => { if (drag || turn || (ids.length === alert.size && ids.every((i) => alert.has(i)))) return; alert = new Set(ids); place(); },
+    middle, socket,
     capture: () => { if (live) faceGlow(true); renderer.render(scene, camera); const c = document.createElement('canvas'); c.width = el.width; c.height = el.height; const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(el, 0, 0); return c.toDataURL('image/png'); },
     /** 세계 좌표 → 화면 좌표 (시험과 안내선용) */
     project: (p) => { const v = V3(p).project(camera), r = el.getBoundingClientRect(); return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height]; },
