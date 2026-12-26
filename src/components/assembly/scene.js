@@ -1,10 +1,10 @@
 // 통합 설계실 3D 장면 (React 밖에서 도는 three.js 부분). 좌표는 CAD 와 같다: mm, Z 위, 앞 = −Y.
-// 부품 그리기 · 고르기 · 끌어다 붙이기 · 손잡이로 옮기고 돌리기 · 단면(자른 면 채우기) · 분해 · 재기 · 면 고르기와 그림 평면
+// 부품 그리기 · 고르기 · 끌어다 붙이기 · 손잡이로 옮기고 돌리기 · 단면(자른 면 채우기) · 분해 · 재기 · 면 고르기와 그림 평면 · 작동(불빛, 회전, 온도 색)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { itemColor, moveItem, shapeKey, withChildren } from '@/lib/assembly/model';
-import { boxCenter, boxOf, boxOk, boxSize, boxUnion, dot, qMul, qRot, add, sub } from '@/lib/assembly/math';
+import { boxCenter, boxOf, boxOk, boxSize, boxUnion, dot, mul, qMul, qRot, add, sub } from '@/lib/assembly/math';
 import { explodeOffsets } from '@/lib/assembly/explode';
 import { farHit, floorHit, measureBetween, measurePick, pickRay, placeOn, planeHit, steadyHit } from '@/lib/assembly/snap';
 import { seatOf } from '@/lib/assembly/seat';
@@ -33,7 +33,7 @@ export function createScene(host, props, emit) {
   orbit.enableDamping = true; orbit.dampingFactor = 0.12;
   const root = new THREE.Group(), caps = new THREE.Group(), guides = new THREE.Group(), marks = new THREE.Group(), rulers = new THREE.Group();
   scene.add(root, caps, marks, rulers, guides);
-  const spot = new THREE.Group(), ghost = new THREE.Group(); scene.add(spot, ghost); // 고를 면 표시, 두께 미리 보기
+  const spot = new THREE.Group(), ghost = new THREE.Group(), glow = new THREE.Group(); scene.add(spot, ghost, glow); // 고를 면 표시, 두께 미리 보기, 켜진 LED 의 빛
   const proxy = new THREE.Object3D(); scene.add(proxy);
   const tc = new TransformControls(camera, el);
   tc.setSize(0.8);
@@ -45,7 +45,7 @@ export function createScene(host, props, emit) {
   const nodes = new Map(); // 부품 id → { mesh, line, mat, key, stencil }
   let view = []; // 지금 그리는 부품 (미리 보기 포함)
   let first = null; // 처음 자동으로 맞춘 카메라 자리. 아직 손대지 않았으면 창 크기가 바뀔 때 다시 맞춘다
-  let box = null, floorZ = 0, fitted = false, hover = null, alert = new Set(), temp = null, drag = null, turn = null, ruler = [];
+  let box = null, floorZ = 0, fitted = false, hover = null, alert = new Set(), temp = null, drag = null, turn = null, ruler = [], live = null, held = null; // live: 작동 중 보이는 자리와 색 { pose, glow, heat, near }, held: 누르고 있는 버튼
   const plane = new THREE.Plane();
   const lineMat = new THREE.LineBasicMaterial({ color: 0x1c2430, transparent: true, opacity: 0.38 });
   const back = new THREE.MeshBasicMaterial({ depthWrite: false, depthTest: false, colorWrite: false, side: THREE.BackSide, stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilFail: THREE.IncrementWrapStencilOp, stencilZFail: THREE.IncrementWrapStencilOp, stencilZPass: THREE.IncrementWrapStencilOp });
@@ -94,11 +94,13 @@ export function createScene(host, props, emit) {
   };
   const center0 = () => boxCenter(box);
 
+  const poseOf = (it) => live?.pose?.get(it.id) || it;
   function pose(it, extra) {
     const n = nodes.get(it.id);
     if (!n) return;
-    n.mesh.position.set(it.p[0], it.p[1], it.p[2]);
-    n.mesh.quaternion.set(it.q[0], it.q[1], it.q[2], it.q[3]);
+    const { p, q } = poseOf(it);
+    n.mesh.position.set(p[0], p[1], p[2]);
+    n.mesh.quaternion.set(q[0], q[1], q[2], q[3]);
     if (extra) n.mesh.position.add(extra);
   }
   function paint(it) {
@@ -112,6 +114,55 @@ export function createScene(host, props, emit) {
     n.mat.emissive.setHex(alert.has(it.id) ? RED : picked || hover === it.id || it.id === temp?.id ? BLUE : 0);
     n.mat.emissiveIntensity = alert.has(it.id) ? 0.55 : picked ? 0.38 : it.id === temp?.id ? 0.25 : hover === it.id ? 0.12 : 0;
     n.mesh.renderOrder = ghost || glass ? 5 : 0;
+    const lamp = live?.glow?.get(it.id), warm = live?.heat?.get(it.id);
+    if (warm) n.mat.color.set(warm);
+    if (lamp && !picked) { n.mat.emissive.setRGB(...lamp.rgb.map((v) => v / 255), THREE.SRGBColorSpace); n.mat.emissiveIntensity = 0.25 + 1.1 * Math.min(1, lamp.k); } else if (live?.near?.has(it.id) && !picked) { n.mat.emissive.setHex(BLUE); n.mat.emissiveIntensity = 0.45; }
+  }
+
+  // ── 작동: 켜진 LED 는 스스로 빛나고, 둘레에 번진 빛과 가까운 부품을 비추는 조명을 단다
+  const halo = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,0.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const lamps = Array.from({ length: 3 }, () => new THREE.PointLight(0xffffff, 0, 0, 1));
+  function lightUp() {
+    for (const o of glow.children) if (o.isSprite) o.material.dispose();
+    glow.clear();
+    glowEye = '';
+    if (!live) return;
+    const list = [...(live.glow || [])].map(([id, l]) => ({ it: view.find((i) => i.id === id), l })).filter((x) => x.it && x.l.k > 0.01 && nodes.get(x.it.id)?.mesh.visible), size = box ? Math.hypot(...boxSize(box)) : 100;
+    for (const { it, l } of list.slice(0, 200)) {
+      const b = boxOf(recOf(it).bbox, poseOf(it).p, poseOf(it).q), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, color: new THREE.Color().setRGB(...l.rgb.map((v) => v / 255), THREE.SRGBColorSpace), transparent: true, opacity: 0.35 + 0.5 * Math.min(1, l.k), depthWrite: false, depthTest: false })), d = Math.hypot(...boxSize(b));
+      s.scale.setScalar(Math.max(d * 3.2, size * 0.05) * (0.6 + 0.4 * Math.min(1.5, l.k))); s.renderOrder = 550; s.userData = { id: it.id, c: boxCenter(b), d: d / 2 }; s.position.set(...s.userData.c);
+      glow.add(s);
+    }
+    lamps.forEach((p, k) => { // 많아도 조명은 셋만 단다: 가까운 것끼리 묶어 가운데에 놓는다
+      const mine = list.filter((_, i) => i % lamps.length === k);
+      p.intensity = 0; glow.add(p);
+      if (!mine.length) return;
+      const c = mine.map((x) => boxCenter(boxOf(recOf(x.it).bbox, poseOf(x.it).p, poseOf(x.it).q))).reduce((a, v) => add(a, v), [0, 0, 0]).map((v) => v / mine.length);
+      p.position.set(c[0], c[1], c[2] + size * 0.04); p.color.setRGB(...mine[0].l.rgb.map((v) => v / 255), THREE.SRGBColorSpace); p.distance = size * 0.9; p.intensity = size * 0.35 * Math.min(1.2, mine.reduce((a, x) => a + x.l.k, 0) / Math.sqrt(mine.length));
+    });
+  }
+  /** 번진 빛은 앞에 다른 부품이 없을 때만 보인다. 보는 방향이 바뀌면 한 번에 열여섯 개씩 다시 살핀다 */
+  let glowEye = '', glowLeft = 0;
+  function faceGlow(all = false) {
+    const list = glow.children.filter((o) => o.isSprite), eye = camera.position.toArray(), key = eye.map((v) => v.toFixed(2)).join();
+    if (key !== glowEye) { glowEye = key; glowLeft = list.length; }
+    if (!glowLeft || !list.length) return;
+    const near = solid(), clip = clipOf(props().section);
+    for (let n = all ? glowLeft : Math.min(16, glowLeft); n > 0; n--) {
+      const o = list[--glowLeft], to = o && sub(o.userData.c, eye), far = o && Math.hypot(...to);
+      if (!o) continue;
+      const hit = pickRay(near.filter((i) => i.id !== o.userData.id), { o: eye, d: mul(to, 1 / far) }, { clip });
+      o.visible = !hit || hit.t > far - o.userData.d;
+    }
+    if (glowLeft) redraw();
+  }
+  /** 작동 중 보이는 자리·색을 바꾼다. null 이면 원래 조립으로 */
+  function setLive(next) {
+    const was = live, ids = new Set([...(was?.pose?.keys() || []), ...(was?.glow?.keys() || []), ...(was?.heat?.keys() || []), ...(was?.near || []), ...(next?.pose?.keys() || []), ...(next?.glow?.keys() || []), ...(next?.heat?.keys() || []), ...(next?.near || [])]);
+    live = next;
+    if (!next || !was) { lightUp(); place(); return; }
+    for (const it of view) if (ids.has(it.id)) { if (!props().explode) pose(it); paint(it); }
+    lightUp(); redraw();
   }
 
   /** 부품 목록 → 장면 */
@@ -216,15 +267,16 @@ export function createScene(host, props, emit) {
     return { o: camera.position.toArray(), d: v.toArray() };
   }
   const perPx = (t) => (2 * Math.min(t, camera.far) * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, el.clientHeight);
+  const at = (i) => { const { p, q } = poseOf(i); return { p, q }; };
   const solid = (skip) => {
     const P = props();
-    return view.filter((i) => !P.hidden.has(i.id) && !P.ghosts.has(i.id) && !skip?.has(i.id)).map((i) => ({ id: i.id, p: i.p, q: i.q, shape: recOf(i)?.pick })).filter((i) => i.shape);
+    return view.filter((i) => !P.hidden.has(i.id) && !P.ghosts.has(i.id) && !skip?.has(i.id)).map((i) => ({ id: i.id, ...at(i), shape: recOf(i)?.pick })).filter((i) => i.shape);
   };
   const hitAt = (ray, skip) => {
     const P = props(), clip = clipOf(P.section), a = pickRay(solid(skip), ray, { clip });
     if (a) return a;
     // 비친 부품은 뒤에 아무것도 없을 때만 고른다
-    return pickRay(view.filter((i) => P.ghosts.has(i.id) && !P.hidden.has(i.id) && !skip?.has(i.id)).map((i) => ({ id: i.id, p: i.p, q: i.q, shape: recOf(i)?.pick })).filter((i) => i.shape), ray, { clip });
+    return pickRay(view.filter((i) => P.ghosts.has(i.id) && !P.hidden.has(i.id) && !skip?.has(i.id)).map((i) => ({ id: i.id, ...at(i), shape: recOf(i)?.pick })).filter((i) => i.shape), ray, { clip });
   };
 
   // ── 끌어다 붙이기
@@ -350,6 +402,7 @@ export function createScene(host, props, emit) {
     if (props().sketch) { if (e.button === 0) emit.sketch('down', e); return; }
     if (e.button !== 0 || tc.axis) { down = null; return; }
     const hit = hitAt(rayAt(e), null), P = props();
+    if (hit && P.live?.has(hit.id)) { held = hit.id; orbit.enabled = false; emit.press(held, true); return; } // 작동 중: 버튼은 누르는 동안 눌려 있다
     down = { x: e.clientX, y: e.clientY, hit, can: P.editable && !P.explode && ['select', 'move'].includes(P.tool) && hit && P.selection?.has(hit.id) && !P.locks.has(P.selectedId) && recOf(P.items.find((i) => i.id === P.selectedId) || hit.item) };
     if (down.can) orbit.enabled = false;
   };
@@ -367,9 +420,10 @@ export function createScene(host, props, emit) {
     if (props().tool === 'face') { showFace(faceAt(e)); return; }
     const h = hitAt(rayAt(e), null)?.id || null, P = props();
     if (h !== hover) { hover = h; for (const it of view) paint(it); redraw(); }
-    el.style.cursor = P.tool === 'measure' ? 'crosshair' : P.editable && h && P.selection?.has(h) && !P.locks.has(P.selectedId) ? 'grab' : h ? 'pointer' : '';
+    el.style.cursor = P.tool === 'measure' ? 'crosshair' : P.live?.has(h) ? 'pointer' : P.editable && h && P.selection?.has(h) && !P.locks.has(P.selectedId) ? 'grab' : h ? 'pointer' : '';
   };
   const onUp = (e) => {
+    if (held) { const id = held; held = null; orbit.enabled = true; emit.press(id, false); return; }
     if (drag) {
       if (drag.sticky) return;
       // 부품 카드를 끌지 않고 누르기만 했으면 따라다니게 바꾼다
@@ -496,11 +550,11 @@ export function createScene(host, props, emit) {
     if (turned && first && box) { const same = camera.position.distanceTo(first) < 0.01; first = null; if (same) { look('iso'); first = camera.position.clone(); } }
   }
   const ro = new ResizeObserver(resize); ro.observe(host); resize(); layoutFloor();
-  const loop = () => { if (orbit.update()) dirty = true; if (dirty) { dirty = false; renderer.render(scene, camera); if (props().sketch) emit.view(); } raf = requestAnimationFrame(loop); };
+  const loop = () => { if (orbit.update()) dirty = true; if (dirty) { dirty = false; if (live) faceGlow(); renderer.render(scene, camera); if (props().sketch) emit.view(); } raf = requestAnimationFrame(loop); };
   loop();
 
   return {
-    sync, place: () => place(view), look, setMarks, redraw,
+    sync, place: () => place(view), look, setMarks, redraw, setLive,
     begin, cancel: () => { if (!drag) return false; endDrag(false); return true; }, busy: () => !!drag,
     /** 끄는 중에 90° 돌리기 */
     spin: (k = 1) => { if (!drag) return false; drag.turns = (drag.turns + k + 4) % 4; dragTo({ clientX: drag.x, clientY: drag.y, target: el }); return true; },
@@ -516,7 +570,7 @@ export function createScene(host, props, emit) {
       const best = axes.map((a) => [a, dot(a, want)]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
       return best[0].map((v) => v * Math.sign(best[1]));
     },
-    capture: () => { renderer.render(scene, camera); const c = document.createElement('canvas'); c.width = el.width; c.height = el.height; const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(el, 0, 0); return c.toDataURL('image/png'); },
+    capture: () => { if (live) faceGlow(true); renderer.render(scene, camera); const c = document.createElement('canvas'); c.width = el.width; c.height = el.height; const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(el, 0, 0); return c.toDataURL('image/png'); },
     /** 세계 좌표 → 화면 좌표 (시험과 안내선용) */
     project: (p) => { const v = V3(p).project(camera), r = el.getBoundingClientRect(); return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height]; },
     boxCenter: () => (boxOk(box) ? center0() : null),
@@ -538,7 +592,7 @@ export function createScene(host, props, emit) {
       tc.detach(); tc.dispose(); orbit.dispose();
       for (const id of [...nodes.keys()]) removeNode(id);
       for (const g of geos.values()) { g.geo.dispose(); g.edge?.dispose(); }
-      clear(guides); clear(marks); clear(rulers); clear(spot); clear(ghost); capGeo.dispose(); hatch.dispose(); back.dispose(); front.dispose(); lineMat.dispose();
+      live = null; lightUp(); halo.dispose(); clear(guides); clear(marks); clear(rulers); clear(spot); clear(ghost); capGeo.dispose(); hatch.dispose(); back.dispose(); front.dispose(); lineMat.dispose();
       renderer.dispose(); el.remove();
     },
   };

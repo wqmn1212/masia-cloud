@@ -1,7 +1,7 @@
 // 회로 시뮬레이터 계산 엔진: 수정 절점 해석(MNA) + 뉴턴 반복 + 사다리꼴 적분
 // 브라우저에서 바로 돌고, 같은 코드를 검산 스크립트(node)에서도 쓴다.
 import { buildTopology, wireCurrents } from './topology.js';
-import { LED_COLORS, terminals } from './parts.js';
+import { ledVf, terminals } from './parts.js';
 
 const K_Q = 8.617333e-5; // 볼츠만 상수 / 전하 (V/K)
 export const vtAt = (tempC) => K_Q * (tempC + 273.15);
@@ -94,7 +94,7 @@ function mosModel(vgs, vds, vth, kp, lambda) {
   const r = mosCore(vgs - vds, -vds, vth, kp, lambda);
   return { id: -r.id, gm: -r.gm, gds: r.gm + r.gds, region: r.region };
 }
-const ledIs = (vf) => 0.02 / (Math.exp(vf / (2 * VT)) - 1); // 27 °C 기준 값
+const ledIs = (vf, at = 0.02) => at / (Math.exp(vf / (2 * VT)) - 1); // 27 °C 기준 값
 
 export class Simulator {
   /**
@@ -133,7 +133,7 @@ export class Simulator {
     const q = el.part.props || {};
     if (el.type === 'led') {
       const n = 2;
-      return { is: this.isT(ledIs(LED_COLORS[q.color]?.vf ?? 2), n), nvt: n * this.vt, rs: Math.max(Number(q.rs) || 0, 0) };
+      return { is: this.isT(ledIs(ledVf(q), Number(q.itest) || 0.02), n), nvt: n * this.vt, rs: Math.max(Number(q.rs) || 0, 0) };
     }
     const n = Number(q.n) || 1;
     return { is: this.isT(Number(q.is) || 1e-14, n), nvt: n * this.vt, rs: Math.max(Number(q.rs) || 0, 0) };

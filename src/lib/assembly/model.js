@@ -1,6 +1,6 @@
 // 공통 조립 파일: 어디서 온 부품이든(표준 부품·치수로 만든 블록·올린 STEP·기본 케이스·데이터시트로 만든 팀 부품) 한 목록에 자리와 함께 담는다.
 // 좌표는 CAD 와 같다 (mm, Z 위, 앞쪽 = −Y). 부품의 p·q 는 세계 좌표이고, 붙은 부품(parent)을 옮기면 아래 부품도 같이 옮긴다.
-// { v: 1, items: [{ id, name, src, p, q, parent, on, hidden, locked, color }], designs: { [id]: { template, params, program, std, label } }, parts: { [부품@판]: 팀 부품 사본 }, sheets?: { all | [부품 id]: 도면 설정 (sheet.js) } }
+// { v: 1, items: [{ id, name, src, p, q, parent, on, hidden, locked, color }], designs: { [id]: { template, params, program, std, label } }, parts: { [부품@판]: 팀 부품 사본 }, sheets?: { all | [부품 id]: 도면 설정 (sheet.js) }, run?: 전기값·작동 묶음·움직임 (live.js) }
 //   src: { kind: 'std', std } · { kind: 'block', shape: 'box'|'cyl'|'board', size: [x, y, z] } · { kind: 'step', file, index } · { kind: 'design', design, part } · { kind: 'part', part, rev } · { kind: 'draw' } · { kind: 'group', file? }
 //        src.feats: 면 위에 그려 더하거나 파낸 것 (src/lib/sketch/feature.js). 올린 STEP 도 원본은 그대로 두고 바꾼 내용만 여기에 담는다
 //   parts: 넣을 때의 팀 부품을 그대로 담아 둔다. 부품함에서 값을 고쳐도 이미 만든 조립은 저절로 바뀌지 않는다
@@ -9,6 +9,7 @@
 import { STD_PARTS } from '../cad/stdParts.js';
 import { cleanFeats, featsKey } from '../sketch/feature.js';
 import { cleanSnapshot } from './partData.js';
+import { cleanRun } from './live.js';
 import { cleanSheets } from './sheet.js';
 import { QI, add, qMul, qNorm, qRot, sub, qInv } from './math.js';
 
@@ -84,6 +85,8 @@ export function cleanAssembly(raw) {
   out.items = out.items.filter((i) => (i.src.kind !== 'design' || out.designs[i.src.design]) && (i.src.kind !== 'part' || out.parts[partKey(i.src)]));
   for (const it of out.items) if (it.parent && !out.items.some((i) => i.id === it.parent)) it.parent = null;
   if (raw?.sheets) out.sheets = cleanSheets(raw.sheets, new Set(out.items.map((i) => i.id)));
+  const run = cleanRun(raw?.run, new Set(out.items.map((i) => i.id)));
+  if (run) out.run = run;
   return out;
 }
 
@@ -173,13 +176,16 @@ export function copyItems(asm, id, step, count = 1) {
   const group = withChildren(asm.items, id), src = asm.items.filter((i) => group.has(i.id));
   const made = [], roots = [];
   let all = asm.items;
+  const elec = { ...asm.run?.elec };
   for (let n = 1; n <= count; n++) {
     const map = new Map(src.map((i) => [i.id, uid()]));
     const set = src.map((i) => ({ ...i, id: map.get(i.id), parent: map.get(i.parent) || i.parent, p: add(i.p, step.map((v) => v * n)).map(r3), locked: undefined }));
     for (const c of set) { c.name = freeName(all, c.name.replace(/ \d+$/, '')); delete c.locked; all = [...all, c]; }
+    for (const [a, b] of map) if (elec[a]) { const { cap, turns, ...e } = elec[a]; elec[b] = { ...e, ...(map.has(cap) ? { cap: map.get(cap) } : {}), ...(turns ? { turns: turns.map((t) => map.get(t)).filter(Boolean) } : {}) }; } // 직접 넣은 전기값도 같이 복사한다
     made.push(...set); roots.push(map.get(id));
   }
-  return { asm: addItems(asm, made), ids: roots };
+  const next = addItems(asm, made);
+  return { asm: Object.keys(elec).length ? { ...next, run: { ...asm.run, elec } } : next, ids: roots };
 }
 
 /** 트리 순서: 묶음·받침 아래에 붙은 부품을 들여쓴다 */

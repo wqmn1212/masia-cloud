@@ -11,6 +11,9 @@ export const LED_COLORS = {
 };
 
 // field: [키, 이름, 단위, 종류('num'|'select'|'bool'), 선택지]
+/** LED 순방향 전압: 데이터시트 값(vf)이 있으면 그 값, 없으면 색별 대표값 */
+export const ledVf = (q) => (Number(q?.vf) > 0 ? Number(q.vf) : LED_COLORS[q?.color]?.vf ?? 2);
+
 export const PARTS = {
   wire: { label: '전선', group: '기본', terminals: 2, fields: [] },
   ground: { label: '접지', group: '기본', terminals: 1, fields: [] },
