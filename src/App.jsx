@@ -64,8 +64,6 @@ const Outreach = lazy(() => import('@/pages/Outreach'));
 const OutreachPublic = lazy(() => import('@/pages/OutreachPublic'));
 const LeadMagnetPublic = lazy(() => import('@/pages/LeadMagnetPublic'));
 const Showroom = lazy(() => import('@/pages/Showroom'));
-const InquiryPage = lazy(() => import('@/pages/InquiryPage'));
-const Privacy = lazy(() => import('@/pages/Privacy'));
 const StepViewer = lazy(() => import('@/pages/StepViewer'));
 const ServicePage = lazy(() => import('@/pages/ServicePage'));
 const QuoteCheck = lazy(() => import('@/pages/QuoteCheck'));
@@ -126,9 +124,6 @@ const AuthenticatedApp = () => {
   if (location.pathname === '/about') return <About />;
   if (location.pathname === '/pricing') return <Pricing />;
   if (location.pathname === '/cloud') return <Cloud />;
-  // 자세히 적는 문의와 개인정보 처리방침 — 로그인 없이 연다
-  if (location.pathname === '/inquiry') return <Suspense fallback={<Spinner />}><InquiryPage /></Suspense>;
-  if (location.pathname === '/privacy') return <Suspense fallback={<Spinner />}><Privacy /></Suspense>;
   // 영업 메일 수신거부 — 로그인 없이 토큰 링크로 연다
   if (location.pathname === '/optout') return <OptOut />;
   // 메일 수신거부 — 로그인 없이 링크의 토큰으로 연다

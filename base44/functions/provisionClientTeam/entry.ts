@@ -78,7 +78,7 @@ export default async function (req) {
         billing_mode: lead.inquiry_type === 'monthly' ? 'MONTHLY' : 'TURNKEY',
         contact_person: lead.contact_name,
         phone: lead.phone,
-        email: lead.email || inviteList[0],
+        email: lead.email,
         memo: `랜딩 문의 전환 · ${lead.categories?.join(', ') || '-'}`,
       });
     }
@@ -118,7 +118,6 @@ export default async function (req) {
       client_id: company.id,
       client_tenant_id: tenant.id,
       invitation_sent: true,
-      ...(lead.email ? {} : { email: inviteList[0] }), // 전화번호만 남긴 문의는 초대한 이메일을 연락처로 채운다
     });
     if (lead.task_card_id) {
       await svc.entities.TaskCard.update(lead.task_card_id, {

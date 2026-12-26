@@ -32,7 +32,6 @@
     "check:video-timeline": "node scripts/check-video-timeline.mjs",
     "check:brochure": "node scripts/check-brochure.mjs",
     "check:quote-check": "node --import ./scripts/fnmock/register.mjs scripts/check-quote-check.mjs",
-    "check:home-inquiry": "node --import ./scripts/fnmock/register.mjs scripts/check-home-inquiry.mjs",
     "check:service-pages": "node --import ./scripts/fnmock/register.mjs scripts/check-service-pages.mjs",
     "check:inquiry-estimate": "node --import ./scripts/fnmock/register.mjs scripts/check-inquiry-estimate.mjs",
     "check:step-viewer": "node --import ./scripts/fnmock/register.mjs scripts/check-step-viewer.mjs",

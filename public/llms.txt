@@ -9,7 +9,6 @@
 - 한국 본사: 서울특별시 마포구 양화로 147, 5층
 - 중국 지사: 广东省东莞市塘厦镇迎宾大道21号卓越华堂时光3栋914室
 - 상담 언어: 한국어
-- 문의: 홈페이지 문의 양식 또는 이메일 lee@aegistrade.biz
 - 서비스: 제품 개발(ODM), OEM 생산, 시제품, 금형, 양산 관리, 출고 전 검수, 배송·통관, 제조팀 구독
 
 ## 이런 분께 맞습니다
@@ -49,5 +48,4 @@
 - [중국 공장 견적 검증](https://aegistrade.biz/quote-check.html): 받은 견적서의 원가 구성과 빠진 비용을 검토하는 서비스
 - [STEP 도면 뷰어](https://aegistrade.biz/tools/step-viewer.html): STEP 도면을 설치·로그인 없이 3D로 열어 크기·부피·무게를 확인하고 제조 문의를 보내는 무료 화면
 - [개발·제조 문의](https://aegistrade.biz/#contact)
-- [개인정보 처리방침](https://aegistrade.biz/privacy)
 - [가이드 전체 목록 텍스트](https://aegistrade.biz/functions/guideText)

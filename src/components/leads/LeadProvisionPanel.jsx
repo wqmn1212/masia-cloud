@@ -9,10 +9,7 @@ import { useToast } from '@/components/ui/use-toast';
 
 // 리드 → 고객사 팀 생성 및 담당자 초대. 다중 담당자를 허용하되 초대는 어드민만 수행한다.
 export default function LeadProvisionPanel({ lead }) {
-  const [emails, setEmails] = useState(lead.email ? [lead.email] : []);
-  // 홈 첫 문의는 회사명을 받지 않는다. 팀을 만들 때 회사명이 고객사 이름이 되므로 여기서 적는다
-  const needsCompany = lead.source === 'home_short' && !lead.client_id;
-  const [company, setCompany] = useState(needsCompany ? '' : lead.company);
+  const [emails, setEmails] = useState([lead.email]);
   const [draft, setDraft] = useState('');
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -26,7 +23,6 @@ export default function LeadProvisionPanel({ lead }) {
 
   const provision = useMutation({
     mutationFn: async () => {
-      if (needsCompany && company.trim()) await base44.entities.ManufacturingLead.update(lead.id, { company: company.trim() });
       const res = await base44.functions.invoke('provisionClientTeam', { lead_id: lead.id, emails });
       if (res.data?.error) throw new Error(res.data.error);
       return res.data;
@@ -56,14 +52,11 @@ export default function LeadProvisionPanel({ lead }) {
         <span className="text-body font-semibold">고객사 팀 발급 및 초대</span>
         {lead.invitation_sent && <Badge variant="secondary" className="text-micro">발급됨</Badge>}
       </div>
-      {needsCompany && (
-        <Input value={company} onChange={(e) => setCompany(e.target.value)} maxLength={200} placeholder="고객사 회사명 (문의 때 받지 않았습니다)" aria-label="고객사 회사명" className="h-9" />
-      )}
       <div className="flex flex-wrap gap-1.5">
         {emails.map((e) => (
           <Badge key={e} variant="outline" className="gap-1 pr-1">
             {e}
-            {(emails.length > 1 || !lead.email) && (
+            {emails.length > 1 && (
               <button type="button" onClick={() => setEmails((prev) => prev.filter((x) => x !== e))}>
                 <X className="w-3 h-3" />
               </button>
@@ -82,11 +75,11 @@ export default function LeadProvisionPanel({ lead }) {
         <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0" onClick={addEmail}>
           <Plus className="w-4 h-4" />
         </Button>
-        <Button disabled={provision.isPending || !emails.length || (needsCompany && !company.trim())} onClick={() => provision.mutate()} className="h-9 shrink-0">
+        <Button disabled={provision.isPending} onClick={() => provision.mutate()} className="h-9 shrink-0">
           {provision.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : lead.invitation_sent ? '초대 추가' : '팀 발급'}
         </Button>
       </div>
-      {lead.invitation_sent && lead.email && (
+      {lead.invitation_sent && (
         <div className="flex items-center gap-2">
           <Button
             type="button"

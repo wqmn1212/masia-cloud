@@ -188,7 +188,6 @@ export const contact = {
   eyebrow: '09 — GET STARTED',
   h2: ['만들고 싶은 것을 알려주세요', 'Send us what you want made', '告诉我们您想生产什么'],
   body: ['아이디어 한 문장부터 완성된 제품까지, 어느 단계든 시작할 수 있습니다. 영업일 기준 1일 이내 회신드리며, 견적 · QC 리포트 · 물류 현황을 한곳에서 보는 AEGIS Cloud 계정을 발급해 드립니다.', 'From a one-line idea to a finished product, you can start at any stage. We reply within one business day, and open an AEGIS Cloud account where your quote, QC reports and shipping status live in one place.', '从一句话的创意到已完成的产品，任何阶段都可以开始。我们将在一个工作日内回复，并开通 AEGIS Cloud 账号，报价、QC 报告与物流状态集中可见。'],
-  short: ['아이디어 한 문장이나 사진 한 장이면 됩니다. 영업일 기준 1일 안에 답변드리고, 필요한 내용은 담당자가 여쭤봅니다.', 'One line or one photo is enough. We reply within one business day and ask for anything else we need.', '一句话或一张照片就够了。我们将在一个工作日内回复，所需信息由负责人向您确认。'],
   hqLabel: ['한국 본사', 'KOREA HQ', '韩国总部'],
   hq: ['제품 기획 · 설계 · 계약 · 정산 · 고객 지원', 'Planning, design, contracts, settlement and support', '产品策划、设计、合同、结算与支持'],
   szLabel: ['중국 동관 지사', 'DONGGUAN BRANCH, CHINA', '中国东莞分公司'],
