@@ -83,6 +83,7 @@ export function specOf(op, team) {
 export class Cannot extends Error {}
 const stop = (t) => { throw new Cannot(t); };
 const ON_BOARD = ['module', 'sensor', 'ic', 'connector', 'led', 'switch'];
+export const partSize = (part) => recipeSize(part.recipe);
 const partsOf = (spec) => (spec.part ? { [partKey(spec.src)]: spec.part } : null);
 
 class Hand {
@@ -300,11 +301,11 @@ const WORK = {
   size(h, op) {
     const done = [];
     for (const id of h.ids(op.ids)) {
-      const i = h.item(id), part = h.asm.parts[partKey(i.src)];
+      const i = h.item(id), part = h.asm.parts[partKey(i.src)], made = i.src.kind === 'group' ? h.asm.items.find((c) => c.parent === id && c.src.kind !== 'group')?.src.kind : i.src.kind;
       if (i.src.kind === 'block') {
         const size = cleanSize(i.src.shape, i.src.size.map((v, k) => op.size[XYZ[k]] ?? (i.src.shape === 'cyl' && k < 2 ? op.size.x ?? op.size.y : undefined) ?? v));
         h.asm = updateItem(h.asm, id, { name: i.name.replace(' (어림 크기)', ''), src: { ...i.src, size, ...(i.src.feats ? { feats: sizeFeats(i.src.feats, i.src.size, size) } : {}) } }); done.push(`${h.name(id)} ${sizeText(size)} mm`);
-      } else if (isLocal(i.src)) { const next = resizePart(part, op.size) || stop(`${i.name}: 이 크기로는 만들 수 없습니다`); if (h.asm.parts[partKey(i.src)] === part) h.asm = retype(h.asm, i.src, next); done.push(`${i.name} ${sizeText(recipeSize(next.recipe))} mm`); } else stop(`${i.name}: ${i.src.kind === 'step' ? '올린 STEP 은 크기를 바꿀 수 없습니다. 구멍을 뚫거나 살을 더하는 것은 됩니다' : i.src.kind === 'design' ? '케이스는 치수 이름으로 바꿔 주세요 (예: 폭을 130 으로)' : '확인된 부품이나 규격품은 크기를 바꾸지 않습니다'}`);
+      } else if (isLocal(i.src)) { const next = resizePart(part, op.size) || stop(`${i.name}: 이 크기로는 만들 수 없습니다`); if (h.asm.parts[partKey(i.src)] === part) h.asm = retype(h.asm, i.src, next); done.push(`${i.name} ${sizeText(recipeSize(next.recipe))} mm`); } else stop(`${i.name}: ${made === 'step' ? '올린 STEP 은 크기를 바꿀 수 없습니다. 구멍을 뚫거나 살을 더하는 것은 됩니다' : made === 'design' ? '케이스는 치수 이름으로 바꿔 주세요 (예: 폭을 130 으로)' : '확인된 부품이나 규격품은 크기를 바꾸지 않습니다'}`);
       h.touched.add(id);
     }
     return `크기를 바꿈: ${done.join(', ')}`;

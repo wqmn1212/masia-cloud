@@ -61,8 +61,8 @@ export default function PartShelf({ store, version, team, group, onGroup: setGro
       <label onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setOver(false); onFiles([...e.dataTransfer.files]); }}
         className={`mx-2.5 flex cursor-pointer items-center gap-2.5 rounded-lg border border-dashed px-3 py-2 ${over ? 'border-primary bg-primary/10' : 'hover:bg-secondary/60'}`}>
         {uploading ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" /> : <Upload className="h-4 w-4 shrink-0 text-primary" />}
-        <span className="min-w-0"><span className="block text-caption font-semibold">{uploading || 'STEP·도면 파일 넣기'}</span><span className="block text-micro text-muted-foreground">STEP, STL, PDF, DXF, DWG, 사진</span></span>
-        <input type="file" multiple className="sr-only" accept=".step,.stp,.stl,.pdf,.dxf,.dwg,.png,.jpg,.jpeg,.webp" onChange={(e) => { onFiles([...e.target.files]); e.target.value = ''; }} />
+        <span className="min-w-0"><span className="block text-caption font-semibold">{uploading || 'STEP·도면·부품표 넣기'}</span><span className="block text-micro text-muted-foreground">STEP, STL, PDF, DXF, DWG, 사진, 엑셀</span></span>
+        <input type="file" multiple className="sr-only" accept=".step,.stp,.stl,.pdf,.dxf,.dwg,.png,.jpg,.jpeg,.webp,.xlsx,.csv" onChange={(e) => { onFiles([...e.target.files]); e.target.value = ''; }} />
       </label>
       {!tap && <label className={`mx-2.5 mt-1.5 flex items-center gap-2.5 rounded-lg border px-3 py-1.5 ${uploading ? 'opacity-60' : 'cursor-pointer hover:border-primary'}`}>
         <ScanText className="h-4 w-4 shrink-0 text-primary" /><span className="text-caption font-semibold">데이터시트로 부품 만들기</span>

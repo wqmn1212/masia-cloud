@@ -12,7 +12,9 @@ import { describe, describeTeam, elecIn, partFromRead, placeParts, placeSheet, r
 import { SIZE_FROM, cleanSnapshot, isLocal, unsureOf } from '../src/lib/assembly/partData.js';
 import { boxSize } from '../src/lib/assembly/math.js';
 import { cleanAssembly, emptyAssembly, partKey } from '../src/lib/assembly/model.js';
-import { boxOfIds, packRect } from '../src/lib/assembly/room.js';
+import { fileKind, forChat, guessPdf, sheetRows, sizeIn } from '../src/lib/assembly/chatFiles.js';
+import { boxOfIds, coversOf, packRect } from '../src/lib/assembly/room.js';
+import { parseCsv, writeXlsx } from '../src/lib/xlsxLite.js';
 import { recipeSize } from '../src/lib/cad/partRecipe.js';
 import { openCad, studioEnv } from './lib/studioEnv.mjs';
 
@@ -123,6 +125,10 @@ r = await put(); assert.equal(r.made, 29, '새 기판까지'); assert.equal(r.bo
 { const b = asm.items.find((i) => i.name === '기판 (어림 크기)').id; for (const k of [0, 1, 2, 4, 6]) assert.ok(r.rows[k].ids.every((x) => asm.items.find((i) => i.id === x).parent === b), `${r.rows[k].name}: 기판 위`); const O = boxOfIds(asm, env.of, [id('아래 케이스'), id('위 케이스')]), I = boxOfIds(asm, env.of, r.rows.filter((_, k) => k !== 5).flatMap((x) => x.ids)); assert.ok([0, 1, 2].every((k) => I[k] > O[k] && I[k + 3] < O[k + 3]), '모두 케이스 안에'); }
 asm = emptyAssembly(); r = await put(file.parts.filter((p) => p.row !== 5)); assert.equal(r.board, '기판 (어림 크기)'); assert.equal(asm.items.filter((i) => i.parent === asm.items.find((x) => /자리 정할/.test(x.name)).id).length, 5, '케이스가 없으면 기판과 나사는 한 묶음으로 옆에');
 { const many = Array.from({ length: 6 }, (_, i) => ({ ...file.parts[2], row: i + 1, qty: 500 })); asm = emptyAssembly(); r = await placeParts(asm, { name: 'x.csv', parts: many.slice(0, 1) }, env); assert.equal(r.rows[0].placed, 60); assert.match(r.rows[0].note, /500개 가운데 60개/); }
+{ // 케이스 속에 넣은 부품은 위·아래 케이스를 비쳐 보이게 한다. 밑에서 받치는 기판은 그대로 둔다
+  asm = emptyAssembly(); await say([case1]); const cover = (ids) => coversOf(asm, env.of, ids).map((x) => asm.items.find((i) => i.id === x).name).sort();
+  assert.deepEqual(cover([id('배터리 (리튬 폴리머)')]).filter((x) => /케이스/.test(x)), ['아래 케이스', '위 케이스']); r = await say([{ do: 'add', from: 'size', shape: 'box', kind: 'ic', name: '칩', size: { x: 3, y: 3, z: 1 }, on: n('메인 기판'), side: 'top' }]); assert.deepEqual(cover([id('칩')]), ['아래 케이스', '위 케이스'], '받치는 기판은 가리는 것이 아니다');
+  await say([{ do: 'add', from: 'size', shape: 'box', kind: 'other', name: '바깥 상자', size: { x: 10, y: 10, z: 10 }, to: { x: 300, y: 0, z: 5 } }]); assert.deepEqual(cover([id('바깥 상자')]), [], '밖에 놓은 부품은 아무것도 비치게 하지 않는다'); assert.deepEqual(cover([]), []); }
 console.log('✓ 부품표: 배터리·기판·나사·작은 부품을 제자리에, 겹침 없음, 뺀 줄은 까닭을 남김');
 
 // ── 7. 데이터시트
@@ -135,4 +141,23 @@ for (const k of Object.keys(SIZE_FROM)) assert.equal(cleanSnapshot({ name: 'a', 
 for (const t of ['되돌려줘', '방금 거 취소해줘', '취소', '원래대로 해줘']) assert.ok(wantsUndo(t), t); for (const t of ['배터리 구멍 취소하고 창을 내줘', '나사를 넣어줘', '되돌려서 다시 LED를 넣어줘']) assert.ok(!wantsUndo(t), t);
 assert.deepEqual(['오른쪽', '뒤', '나사', '모듈', 'M3', '18650', 'LED 2835'].map(ro), ['으로', '로', '로', '로', '으로', '으로', '로']);
 console.log('✓ 데이터시트: 바로 부품으로, 다르게 읽힌 값은 고르게, 같은 품번은 제자리에서 바꿈');
+
+// ── 8. 올린 파일 읽기와 화면
+const bomRows = [['번호', '품명', '규격', '수량'], [1, '저항 10K', '0603', 6], [null, null, null, null], [2, '쉼표, 있는 이름', 'A', 1]], csv = '번호,품명,규격,수량\r\n1,저항 10K,0603,6\r\n,,,\r\n2,"쉼표, 있는 이름",A,1', want = '[1] 번호 | 품명 | 규격 | 수량\n[2] 1 | 저항 10K | 0603 | 6\n[3] 2 | 쉼표, 있는 이름 | A | 1';
+assert.equal((await sheetRows(new TextEncoder().encode(csv), 'a.csv')).text, want); assert.equal((await sheetRows(new Uint8Array(writeXlsx([{ name: 'BOM', rows: bomRows }])), 'a.xlsx')).text, want, '엑셀도 같은 줄로');
+assert.equal((await sheetRows(new Uint8Array(writeXlsx([{ name: 'BOM', rows: [['품명', '패키지', '수량'], ['콘덴서', 603, 805]] }])), 'a.xlsx')).text, '[1] 품명 | 패키지 | 수량\n[2] 콘덴서 | 0603 | 805', '엑셀이 0 을 지운 칩 크기만 되살리고 수량은 그대로'); assert.deepEqual(parseCsv('0402,10,0.5,-3,12345678901234567890')[0], ['0402', 10, 0.5, -3, '12345678901234567890']);
+{ const two = await sheetRows(new Uint8Array(writeXlsx([{ name: '가', rows: [['a', 1]] }, { name: '나', rows: [['b', 2]] }])), 'a.xlsx'); assert.equal(two.text, '[1] (시트: 가)\n[2] a | 1\n[3] (시트: 나)\n[4] b | 2'); }
+const ko = Uint8Array.from([0xba, 0xce, 0xc7, 0xb0, 0xb8, 0xed, 0x2c, 0xbc, 0xf6, 0xb7, 0xae, 0x0a, 0xc0, 0xfa, 0xc7, 0xd7, 0x2c, 0x32]), cn = Uint8Array.from([0xc3, 0xfb, 0xb3, 0xc6, 0x2c, 0xca, 0xfd, 0xc1, 0xbf, 0x0a, 0xb5, 0xe7, 0xd7, 0xe8, 0x2c, 0x32]);
+assert.equal((await sheetRows(ko, 'k.csv')).text, '[1] 부품명 | 수량\n[2] 저항 | 2', '한국 엑셀이 저장한 글자 방식'); assert.equal((await sheetRows(cn, 'c.csv')).text, '[1] 名称 | 数量\n[2] 电阻 | 2', '중국 공장이 보낸 글자 방식'); assert.equal((await sheetRows(new Uint8Array(), 'e.csv')).count, 0);
+assert.deepEqual(['a.XLSX', 'b.csv', 'c.xls', 'd.pdf', 'e.JPG', 'f.step', 'g.dwg', 'h.zip', '이름만'].map(fileKind), ['sheet', 'sheet', 'old', 'pdf', 'image', 'model', 'plan', null, null]);
+assert.deepEqual(['부품표.pdf', 'v2_BOM_final.pdf', 'LED_datasheet.pdf', '규격서.png', '외형도.pdf', 'case.step', 'a.xlsx'].map(forChat), [true, true, true, true, false, false, true], '도면과 STEP 은 끌어다 놓으면 지금처럼 열린다');
+assert.equal(guessPdf(['부품표\n번호 품명 수량\n1 저항 2']), 'bom'); assert.equal(guessPdf(['Qty Ref R1 R2 R3 C1 C2 U1']), 'bom'); assert.equal(guessPdf(['Electrical Characteristics'], 'ABC datasheet.pdf'), 'datasheet'); assert.equal(guessPdf(Array(9).fill('text')), 'datasheet'); assert.equal(guessPdf(['']), null, '모르면 AI 에게 물어본다');
+assert.deepEqual([sizeIn('20 x 15 x 4 mm'), sizeIn('20×15×4'), sizeIn('지름 12 높이 8'), sizeIn('위로 2 mm'), sizeIn('0 x 1 x 1')], [{ x: 20, y: 15, z: 4 }, { x: 20, y: 15, z: 4 }, { x: 12, y: 12, z: 8, round: true }, null, null]);
+const room = read('src/components/assembly/StudioRoom.jsx'), hook = read('src/components/assembly/useStudioChat.js'), panel = read('src/components/assembly/ChatPanel.jsx'), pad = read('src/components/assembly/PadPanel.jsx');
+assert.match(room, /lazy\(\(\) => import\('@\/components\/assembly\/ChatPanel'\)\)/); assert.ok(hook.includes("import('@/lib/assembly/chat')") && !/from '@\/lib\/assembly\/chat'/.test(hook + room), '자리 계산은 쓸 때만 받는다');
+assert.ok(/aria-label="채팅"/.test(pad) && room.includes('chatBox(true)') && room.includes('chatBox(false)'), '휴대폰과 컴퓨터 모두에서 연다'); assert.ok(!/BottomSheet|Dialog/.test(panel), '채팅은 3D 를 가리지 않는다');
+assert.equal((hook.match(/apply\(\(\) => out\.asm\)/g) || []).length, 1, '한 번 시킨 일은 되돌리기 한 번으로 돌아간다'); assert.ok(hook.includes('my !== turn.current) return null'), '멈추기를 누르면 적용하지 않는다'); assert.ok(!/entities\.|\.create\(|\.update\(/.test(hook), '채팅은 자료를 직접 고치지 않는다');
+assert.ok(room.includes('onKeepPart={keepPart}') && !/keepPart|saveTeamPart/.test(hook), '팀 부품함에는 사람이 크기를 확인하고 누를 때만 저장한다'); assert.ok(!/setPeek[^\n]*apply\(/.test(room), '비쳐 보기는 조립에 저장하지 않는다');
+assert.ok(!/studioChat|ChatPanel|useStudioChat/.test(read('src/components/assembly/ClientView.jsx')), '고객 화면에는 채팅이 없다');
+console.log('✓ 파일과 화면: 엑셀·CSV(한국·중국 글자), 파일 종류 가르기, 휴대폰과 컴퓨터, 한 번에 되돌리기, 사람이 확인해야 부품함에 저장');
 process.exit(0);

@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Copy, CopyPlus, DraftingCompass, Eye, EyeOff, FileText, Lock, LockOpen, Pencil, PencilRuler, RefreshCw, RotateCw, Trash2, Unlink } from 'lucide-react';
+import { Check, Copy, CopyPlus, DraftingCompass, Eye, EyeOff, FileText, Lock, LockOpen, Pencil, PencilRuler, RefreshCw, RotateCw, Trash2, Unlink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { STD_PARTS } from '@/lib/cad/stdParts';
 import { templateOf } from '@/lib/cad/catalog';
 import { BLOCKS, itemColor } from '@/lib/assembly/model';
 import { boxCenter, boxSize } from '@/lib/assembly/math';
-import { unsureOf } from '@/lib/assembly/partData';
+import { isLocal, SIZE_FROM } from '@/lib/assembly/partData';
 import { recipeSize } from '@/lib/cad/partRecipe';
 import { ELEC, PART_KINDS } from '../../../base44/shared/datasheet.ts';
 
@@ -54,7 +54,7 @@ function DesignParams({ design, state, onParam, editable }) {
 
 /** 데이터시트로 만든 부품: 전기값, 원본 쪽 보기, 값 고치기 */
 function SheetInfo({ part, latest, pins, editable, onSheet, onEdit, onSwap }) {
-  const unsure = unsureOf(part);
+  const unsure = part.elec.filter((e) => !e.ok).length;
   return (
     <Row title={`데이터시트 값${unsure ? ` · 확인 필요 ${unsure}` : ''}`}>
       {latest && (
@@ -99,10 +99,10 @@ function Feats({ item, feats, info, editable, onDraw, onEdit, onOff, onDrop }) {
 }
 
 // 고른 부품의 크기·자리·붙은 곳
-export default function ItemPanel({ item, part, latest, pins, onSheet, onEditPart, onSwapPart, parentItem, box, childCount, design, designState, holes, editable, onName, onCenter, onSpin, onSize, onColor, onFlag, onCopy, onRemove, onDetach, onFill, onParam, feats = [], featInfo, onDrawFace, onFeat, onFeatOff, onFeatDrop, onPrint }) {
+export default function ItemPanel({ item, part, latest, pins, onSheet, onEditPart, onSwapPart, parentItem, box, childCount, design, designState, holes, editable, onName, onCenter, onSpin, onSize, onColor, onFlag, onCopy, onRemove, onDetach, onFill, onParam, feats = [], featInfo, onDrawFace, onFeat, onFeatOff, onFeatDrop, onPrint, onPartSize, onKeepPart, keeping }) {
   const [name, setName] = useState(item.name);
   useEffect(() => { setName(item.name); }, [item.id, item.name]);
-  const c = box && boxCenter(box), s = box && boxSize(box), std = item.src.kind === 'std' ? STD_PARTS[item.src.std] : null, locked = item.locked || !editable;
+  const c = box && boxCenter(box), s = box && boxSize(box), std = item.src.kind === 'std' ? STD_PARTS[item.src.std] : null, locked = item.locked || !editable, own = isLocal(item.src) && !!part, from = SIZE_FROM[part?.from];
   return (
     <div>
       <section className="space-y-2 border-b px-3 py-3">
@@ -110,7 +110,7 @@ export default function ItemPanel({ item, part, latest, pins, onSheet, onEditPar
           {item.src.kind !== 'group' && <input type="color" value={itemColor(item)} disabled={!editable} onChange={(e) => onColor(e.target.value)} aria-label="색" className="h-7 w-7 shrink-0 cursor-pointer rounded border bg-transparent p-0.5" />}
           <input value={name} disabled={!editable} onChange={(e) => setName(e.target.value)} onBlur={() => { if (name.trim() && name !== item.name) onName(name.trim()); else setName(item.name); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} aria-label="부품 이름" className="h-8 min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5 text-body font-semibold hover:border-border focus:border-border" />
         </div>
-        <p className="text-micro text-muted-foreground">{FROM[item.src.kind]}{part ? [PART_KINDS[part.recipe.kind].label, part.maker, part.part_no].filter(Boolean).map((t) => ` · ${t}`).join('') : ''}{std ? ` · ${std.dims} · ${std.material}` : ''}{childCount ? ` · 붙은 부품 ${childCount}개` : ''}</p>
+        <p className="text-micro text-muted-foreground">{own ? '부품표·채팅으로 넣은 부품' : FROM[item.src.kind]}{part ? [PART_KINDS[part.recipe.kind].label, part.maker, part.part_no].filter(Boolean).map((t) => ` · ${t}`).join('') : ''}{std ? ` · ${std.dims} · ${std.material}` : ''}{childCount ? ` · 붙은 부품 ${childCount}개` : ''}</p>
         <div className="grid grid-cols-5 gap-1">
           <Act icon={item.hidden ? Eye : EyeOff} label={item.hidden ? '보이기' : '숨기기'} onClick={() => onFlag({ hidden: !item.hidden, ghost: false })} />
           {editable && <Act icon={item.locked ? LockOpen : Lock} label={item.locked ? '풀기' : '고정'} title="고정하면 마우스로 움직이지 않습니다" onClick={() => onFlag({ locked: !item.locked })} />}
@@ -130,13 +130,20 @@ export default function ItemPanel({ item, part, latest, pins, onSheet, onEditPar
               {item.src.shape !== 'cyl' && <Num label="세로" value={item.src.size[1]} min={0.2} disabled={locked} onChange={(v) => onSize([item.src.size[0], v, item.src.size[2]])} />}
               <Num label={item.src.shape === 'board' ? '두께' : '높이'} value={item.src.size[2]} min={0.2} disabled={locked} onChange={(v) => onSize([item.src.size[0], item.src.size[1], v])} />
             </div>
-          ) : part ? <><p className="text-body tabular-nums">{recipeSize(part.recipe).map(f1).join(' × ')} mm</p><p className="text-micro text-muted-foreground">데이터시트의 겉 크기입니다{pins ? '. 핀은 뺐습니다' : ''}.</p></>
+          ) : own ? <>
+            <div className="flex gap-2">
+              {part.recipe.shape === 'cyl' ? <Num label="지름" value={part.recipe.dims.d} min={0.1} disabled={!editable} onChange={(v) => onPartSize({ x: v })} /> : <><Num label="가로" value={part.recipe.dims.l} min={0.1} disabled={!editable} onChange={(v) => onPartSize({ x: v })} /><Num label="세로" value={part.recipe.dims.w} min={0.1} disabled={!editable} onChange={(v) => onPartSize({ y: v })} /></>}
+              <Num label={part.recipe.shape === 'board' ? '두께' : '높이'} value={part.recipe.dims.h} min={0.1} disabled={!editable} onChange={(v) => onPartSize({ z: v })} />
+            </div>
+            <p className={`text-micro ${from?.rough ? 'text-warning-text' : 'text-muted-foreground'}`}>{from ? `${from.ko}입니다${from.rough ? '. 실제 부품과 같은지 확인하고 다르면 고쳐 주세요' : ''}.` : '직접 적은 크기입니다.'} 고치면 같은 부품이 모두 바뀝니다.</p>
+            {editable && <Button size="sm" variant="outline" className="w-full" disabled={keeping} onClick={onKeepPart}><Check className="h-4 w-4" />크기 맞음, 부품함에 저장</Button>}
+          </> : part ? <><p className="text-body tabular-nums">{recipeSize(part.recipe).map(f1).join(' × ')} mm</p><p className="text-micro text-muted-foreground">{part.source ? '데이터시트의 겉 크기입니다' : '부품함에 저장한 크기입니다'}{pins ? '. 핀은 뺐습니다' : ''}.</p></>
             : <p className="text-body tabular-nums">{s.map(f1).join(' × ')} mm</p>}
           {item.src.kind === 'block' && <p className="text-micro text-muted-foreground">{BLOCKS[item.src.shape].label} · 바꾸면 바로 다시 그리고 겹침을 다시 봅니다.</p>}
         </Row>
       )}
       {onDrawFace && (editable || feats.length > 0) && <Feats item={item} feats={feats} info={featInfo} editable={editable} onDraw={onDrawFace} onEdit={onFeat} onOff={onFeatOff} onDrop={onFeatDrop} />}
-      {part && <SheetInfo part={part} latest={latest} pins={pins} editable={editable} onSheet={onSheet} onEdit={onEditPart} onSwap={onSwapPart} />}
+      {part && (part.elec.length > 0 || part.source || latest || onEditPart) && <SheetInfo part={part} latest={latest} pins={pins} editable={editable} onSheet={onSheet} onEdit={onEditPart} onSwap={onSwapPart} />}
       {c && (
         <Row title="자리 (부품 가운데)">
           <div className="flex gap-2">{['X', 'Y', 'Z'].map((a, k) => <Num key={a} label={a} value={c[k]} disabled={locked} onChange={(v) => onCenter(k, v - c[k])} />)}</div>

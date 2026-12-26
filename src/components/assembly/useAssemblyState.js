@@ -17,5 +17,5 @@ export default function useAssemblyState(initial) {
   const quiet = useCallback((change) => { const next = change(now.current); if (next !== now.current) set(next); }, []);
   const undo = useCallback(() => { const s = h.current; if (!s.past.length) return; s.future.push(now.current); s.tag = ''; set(s.past.pop()); }, []);
   const redo = useCallback(() => { const s = h.current; if (!s.future.length) return; s.past.push(now.current); s.tag = ''; set(s.future.pop()); }, []);
-  return { asm, now, apply, quiet, undo, redo, canUndo: h.current.past.length > 0, canRedo: h.current.future.length > 0 };
+  return { asm, now, apply, quiet, undo, redo, canUndo: h.current.past.length > 0, canRedo: h.current.future.length > 0, last: h.current.past.at(-1) || null }; // last: 되돌리면 돌아갈 조립
 }

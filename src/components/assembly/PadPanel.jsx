@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Crosshair, Eye, EyeOff, List, Lock, Plus, Redo2, RotateCw, SlidersHorizontal, Trash2, Undo2, X } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Crosshair, Eye, EyeOff, List, Lock, MessageCircle, Plus, Redo2, RotateCw, SlidersHorizontal, Trash2, Undo2, X } from 'lucide-react';
 import { createDrive, newHits, stickAim, STEPS } from '@/lib/assembly/pad';
 import { issuesOf } from '@/components/assembly/CheckPanel';
 
@@ -97,7 +97,7 @@ function Lift({ dz, label, Icon, onMove, press, disabled }) {
 const Act = ({ icon: Icon, label, onClick, disabled, danger, main }) => <button type="button" disabled={disabled} onClick={onClick} className={`flex min-w-0 flex-1 select-none flex-col items-center justify-center gap-0.5 rounded-lg py-1.5 text-micro active:bg-secondary disabled:opacity-40 ${danger ? 'text-destructive' : main ? 'font-semibold text-primary' : ''}`} style={{ minHeight: 44 }}><Icon className="h-5 w-5" /><span className="max-w-full truncate">{label}</span></button>;
 
 // 휴대폰 조작판: 부품을 고르면 아래에서 올라온다. 화면을 끄는 손가락은 돌려 보기에만 쓰고, 부품은 여기서만 옮긴다
-export default function PadPanel({ item, hit, step, onStep, onMove, onTurn, onSocket, onUndo, canUndo, onHide, onCopy, onRemove, onInfo, onClose }) {
+export default function PadPanel({ item, hit, step, onStep, onMove, onTurn, onSocket, onUndo, canUndo, onHide, onCopy, onRemove, onInfo, onChat, onClose }) {
   const low = useMedia('(max-height: 520px)'), small = useMedia('(max-width: 349px)'), press = useRef({ hands: 0, tag: '' }), still = !!item.locked, bad = hit?.list[0];
   const head = (
     <div className="flex items-center gap-1">
@@ -107,6 +107,7 @@ export default function PadPanel({ item, hit, step, onStep, onMove, onTurn, onSo
           : still ? <p className="flex items-center gap-1 text-caption text-muted-foreground"><Lock className="h-3.5 w-3.5" />고정한 부품입니다. 자세히에서 풀 수 있습니다</p>
             : <p className="flex items-center gap-1 text-caption text-success-text">{hit ? <><Check className="h-3.5 w-3.5" />겹침 없음</> : <span className="text-muted-foreground">겹침 보는 중</span>}</p>}
       </div>
+      <button type="button" onClick={onChat} aria-label="이 부품을 채팅으로 고치기" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-primary active:bg-secondary"><MessageCircle className="h-5 w-5" /></button>
       <button type="button" onClick={onInfo} className="flex h-10 shrink-0 items-center gap-1 rounded-lg px-2 text-caption active:bg-secondary"><SlidersHorizontal className="h-4 w-4" />자세히</button>
       <button type="button" onClick={onClose} aria-label="조작판 닫기" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg active:bg-secondary"><X className="h-5 w-5" /></button>
     </div>
@@ -146,13 +147,14 @@ export default function PadPanel({ item, hit, step, onStep, onMove, onTurn, onSo
 }
 
 /** 고른 부품이 없을 때 아래에 있는 줄 */
-export function PadBar({ onAdd, onList, count, onUndo, onRedo, canUndo, canRedo, busy }) {
+export function PadBar({ onAdd, onChat, onList, count, onUndo, onRedo, canUndo, canRedo, busy }) {
   return (
-    <nav aria-label="조립 단추" data-studio-panel="" className="flex shrink-0 select-none items-center gap-1 border-t bg-card px-3 py-1.5">
-      <button type="button" disabled={busy} onClick={onAdd} className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-label font-semibold text-primary-foreground disabled:opacity-50"><Plus className="h-5 w-5 shrink-0" />부품 넣기</button>
-      <button type="button" disabled={!count} onClick={onList} className={`${key} h-11 px-3`}><List className="h-4 w-4" />목록 {count || ''}</button>
-      <button type="button" disabled={!canUndo} onClick={onUndo} aria-label="되돌리기" className={`${key} h-11 w-11`}><Undo2 className="h-5 w-5" /></button>
-      <button type="button" disabled={!canRedo} onClick={onRedo} aria-label="다시 하기" className={`${key} h-11 w-11`}><Redo2 className="h-5 w-5" /></button>
+    <nav aria-label="조립 단추" data-studio-panel="" className="flex shrink-0 select-none items-center gap-1 border-t bg-card px-2 py-1.5 min-[360px]:px-3">
+      <button type="button" disabled={busy} onClick={onAdd} className="flex h-11 min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-primary px-2 text-label font-semibold text-primary-foreground disabled:opacity-50"><Plus className="h-5 w-5 shrink-0" />부품 넣기</button>
+      <button type="button" disabled={!onChat} onClick={onChat} aria-label="채팅" className={`${key} h-11 shrink-0 whitespace-nowrap border-primary px-2.5 text-primary`}><MessageCircle className="h-5 w-5 shrink-0" /><span className="hidden min-[350px]:inline">채팅</span></button>
+      <button type="button" disabled={!count} onClick={onList} className={`${key} h-11 shrink-0 whitespace-nowrap px-2.5`}><List className="h-4 w-4 shrink-0" />목록 {count || ''}</button>
+      <button type="button" disabled={!canUndo} onClick={onUndo} aria-label="되돌리기" className={`${key} h-11 w-10 shrink-0 min-[360px]:w-11`}><Undo2 className="h-5 w-5" /></button>
+      <button type="button" disabled={!canRedo} onClick={onRedo} aria-label="다시 하기" className={`${key} h-11 w-10 shrink-0 min-[360px]:w-11`}><Redo2 className="h-5 w-5" /></button>
     </nav>
   );
 }

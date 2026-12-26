@@ -222,3 +222,20 @@ export function edgePoses(board, src, shape) {
     return { p, q, on: [0, 0, 1], parent: board.id };
   });
 }
+const AROUND = [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((z) => [x, y, z]))).filter((d) => Math.hypot(...d)).map(norm); // 사방 26 방향
+/** 부품을 감싸서 가리는 겉 부품들 (위·아래 케이스). 부품 가운데에서 사방으로 쏘아 맞는 것 가운데 제품만큼 넓은 것만 고른다. 밑에서 받치기만 하는 판(기판)은 뺀다 */
+export function coversOf(asm, of, ids, hidden = new Set()) {
+  const list = solids(asm, of).filter((s) => !hidden.has(s.id)), mine = list.filter((s) => ids.includes(s.id)), rest = list.filter((s) => !ids.includes(s.id));
+  if (!mine.length || !rest.length) return [];
+  const W = boxSize(boxUnion(rest.map((s) => s.box))), wide = [0, 1, 2].sort((a, b) => W[b] - W[a]).slice(0, 2);
+  const skins = rest.filter((s) => ['step', 'design', 'draw'].includes(s.item.src.kind) && wide.every((k) => boxSize(s.box)[k] >= W[k] * 0.6));
+  if (!skins.length) return [];
+  const hull = boxUnion(skins.map((s) => s.box)), within = (c) => c.every((v, k) => v > hull[k] && v < hull[k + 3]);
+  const out = new Set(), jump = Math.max(1, Math.ceil(mine.length / 24));
+  for (let n = 0; n < mine.length && out.size < skins.length; n += jump) {
+    const { item, box } = mine[n], up = item.on || [0, 0, 1];
+    if (!within(boxCenter(box))) continue; // 겉에 붙이거나 밖에 놓은 부품은 가려지지 않는다
+    for (const d of AROUND) for (const h of hitsAlong(skins.filter((s) => !out.has(s.id)), boxCenter(box), d)) if (h.id !== item.parent || dot(d, up) > -0.01) out.add(h.id);
+  }
+  return [...out];
+}
