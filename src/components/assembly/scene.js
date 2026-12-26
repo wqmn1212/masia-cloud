@@ -472,9 +472,11 @@ export function createScene(host, props, emit) {
   /** 화면의 위쪽 바꾸기 (OrbitControls 는 처음 만들 때의 위쪽을 기억하므로 같이 바꾼다) */
   const turnUp = (v) => { camera.up.set(...v); orbit._quat.setFromUnitVectors(camera.up, new THREE.Vector3(0, 1, 0)); orbit._quatInverse.copy(orbit._quat).invert(); };
   const lens = (fov) => { camera.fov = fov; camera.updateProjectionMatrix(); };
+  /** 그리기 전의 화면을 한 번만 기억해 둔다. 그림으로 들어가든 두께로 바로 들어가든 나올 때 leavePlane 이 되돌린다 */
+  const keepView = () => { if (!kept) kept = { pos: camera.position.clone(), target: orbit.target.clone(), fov: camera.fov, near: camera.near, far: camera.far, min: orbit.minDistance, max: orbit.maxDistance }; };
   /** 평면을 정면으로 본다. 화각을 아주 좁혀 거의 평행하게 보이게 한다 (뒤에 있는 부품의 자리가 어긋나 보이지 않게) */
   function facePlane(pl, c, r) {
-    if (!kept) kept = { pos: camera.position.clone(), target: orbit.target.clone(), fov: camera.fov, near: camera.near, far: camera.far, min: orbit.minDistance, max: orbit.maxDistance };
+    keepView();
     const d = (r * 1.25) / Math.tan((2 * Math.PI) / 180) / Math.min(1, camera.aspect);
     turnUp(yOf(pl)); orbit.target.set(...c); camera.position.copy(V3(c)).addScaledVector(V3(pl.n), d);
     orbit.minDistance = d / 60; orbit.maxDistance = d * 8; camera.near = d * 0.02; camera.far = d * 12; lens(4);
@@ -484,10 +486,11 @@ export function createScene(host, props, emit) {
   }
   /** 두께를 볼 때: 비스듬히 보고, 왼쪽 단추로 돌릴 수 있게 */
   function tiltPlane(pl, c, r) {
+    keepView();
     const n = V3(pl.n), up = Math.abs(pl.n[2]) > 0.9 ? new THREE.Vector3(0, -1, 0) : new THREE.Vector3(0, 0, 1), dir = n.clone().multiplyScalar(0.85).addScaledVector(up, 0.55).addScaledVector(up.clone().cross(n), 0.6).normalize();
     turnUp([0, 0, 1]); if (Math.abs(dir.z) > 0.999) dir.x += 0.01;
     orbit.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
-    lens(kept?.fov || 35); if (kept) { camera.near = kept.near; camera.far = kept.far; orbit.minDistance = kept.min; orbit.maxDistance = kept.max; camera.updateProjectionMatrix(); }
+    lens(kept.fov); camera.near = kept.near; camera.far = kept.far; orbit.minDistance = kept.min; orbit.maxDistance = kept.max; camera.updateProjectionMatrix();
     orbit.target.set(...c); camera.position.copy(V3(c)).addScaledVector(dir, (r * 3.4) / Math.min(1, camera.aspect)); orbit.update(); redraw();
   }
   function leavePlane() {
@@ -515,7 +518,7 @@ export function createScene(host, props, emit) {
   function rule(e) {
     const ray = rayAt(e), hit = hitAt(ray, null);
     if (!hit) return;
-    const m = measurePick(hit, ray, solid(), perPx(hit.t) * 10, clipOf(P.section));
+    const m = measurePick(hit, ray, solid(), perPx(hit.t) * 10, clipOf(props().section));
     ruler = ruler.length === 1 ? [ruler[0], m] : [m];
     drawRuler();
     emit.measure({ picks: ruler, ...(ruler.length === 2 ? measureBetween(ruler[0], ruler[1]) : {}) });
