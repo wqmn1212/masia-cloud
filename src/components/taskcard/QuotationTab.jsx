@@ -93,7 +93,8 @@ const emptyForm = {
 };
 
 // autoOpen · initialFile: 견적 관리·견적 업로드 화면(QuoteStart)에서 바로 입력창을 열고 파일을 읽힌다
-export default function QuotationTab({ card, user, autoOpen = false, initialFile = null }) {
+// initialDraft: 통합 설계실이 어림한 원가로 입력창을 한 번 채운다 ({ ...입력값, rates }). 저장은 사람이 확인하고 누른다
+export default function QuotationTab({ card, user, autoOpen = false, initialFile = null, initialDraft = null }) {
   const [showForm, setShowForm] = useState(autoOpen);
   const [form, setForm] = useState({ ...emptyForm, factory_name: card.factory_name || '', client_name: card.client_name || '' });
   const [uploading, setUploading] = useState(false);
@@ -113,7 +114,7 @@ export default function QuotationTab({ card, user, autoOpen = false, initialFile
     queryFn: () => base44.entities.Quotation.filter({ card_id: card.id }, '-created_date'),
   });
   // 이 카드의 기준·최소 마진 (팀 마진 규칙: 고객사 → 카테고리 → 팀 기본)
-  const { data: marginRule } = useQuery({
+  const { data: marginRule, isLoading: marginLoading } = useQuery({
     queryKey: ['margin-rule', card.id],
     enabled: showForm && canEditIssuer,
     queryFn: async () => (await base44.functions.invoke('quoteApproval', { action: 'margin_rule', card_id: card.id })).data,
@@ -121,7 +122,7 @@ export default function QuotationTab({ card, user, autoOpen = false, initialFile
   });
   const rateDate = getKstDate();
   const tenantId = user?.tenant_id || card.tenant_id;
-  const { data: dailyQuotations = [] } = useQuery({
+  const { data: dailyQuotations = [], isLoading: dailyLoading } = useQuery({
     queryKey: ['daily-quotation-rates', tenantId, rateDate],
     queryFn: () => base44.entities.Quotation.list('-updated_date', 50),
     enabled: Boolean(tenantId),
@@ -134,6 +135,13 @@ export default function QuotationTab({ card, user, autoOpen = false, initialFile
       ? current
       : { ...current, ...dailyRates });
   }, [showForm, editingId, dailyRates]);
+  const startedDraft = useRef(false);
+  useEffect(() => {
+    if (!initialDraft || startedDraft.current || marginLoading || dailyLoading) return;
+    startedDraft.current = true;
+    const { rates, ...draft } = initialDraft;
+    setForm((f) => ({ ...f, ...draft, ...(dailyRates || (f.exchange_rate_usd ? {} : rates || {})), quote_options: draft.quote_options.map((o) => ({ ...o, margin_percent: marginRule?.default_pct ?? '' })) }));
+  }, [initialDraft, marginLoading, dailyLoading, marginRule, dailyRates]);
 
   const resetForm = () => {
     setShowForm(false);

@@ -6,8 +6,9 @@ import { parseStl } from '@/lib/moldReview/stl';
 import { STD_KEYS } from '../cad/stdParts.js';
 import { openFit } from './fitClient.js';
 import { blockMesh } from './shapes.js';
-import { shapeKey } from './model.js';
+import { baseKey, isEdited, partKey, shapeKey } from './model.js';
 import { meshBox } from './math.js';
+import { seatFeats } from '../sketch/feature.js';
 
 const isStl = (n) => /\.stl$/i.test(n || '');
 const messageOf = (e) => (/abort/i.test(e?.name || '') ? '취소했습니다' : e?.message || '파일을 열지 못했습니다');
@@ -24,14 +25,19 @@ export function createShapeStore({ sign }) {
   const shapes = new Map(); // 열쇠 → 형상
   const files = new Map(); // 파일 id → { state, error, count, buffer }
   const designs = new Map(); // 설계 id → { sig, state, error }
+  const parts = new Map(); // 팀 부품 열쇠 → { state, error, pins }
+  const edits = new Map(); // 그려서 고친 형상 열쇠 → { sig, state, error, info, volume }
+  const shown = new Map(); // 첫 피처 번호 → 마지막으로 만든 열쇠. 다시 계산하는 동안 그것을 보여 준다
   const listeners = new Set();
   let version = 0, std = null, timer = 0, closed = false;
   const changed = () => { if (timer || closed) return; timer = setTimeout(() => { timer = 0; version++; listeners.forEach((f) => f()); }, 30); };
 
-  function put(key, V, F, N) {
+  /** body: 면·구멍을 찾을 때 볼 부분만 (핀이 있는 부품은 본체만 면에 붙는다) */
+  function put(key, V, F, N, body = null) {
     const bbox = meshBox(V), rec = { key, V, F, N: N?.length === V.length ? N : null, bbox, pick: null };
     shapes.set(key, rec);
-    fit.call('shape', { key, V, F }).then((pick) => { if (shapes.get(key) === rec) { rec.pick = pick; changed(); } }).catch(() => {});
+    if (body) fit.call('add', { key, V, F }).catch(() => {});
+    fit.call('shape', body ? { key: `${key}#b`, ...body } : { key, V, F }).then((pick) => { if (shapes.get(key) === rec) { rec.pick = pick; changed(); } }).catch(() => {});
     changed();
     return rec;
   }
@@ -72,21 +78,68 @@ export function createShapeStore({ sign }) {
     rec.job = cadCall('build', { template: d.template, params: d.params, ...(d.program ? { program: d.program } : {}), std: d.std || [] }).then(async (res) => {
       if (designs.get(did) !== rec) return null;
       for (const p of res.parts) await replace(`design:${did}:${p.id}`, p.mesh.V, p.mesh.F, p.mesh.N);
-      rec.state = 'ready'; rec.parts = res.parts.map(({ id, name, color, material, weight }) => ({ id, name, color, material, weight }));
+      rec.state = 'ready'; rec.parts = res.parts.map(({ id, name, color, material, weight }) => ({ id, name, color, material, weight, bbox: shapes.get(`design:${did}:${id}`)?.bbox }));
       changed();
       return rec.parts;
     }).catch((e) => { rec.state = 'error'; rec.error = messageOf(e); changed(); throw e; });
     return rec.job;
   }
 
+  /** 팀 부품: 확인한 치수로 모양을 만든다. 판(rev)마다 바뀌지 않으므로 한 번만 만든다 */
+  function loadPart(key, recipe) {
+    const cur = parts.get(key);
+    if (cur && cur.state !== 'error') return cur.job;
+    const rec = { state: 'loading', pins: !!recipe?.dims?.pin_n };
+    parts.set(key, rec); changed();
+    rec.job = cadCall('partMesh', { recipe }).then((m) => {
+      const pinned = m.nf < m.F.length;
+      put(`part:${key}`, m.V, m.F, m.N, pinned ? { V: m.V.slice(0, m.nv), F: m.F.slice(0, m.nf) } : null);
+      rec.state = 'ready'; rec.pins = pinned; changed();
+    }).catch((e) => { rec.state = 'error'; rec.error = messageOf(e); changed(); throw e; });
+    return rec.job;
+  }
+
+  /** 그려서 고친 부품: 원본 형상이 준비되면 3D 엔진에 피처를 차례로 더하고 빼게 한다 */
+  function loadEdit(src, asm, projectFiles) {
+    const key = shapeKey(src), d = src.kind === 'design' ? asm.designs[src.design] : null, sig = d ? JSON.stringify([d.template, d.params, d.program || null, d.std || null]) : '', cur = edits.get(key);
+    if (cur?.sig === sig && cur.state !== 'error') return cur.job;
+    const rec = { sig, state: 'loading', info: cur?.info || {} };
+    edits.set(key, rec); changed();
+    rec.job = (async () => {
+      const own = baseKey(src), { feats, ...bare } = src, base = { ...bare };
+      let buffer = null;
+      if (src.kind === 'step') {
+        const f = projectFiles.find((x) => x.id === src.file);
+        if (f) await loadFile(f.id, f.name);
+        const file = files.get(src.file);
+        if (file?.state !== 'ready') throw new Error(file?.error || '원본 STEP 을 열지 못했습니다');
+        if (isStl(file.name)) throw new Error('STL 은 그려서 고칠 수 없습니다. STEP 으로 받아 주세요.');
+        base.bbox = shapes.get(own)?.bbox; buffer = file.buffer;
+      }
+      let list = feats;
+      if (d) { await loadDesign(src.design, d); list = seatFeats(feats, shapes.get(own)?.bbox); base.d = d; base.sig = sig; }
+      const data = { key: `${own}${sig}`, base, feats: list };
+      let r = await cadCall('editMesh', data);
+      if (r.need) r = await cadCall('editMesh', { ...data, buffer });
+      if (edits.get(key) !== rec) return;
+      if (shapes.has(key)) await replace(key, r.mesh.V, r.mesh.F, r.mesh.N); else put(key, r.mesh.V, r.mesh.F, r.mesh.N);
+      rec.state = 'ready'; rec.info = r.info; rec.volume = r.volume; shown.set(feats[0].id, key); changed();
+    })().catch((e) => { rec.state = 'error'; rec.error = messageOf(e); changed(); throw e; });
+    return rec.job;
+  }
+  /** 다시 계산하는 동안에는 바로 앞 모양을, 그것도 없으면 원본을 보여 준다 */
+  const standIn = (src) => (isEdited(src) ? shapes.get(shown.get(src.feats[0].id)) || shapes.get(baseKey(src)) || null : null);
+
   /** 조립에 필요한 형상 가운데 없는 것을 불러온다 */
   function ensure(asm, projectFiles = []) {
     const need = new Set();
     for (const it of asm.items) {
-      const key = shapeKey(it.src);
+      const key = baseKey(it.src);
+      if (isEdited(it.src)) loadEdit(it.src, asm, projectFiles).catch(() => {});
       if (!key || shapes.has(key)) continue;
       if (it.src.kind === 'block') { const m = blockMesh(it.src.shape, it.src.size); put(key, m.V, m.F); } else if (it.src.kind === 'std') need.add('std');
       else if (it.src.kind === 'step') need.add(`f:${it.src.file}`);
+      else if (it.src.kind === 'part') { const k = partKey(it.src), s = asm.parts?.[k]; if (s && !parts.has(k)) loadPart(k, s.recipe).catch(() => {}); }
     }
     if (need.has('std')) loadStd().catch(() => {});
     for (const k of need) {
@@ -99,9 +152,11 @@ export function createShapeStore({ sign }) {
 
   return {
     get: (key) => shapes.get(key) || null,
-    of: (src) => shapes.get(shapeKey(src)) || null,
-    files, designs, put, loadStd, setFile, loadFile, loadDesign, ensure,
-    retry: (fid, name) => { files.delete(fid); return loadFile(fid, name); },
+    of: (src) => shapes.get(shapeKey(src)) || standIn(src),
+    base: (src) => shapes.get(baseKey(src)) || null,
+    editOf: (src) => (isEdited(src) ? edits.get(shapeKey(src)) || null : null),
+    files, designs, parts, hasPins: (src) => !!parts.get(partKey(src))?.pins, put, loadPart, loadStd, setFile, loadFile, loadDesign, ensure,
+    retry: (fid, name) => { files.delete(fid); for (const [k, e] of edits) if (e.state === 'error') edits.delete(k); return loadFile(fid, name); },
     check: (list, opt, onProgress) => fit.call('check', { list, ...opt }, onProgress),
     near: (list, moving) => fit.call('near', { list, moving }),
     subscribe: (f) => { listeners.add(f); return () => listeners.delete(f); },

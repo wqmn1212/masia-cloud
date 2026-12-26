@@ -1,6 +1,6 @@
 // 회로를 SPICE 넷리스트로 내보낸다. LTspice·ngspice 에서 같은 회로를 정밀 해석할 때 쓴다.
 import { buildTopology } from './topology.js';
-import { LED_COLORS } from './parts.js';
+import { LED_COLORS, ledVf } from './parts.js';
 
 const VT = 0.025852;
 const SUFFIX = [[1e12, 'T'], [1e9, 'G'], [1e6, 'Meg'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'u'], [1e-9, 'n'], [1e-12, 'p'], [1e-15, 'f']];
@@ -66,10 +66,9 @@ export function toSpice(circuit, { title = 'AEGIS circuit', dt = 1e-5, stop = 1e
       }
       case 'led': {
         const col = LED_COLORS[q.color] ? q.color : 'red';
-        const vf = LED_COLORS[col].vf;
-        const is = 0.02 / (Math.exp(vf / (2 * VT)) - 1);
+        const is = (Number(q.itest) || 0.02) / (Math.exp(ledVf({ ...q, color: col }) / (2 * VT)) - 1), own = q.vf || q.itest;
         const rs = Number(q.rs) > 0 ? ` RS=${spiceNum(q.rs)}` : '';
-        lines.push(`${ref('D')} ${nn(a)} ${nn(b)} ${model(q.model ? `D${q.model}` : `DLED_${col.toUpperCase()}${rs ? `_${lines.length}` : ''}`, `D(IS=${is.toExponential(3)} N=2${rs})`)}`);
+        lines.push(`${ref('D')} ${nn(a)} ${nn(b)} ${model(q.model ? `D${q.model}` : `DLED_${col.toUpperCase()}${rs || own ? `_${lines.length}` : ''}`, `D(IS=${is.toExponential(3)} N=2${rs})`)}`);
         break;
       }
       case 'npn': case 'pnp': {

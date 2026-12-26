@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
-import { PARTS, PART_GROUPS, LED_COLORS, parseSI, formatSI, terminals, TERMINAL_NAMES } from '@/lib/circuit/parts';
+import { PARTS, PART_GROUPS, ledVf, parseSI, formatSI, terminals, TERMINAL_NAMES } from '@/lib/circuit/parts';
 import { traceLabel } from '@/lib/circuit/scope';
 import { PART_MODELS, modelOf } from '@/lib/circuit/library';
 
@@ -124,7 +124,7 @@ export function PropertiesPanel({ part, info, onProps, onRotate, onDelete, onSco
               {kind === 'bool' ? (
                 <div><Switch checked={!!q[k]} onCheckedChange={(v) => set(k, v)} aria-label={label} /></div>
               ) : kind === 'select' ? (
-                <select className="h-8 w-full rounded-md border bg-transparent px-2 text-label" value={q[k]} onChange={(e) => set(k, e.target.value)}>
+                <select className="h-8 w-full rounded-md border bg-transparent px-2 text-label" value={q[k]} onChange={(e) => { if (part.type === 'led' && k === 'color') { const { vf, itest, ...rest } = q; onProps({ ...rest, color: e.target.value }); } else set(k, e.target.value); }}>
                   {Object.entries(options).map(([ok, ov]) => <option key={ok} value={ok}>{ov.label}</option>)}
                 </select>
               ) : unit === '0~1' ? (
@@ -137,7 +137,7 @@ export function PropertiesPanel({ part, info, onProps, onRotate, onDelete, onSco
               )}
             </div>
           ))}
-          {part.type === 'led' && <p className="text-micro text-muted-foreground">순방향 전압 약 {LED_COLORS[q.color]?.vf} V (20 mA 기준)</p>}
+          {part.type === 'led' && <p className="text-micro text-muted-foreground">순방향 전압 약 {ledVf(q)} V ({formatSI(Number(q.itest) || 0.02, 'A')} 기준{q.vf ? ', 데이터시트 값' : ''})</p>}
         </div>
       )}
 

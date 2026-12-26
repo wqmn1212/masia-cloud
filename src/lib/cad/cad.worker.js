@@ -8,10 +8,13 @@ import { checkInterference } from './interference.js';
 import { skipPcbPair } from './pcbParts.js';
 import { MATERIALS, stepName, DRAWING_VIEWS } from './catalog.js';
 import { buildStdParts, STD_PARTS } from './stdParts.js';
-import { assemblyStep } from '../assembly/exportStep.js';
+import { assemblyStep, drawViews } from '../assembly/exportStep.js';
+import { createEditor } from '../assembly/editShape.js';
+import { partMesh } from './partRecipe.js';
 import { programToStep } from './programStep.js';
 
 let ready = null;
+let editor = null; // 통합 설계실에서 그려서 고친 부품
 let current = null; // 마지막으로 만든 조립 { parts: [{... shape}], motion, view: [{id, V, F}] }
 
 function init() {
@@ -89,12 +92,37 @@ self.onmessage = async (event) => {
       post({ id, done: true, result: out }, Object.values(out).flatMap((m) => [m.V.buffer, m.F.buffer, m.N.buffer]));
       return;
     }
+    if (cmd === 'partMesh') {
+      // 데이터시트에서 확인한 치수로 만든 부품 하나의 메시
+      post({ id, progress: '3D 엔진 불러오는 중' });
+      await init();
+      const m = partMesh(R, data.recipe);
+      post({ id, done: true, result: m }, [m.V.buffer, m.F.buffer, m.N.buffer]);
+      return;
+    }
+    if (cmd === 'editMesh') {
+      // 통합 설계실: 면 위에 그려 더하거나 파낸 부품의 메시
+      post({ id, progress: '3D 엔진 불러오는 중' });
+      await init();
+      editor ||= createEditor(R);
+      post({ id, progress: '모양 만드는 중' });
+      const r = await editor.build(data);
+      post({ id, done: true, result: r }, r.mesh ? [r.mesh.V.buffer, r.mesh.F.buffer, r.mesh.N.buffer] : []);
+      return;
+    }
     if (cmd === 'assemblyStep') {
       // 통합 설계실 조립을 STEP 하나로: 올린 STEP 의 솔리드 + 넣은 부품을 지금 자리로 옮겨 묶는다
       post({ id, progress: '3D 엔진 불러오는 중' });
       await init();
       const r = await assemblyStep(R, data, (label) => post({ id, progress: label }));
       post({ id, done: true, result: r }, [r.buffer]);
+      return;
+    }
+    if (cmd === 'drawViews') {
+      // 통합 설계실 도면: 고른 부품이나 조립 전체의 보이는 선·숨은 선
+      post({ id, progress: '3D 엔진 불러오는 중' });
+      await init();
+      post({ id, done: true, result: await drawViews(R, data, (label) => post({ id, progress: label })) });
       return;
     }
     if (!current) throw new Error('먼저 형상을 만들어 주세요');

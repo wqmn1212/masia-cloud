@@ -1,19 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
+import { loadPdfjs } from '@/lib/pdfjs';
 
 // 고정된 PDF 를 쪽별 이미지로 그려 보여 준다 (휴대폰 브라우저마다 다른 PDF 뷰어 대신). 다시 그리지 않고 파일 그대로 그린다.
 // 화면에 들어온 쪽만 그리고, 마지막 쪽 아래 표시가 보이면 onReachEnd 를 한 번 부른다.
 // 디자인 확인처럼 쪽 위에 표시를 얹을 때는 overlay(쪽 번호) 와 onPageClick(쪽, x, y — 0~1 비율) 을 넘긴다.
-let pdfjsPromise = null;
-const loadPdfjs = () => {
-  // legacy 빌드: 오래된 휴대폰 브라우저(Safari 16 등)에서도 열리게. 4.2.67 미만은 악성 PDF 코드 실행 취약점(CVE-2024-4367)이 있다
-  pdfjsPromise ||= Promise.all([import('pdfjs-dist/legacy/build/pdf.mjs'), import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')]).then(([lib, worker]) => {
-    lib.GlobalWorkerOptions.workerSrc = worker.default;
-    return lib;
-  });
-  return pdfjsPromise;
-};
-
 function Page({ doc, number, width, overlay, onPageClick, onPageMove, onPageLeave }) {
   const ref = useRef(null);
   const [visible, setVisible] = useState(number <= 2);
@@ -60,7 +51,7 @@ function Page({ doc, number, width, overlay, onPageClick, onPageMove, onPageLeav
 }
 
 // onPageMove(쪽, x, y)·onPageLeave: 실시간 리뷰에서 내 커서 위치를 알릴 때
-export default function PdfViewer({ url, onReachEnd, className = '', overlay, onPageClick, onPageMove, onPageLeave, maxWidth = 820, endLabel = '계약서 끝', pageUnit = '쪽', errorText = '계약서를 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.' }) {
+export default function PdfViewer({ url, onReachEnd, className = '', overlay, onPageClick, onPageMove, onPageLeave, startPage = 0, maxWidth = 820, endLabel = '계약서 끝', pageUnit = '쪽', errorText = '계약서를 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.' }) {
   const box = useRef(null);
   const end = useRef(null);
   const fired = useRef(false);
@@ -83,6 +74,11 @@ export default function PdfViewer({ url, onReachEnd, className = '', overlay, on
     ro.observe(el);
     return () => ro.disconnect();
   }, [maxWidth]);
+
+  // startPage: 처음에 이 쪽으로 간다 (데이터시트에서 값을 읽은 쪽 보기)
+  useEffect(() => {
+    if (doc && width > 0 && startPage > 1) box.current?.querySelector(`[data-page="${startPage}"]`)?.scrollIntoView({ block: 'start' });
+  }, [doc, width > 0, startPage]);
 
   useEffect(() => {
     if (!doc || !end.current || !onReachEnd) return undefined;

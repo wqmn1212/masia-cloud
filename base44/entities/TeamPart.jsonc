@@ -1,0 +1,212 @@
+{
+  "name": "TeamPart",
+  "type": "object",
+  "description": "팀 부품함: 데이터시트에서 읽어 직원이 확인한 치수로 만든 부품. 통합 설계실에서 끌어다 쓴다 (직원만, 고객에게는 보이지 않음). 지우지 않고 archived 로 숨긴다",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "데이터 격리용 팀 ID"
+    },
+    "name": {
+      "type": "string",
+      "description": "부품 이름"
+    },
+    "maker": {
+      "type": "string",
+      "description": "제조사"
+    },
+    "part_no": {
+      "type": "string",
+      "description": "품번"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "led",
+        "battery",
+        "switch",
+        "motor",
+        "speaker",
+        "connector",
+        "module",
+        "sensor",
+        "ic",
+        "display",
+        "other"
+      ],
+      "description": "부품 종류"
+    },
+    "recipe": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "모양을 만드는 확인한 치수 { shape, dims, tol, dome, ... } (src/lib/cad/partRecipe.js)"
+    },
+    "dims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "description": "치수마다 근거 { key, v, tp, tm, page, quote, from: read|hand, state, ai }. ai 는 AI 가 읽은 값(정확도 확인용)"
+    },
+    "elec": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "description": "전기값 { key, v, ok, page, quote, cond }. ok 가 false 면 아직 확인하지 않은 값"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "데이터시트 { project_id, file_id, name, page }"
+    },
+    "unsure": {
+      "type": "number",
+      "default": 0,
+      "description": "확인하지 않은 전기값 수"
+    },
+    "thumb": {
+      "type": "string",
+      "description": "부품함 카드 그림 (작은 PNG)"
+    },
+    "rev": {
+      "type": "number",
+      "default": 1,
+      "description": "값을 고칠 때마다 1 씩 커진다. 조립은 넣을 때의 판을 그대로 쓴다"
+    },
+    "archived": {
+      "type": "boolean",
+      "default": false,
+      "description": "부품함에서 숨김"
+    },
+    "confirmed_by_name": {
+      "type": "string"
+    },
+    "confirmed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "created_by_name": {
+      "type": "string"
+    },
+    "updated_by_name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "name",
+    "recipe"
+  ],
+  "rls": {
+    "create": {
+      "$and": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "data.account_tier": "master"
+              }
+            },
+            {
+              "user_condition": {
+                "data.account_tier": "service"
+              }
+            },
+            {
+              "user_condition": {
+                "data.account_tier": "sub"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.account_tier": "master"
+          }
+        },
+        {
+          "$and": [
+            {
+              "data.tenant_id": "{{user.data.tenant_id}}"
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "data.account_tier": "service"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.account_tier": "sub"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.account_tier": "master"
+          }
+        },
+        {
+          "$and": [
+            {
+              "data.tenant_id": "{{user.data.tenant_id}}"
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "data.account_tier": "service"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.account_tier": "sub"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.account_tier": "master"
+          }
+        },
+        {
+          "$and": [
+            {
+              "data.tenant_id": "{{user.data.tenant_id}}"
+            },
+            {
+              "user_condition": {
+                "data.account_tier": "service"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

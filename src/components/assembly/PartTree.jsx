@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Eye, EyeOff, Lock, Package, Blend, Box, Cylinder, FileBox, Cpu } from 'lucide-react';
+import { ChevronDown, ChevronRight, Eye, EyeOff, Lock, Package, Blend, Box, CircuitBoard, Cylinder, FileBox, Cpu, PencilRuler } from 'lucide-react';
 import { itemColor, treeRows } from '@/lib/assembly/model';
 
-const ICON = { group: Package, step: FileBox, design: Box, std: Cpu, block: Cylinder };
+const ICON = { group: Package, step: FileBox, design: Box, std: Cpu, block: Cylinder, part: CircuitBoard, draw: PencilRuler };
 const small = 'flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-secondary hover:text-foreground';
 
 // 부품 목록: 붙은 부품은 받침 아래로 들여쓴다. 눈 단추는 보임 → 비침 → 숨김 순서로 바뀐다
