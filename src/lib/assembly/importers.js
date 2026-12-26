@@ -40,11 +40,11 @@ export function syncDesign(before, did, parts) {
   return syncParts(seated ? { ...before, items } : before, did, parts);
 }
 function syncParts(asm, did, parts) {
-  const mine = asm.items.filter((i) => i.src.kind === 'design' && i.src.design === did), have = new Set(mine.map((i) => i.src.part)), now = new Set(parts.map((p) => p.id));
+  const mine = asm.items.filter((i) => i.src.kind === 'design' && i.src.design === did), have = new Set(mine.map((i) => i.src.part)), now = new Set(parts.map((p) => p.id)), skip = new Set(asm.designs?.[did]?.drop);
   const parent = asm.items.find((i) => i.id === mine[0]?.parent)?.id || null, gone = new Set(mine.filter((i) => !now.has(i.src.part)).map((i) => i.id));
-  if (!mine.length || (!gone.size && parts.every((p) => have.has(p.id)))) return asm;
+  if (!mine.length || (!gone.size && parts.every((p) => have.has(p.id) || skip.has(p.id)))) return asm;
   const items = asm.items.filter((i) => !gone.has(i.id)).map((i) => (gone.has(i.parent) ? { ...i, parent } : i));
-  const added = parts.filter((p) => !have.has(p.id)).map((p) => ({ id: uid(), name: p.name, src: { kind: 'design', design: did, part: p.id }, p: [0, 0, 0], q: [...QI], parent, ...(p.color ? { color: p.color } : {}) }));
+  const added = parts.filter((p) => !have.has(p.id) && !skip.has(p.id)).map((p) => ({ id: uid(), name: p.name, src: { kind: 'design', design: did, part: p.id }, p: [0, 0, 0], q: [...QI], parent, ...(p.color ? { color: p.color } : {}) }));
   return { ...asm, items: [...items, ...added] };
 }
 

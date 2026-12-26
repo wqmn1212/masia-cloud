@@ -1,6 +1,6 @@
 // 공통 조립 파일: 어디서 온 부품이든(표준 부품·치수로 만든 블록·올린 STEP·기본 케이스·데이터시트로 만든 팀 부품) 한 목록에 자리와 함께 담는다.
 // 좌표는 CAD 와 같다 (mm, Z 위, 앞쪽 = −Y). 부품의 p·q 는 세계 좌표이고, 붙은 부품(parent)을 옮기면 아래 부품도 같이 옮긴다.
-// { v: 1, items: [{ id, name, src, p, q, parent, on, hidden, locked, color }], designs: { [id]: { template, params, program, std, label } }, parts: { [부품@판]: 팀 부품 사본 }, sheets?: { all | [부품 id]: 도면 설정 (sheet.js) }, run?: 전기값·작동 묶음·움직임 (live.js) }
+// { v: 1, items: [{ id, name, src, p, q, parent, on, hidden, locked, color }], designs: { [id]: { template, params, program, std, label, drop?: 뺀 부품 } }, parts: { [부품@판]: 팀 부품 사본 }, sheets?: { all | [부품 id]: 도면 설정 (sheet.js) }, run?: 전기값·작동 묶음·움직임 (live.js) }
 //   src: { kind: 'std', std } · { kind: 'block', shape: 'box'|'cyl'|'board', size: [x, y, z] } · { kind: 'step', file, index } · { kind: 'design', design, part } · { kind: 'part', part, rev } · { kind: 'draw' } · { kind: 'group', file? }
 //        src.feats: 면 위에 그려 더하거나 파낸 것 (src/lib/sketch/feature.js). 올린 STEP 도 원본은 그대로 두고 바꾼 내용만 여기에 담는다
 //   parts: 넣을 때의 팀 부품을 그대로 담아 둔다. 부품함에서 값을 고쳐도 이미 만든 조립은 저절로 바뀌지 않는다
@@ -81,7 +81,7 @@ export function cleanAssembly(raw) {
     for (let p = it.parent; p; p = by.get(p).parent) { if (seen.has(p)) { it.parent = null; break; } seen.add(p); }
   }
   const used = new Set(out.items.filter((i) => i.src.kind === 'design').map((i) => i.src.design));
-  for (const [k, d] of Object.entries(raw?.designs || {})) if (used.has(k) && d?.template) out.designs[k] = { template: d.template, params: d.params || {}, ...(d.program ? { program: d.program } : {}), ...(d.std?.length ? { std: d.std } : {}), label: text(d.label, 60) };
+  for (const [k, d] of Object.entries(raw?.designs || {})) if (used.has(k) && d?.template) out.designs[k] = { template: d.template, params: d.params || {}, ...(d.program ? { program: d.program } : {}), ...(d.std?.length ? { std: d.std } : {}), ...(Array.isArray(d.drop) && d.drop.length ? { drop: [...new Set(d.drop.map((x) => text(x, 60)).filter(Boolean))].slice(0, 60) } : {}), label: text(d.label, 60) };
   for (const it of out.items) { const k = partKey(it.src); if (k && !out.parts[k]) { const s = cleanSnapshot(raw?.parts?.[k]); if (s) out.parts[k] = s; } }
   out.items = out.items.filter((i) => (i.src.kind !== 'design' || out.designs[i.src.design]) && (i.src.kind !== 'part' || out.parts[partKey(i.src)]));
   for (const it of out.items) if (it.parent && !out.items.some((i) => i.id === it.parent)) it.parent = null;
@@ -166,7 +166,14 @@ export function removeItem(asm, id) {
   const it = asm.items.find((i) => i.id === id);
   if (!it) return asm;
   const drop = it.src.kind === 'group' ? withChildren(asm.items, id) : new Set([id]);
-  return { ...asm, items: asm.items.filter((i) => !drop.has(i.id)).map((i) => (i.parent && drop.has(i.parent) ? { ...i, parent: it.parent } : i)) };
+  const items = asm.items.filter((i) => !drop.has(i.id)).map((i) => (i.parent && drop.has(i.parent) ? { ...i, parent: it.parent } : i));
+  return { ...asm, items, designs: dropParts(asm.designs, asm.items.filter((i) => drop.has(i.id)), items) };
+}
+/** 케이스 설계에서 뺀 부품을 적어 둔다. 치수를 바꾸거나 다시 열 때 되살아나지 않게 */
+function dropParts(designs, gone, left) {
+  let out = designs;
+  for (const { src } of gone) if (src.kind === 'design' && out[src.design] && left.some((i) => i.src.design === src.design) && !left.some((i) => i.src.design === src.design && i.src.part === src.part)) out = { ...out, [src.design]: { ...out[src.design], drop: [...new Set([...(out[src.design].drop || []), src.part])] } };
+  return out;
 }
 
 /** 팀 부품을 다른 판으로 바꾼다 (이 조립에 든 같은 부품 모두). 자리는 그대로 둔다 */

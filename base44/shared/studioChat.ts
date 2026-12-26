@@ -95,7 +95,7 @@ OPERATIONS. ids are part numbers as strings, e.g. "3". A part added in the same 
 - cut: remove material from one part: ids (one), side = the outside face to cut from, shape circle | rect | slot, at = list of points {x,y,z} on that face in world coordinates (the coordinate along the face direction may be left out), dia for circle, w (horizontal) and h (vertical or depth direction) for rect and slot, r = corner radius, depth: "wall" = through that wall only (default for holes), "all" = through the whole part, "mm" + mm = pocket depth.
 - boss: add material on a face: same fields, mm = height.
 - feature: ids (one), name = feature name listed above, how = remove | off | on.
-- case: start a new basic case: template (${CHAT_TEMPLATES.map((k) => `${k} = ${TEMPLATE_GUIDE[k].label}`).join(', ')}), params [{key, value}]. Allowed keys: ${CHAT_TEMPLATES.map((k) => `${k}: ${Object.keys(TEMPLATE_GUIDE[k].keys).join(', ')}`).join(' | ')}. Only when the user asks for a new case or product body.
+- case: start a new basic case: template (${CHAT_TEMPLATES.map((k) => `${k} = ${TEMPLATE_GUIDE[k].label}`).join(', ')}), params [{key, value}]. Allowed keys: ${CHAT_TEMPLATES.map((k) => `${k}: ${Object.keys(TEMPLATE_GUIDE[k].keys).join(', ')}`).join(' | ')}. Only when the user asks for a new case or product body. If it should go around parts that are already placed ("a case for these parts", "부품이 들어갈 케이스"), give those parts as ids: the program then sizes the case around them, seats them on its floor and leaves out its own sample board, battery and connector. In that case leave out the outer dimensions unless the user stated them.
 - view: look, section (cut the view open), explode, ids (one, zoom to it). It changes only the view.
 - undo: undo the last change.
 
@@ -147,7 +147,7 @@ export function cleanOps(raw: unknown, known: Set<number>, teamIds: Set<string>)
     if (o.do === 'color') { op.color = hex(o.color); if (!op.color) continue; }
     if (o.do === 'size') { op.size = sizeOf(o.size); if (!op.size) continue; }
     if (o.do === 'param' || o.do === 'case') {
-      if (o.do === 'case') { if (!TEMPLATE_GUIDE[o.template]) continue; op.template = o.template; delete op.ids; }
+      if (o.do === 'case') { if (!TEMPLATE_GUIDE[o.template]) continue; op.template = o.template; if (!ids.length) delete op.ids; }
       op.params = {};
       for (const kv of list(o.params).slice(0, 40)) { const k = str(kv?.key, 32), t = str(typeof kv?.value === 'number' ? String(kv.value) : kv?.value, 20), n = Number(t.replace(/\s*(mm|deg|°|%)$/i, '')); if (/^[a-z_][a-z0-9_]*$/i.test(k) && t) op.params[k] = Number.isFinite(n) ? n : t; }
       if (o.do === 'param' && !Object.keys(op.params).length) continue;

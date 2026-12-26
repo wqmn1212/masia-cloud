@@ -129,7 +129,7 @@ class Hand {
     }
     return this.beside(spec, shape);
   }
-  beside(spec, shape) { return { ...besidePose(this.asm, this.of, spec.src, shape, this.aside), where: this.asm.items.length ? '제품 옆' : '화면 가운데', out: this.asm.items.length > 0 }; }
+  beside(spec, shape) { return { ...besidePose(this.asm, this.of, spec.src, shape, this.aside), where: this.asm.items.some((i) => i.src.kind !== 'group' && !this.aside.has(i.id)) ? '제품 옆' : '바닥 위', out: this.asm.items.length > 0 }; }
   /** 구멍 묶음 하나 고르기 */
   holes(spec, targets, want = null) { const shape = this.shape(spec.src, spec.name); return holeSets(this.asm, this.of, targets, spec.src, shape, want)[0] || null; }
   /** 케이스와 기판을 통틀어 이 나사가 끝까지 들어가는 구멍 묶음 */
@@ -201,7 +201,69 @@ export function featsFor(item, shape, op, { bbox } = {}) {
 }
 const shapeText = (op) => (op.shape === 'circle' ? `Ø${mm(op.dia)}` : `${mm(op.w)} × ${mm(op.h)}`);
 
-// ── 5. 작업 하나씩
+// ── 5. 놓인 부품을 감싸는 케이스
+const asPlaced = (i) => ({ src: i.src, name: i.name, q: i.q, on: i.on });
+/** 부품들을 구멍 묶음의 가까운 구멍에 하나씩 */
+function toHoles(h, ids, set) {
+  const left = [...set.holes], done = [];
+  for (const id of ids) {
+    const c = boxCenter(h.box(id)), hole = left.sort((a, b) => Math.hypot(...sub(a.c, c)) - Math.hypot(...sub(b.c, c))).shift(); if (!hole) break;
+    const at = h.holeAt(asPlaced(h.item(id)), hole); h.asm = moveItem(h.asm, id, at.p, at.q, { on: at.on, parent: at.parent }); h.touched.add(id); done.push(id);
+  }
+  return done;
+}
+/** 감쌀 부품: 케이스는 빼고, 부품표로 넣은 묶음은 풀어서 하나씩 (나사를 케이스 구멍에 넣으려고). 올린 STEP 묶음은 한 덩어리로 둔다 */
+function looseOf(h, refs) {
+  const kids = (id) => h.asm.items.filter((i) => i.parent === id), open = (id) => (h.item(id).src.kind === 'group' && !kids(id).some((i) => ['step', 'draw'].includes(i.src.kind)) ? kids(id).flatMap((i) => open(i.id)) : [id]);
+  const ids = h.roots([...new Set(h.roots(h.ids(refs)).flatMap(open))]).filter((id) => h.item(id).src.kind !== 'design');
+  return ids.length ? h.free(ids) : [];
+}
+const RAD = Math.PI / 180, POST = 3.5; // 귀퉁이 나사 기둥 반지름 (src/lib/cad/builders.js 와 같은 값)
+/** 사각 케이스의 겉에서 나사 기둥 안쪽 끝까지. rc: 평면 모서리 R */
+const postAt = (rc, dw, lean) => { const off = rc - dw - 1.2 - POST; return (off >= 0 ? rc - off * Math.SQRT1_2 + POST : dw + 1.2 + 2 * POST + lean) + 1; };
+/** 속에 들어갈 크기 [가로, 세로, 높이] → 케이스 치수. 견본 배터리·버튼·USB 는 없이 만든다. 넉넉한 틈: g */
+const WRAP = {
+  box([x, y, z], p, g) {
+    const H = z + 2 * p.wall + 6.5 + g, lean = H * Math.tan(p.draft * RAD), dw = p.wall / Math.cos(p.draft * RAD), side = dw + lean + 1 + g / 2, post = Math.max(side, postAt(p.corner, dw, lean)) + g / 2;
+    return { height: H, width: x + 2 * (x >= y ? post : side), depth: y + 2 * (x >= y ? side : post), pcb_w: 10, pcb_d: 10 };
+  },
+  handheld([x, y, z], p, g) {
+    const H = z + 2 * p.wall + 6.5 + g, lean = H * Math.tan(p.draft * RAD), dw = p.wall / Math.cos(p.draft * RAD), W = Math.max(25, x + 2 * (dw + lean + 1 + g / 2)), rc = Math.max(2, Math.min(W / 2 - 1, 40)), e = Math.max(0, x / 2 - (W / 2 - rc)), r = rc - dw - lean;
+    return { height: H, width: W, length: y + 2 * (Math.max(postAt(rc, dw, lean), rc - Math.sqrt(Math.max(0, r * r - e * e)) + 1) + g / 2) };
+  },
+  cylinder([x, y, z], p, g) { const H = z + 2 * p.wall + 9 + g; return { height: H, dia: 2 * (Math.hypot(x, y) / 2 + p.wall + 1.2 + 2 * POST + H * Math.tan(p.draft * RAD) + 1.5 + g / 2), cap_h: Math.max(10, H * 0.3), outlet_d: 0, pcb_d: 10 }; },
+};
+const SHELL_PART = /^(upper_case|lower_case|body|cap|button_\d+)$/, OUTER = ['width', 'depth', 'height', 'length', 'dia'];
+/** 이미 놓은 부품(load)을 감싸는 케이스. 사람이 정한 치수는 그대로 두고 나머지 치수만 부품에 맞춘다. 견본 기판과 배터리는 넣지 않는다 */
+async function wrapCase(h, op, load, bolts) {
+  const T = TEMPLATES[op.template], before = h.asm, did = uid('d'), B = boxOfIds(before, h.of, load) || stop('감쌀 부품의 형상을 아직 만들지 못했습니다'), S = boxSize(B), c = boxCenter(B), turn = op.template === 'handheld' && S[0] > S[1], need = turn ? [S[1], S[0], S[2]] : S;
+  const leaves = [...new Set(load.flatMap((id) => [...withChildren(before.items, id)]))].map((id) => before.items.find((i) => i.id === id)).filter((i) => i.src.kind !== 'group' && !isFastener(i)).slice(0, 60), free = OUTER.some((k) => T.params.some((p) => p.key === k) && op.params[k] === undefined);
+  let lift = null, d, err = '';
+  for (const g of free ? [0, 5, 12] : [0]) {
+    const base = { ...defaultParams(op.template), buttons: 0, usb: 'none', battery: 0, ...op.params }, fit = Object.fromEntries(Object.entries(WRAP[op.template](need, cleanAnyParams(op.template, base), g)).map(([k, v]) => [k, Math.ceil(v)]));
+    d = { template: op.template, params: cleanAnyParams(op.template, { ...base, ...fit, ...op.params }), label: T.label };
+    const parts = await h.env.build(did, d).catch((e) => { err = e?.message || '계산 실패'; return null; });
+    if (!parts) continue;
+    d.drop = parts.filter((p) => !SHELL_PART.test(p.id)).map((p) => p.id);
+    const made = designItems(did, T.label, parts.filter((p) => SHELL_PART.test(p.id)), before.items), only = moveItem({ ...before, items: made, designs: { [did]: d } }, made[0].id, [c[0], c[1], B[2]], turn ? qAxis([0, 0, 1], 90) : QI);
+    h.asm = addItems(before, only.items, { [did]: d }); await h.ready();
+    // 바닥에서 조금씩 띄워 보며 모든 부품이 닿지 않는 첫 높이를 찾는다 (원통 바닥에는 리브가 있다)
+    const lifts = [0.3, 1, 2, 3.5, 5.4, 8].map((v) => v + d.params.wall); let k = 0;
+    for (let n = 0; n < leaves.length && k >= 0; n++) { const i = leaves[n], at = await h.env.free(only, { ...i, parent: null }, lifts.slice(k).map((v) => ({ p: add(i.p, [0, 0, v]), q: i.q }))); if (at < 0) k = -1; else if (at > 0) { k += at; n = -1; } }
+    if (k >= 0) { lift = lifts[k]; break; }
+  }
+  if (h.asm === before) stop(`케이스를 만들지 못했습니다 (${err})`);
+  for (const id of load) { const i = h.item(id); h.asm = moveItem(h.asm, id, add(i.p, [0, 0, lift ?? d.params.wall + 0.3]), i.q); h.touched.add(id); }
+  const mine = h.asm.items.filter((i) => i.src.design === did).map((i) => i.id), size = boxSize(boxOfIds(h.asm, h.of, mine.filter((id) => !/^button_/.test(h.item(id).src.part)))), set = new Map(); mine.forEach((id) => h.touched.add(id));
+  for (const id of bolts) { const k = shapeKey(h.item(id).src); set.set(k, [...(set.get(k) || []), id]); }
+  let fixed = 0, aside = 0;
+  for (const ids of set.values()) { const holes = h.holes(asPlaced(h.item(ids[0])), mine, ids.length); const done = holes?.ok ? toHoles(h, ids, holes) : []; fixed += done.length;
+    for (const id of ids.filter((x) => !done.includes(x))) { const s = asPlaced(h.item(id)), at = h.beside(s, h.shape(s.src, s.name)); h.asm = moveItem(h.asm, id, at.p, at.q, { on: at.on, parent: null }); h.aside.add(id); h.touched.add(id); aside++; } // 케이스 벽에 걸리지 않게 옆으로
+  }
+  return `${T.label} ${sizeText(size.map(r1))} mm: ${h.names(load)}${ro(h.names(load)) === '로' ? '를' : '을'} 감싸게 만듦${lift === null ? '. 다 들어가지 않아 겹친 곳이 있습니다' : ''}${fixed ? `, 나사 ${fixed}개는 케이스 구멍에` : ''}${aside ? `. 나사 ${aside}개는 맞는 구멍이 없어 옆에 두었습니다` : ''}`;
+}
+
+// ── 6. 작업 하나씩
 const WORK = {
   move(h, op) {
     const ids = h.free(h.roots(h.ids(op.ids)));
@@ -211,12 +273,10 @@ const WORK = {
   },
   place(h, op) {
     const ids = h.free(h.roots(h.ids(op.ids))), done = [];
-    const spec = (i) => ({ src: i.src, name: i.name, q: i.q, on: i.on });
+    const spec = asPlaced;
     if (op.holes_of) {
       const target = h.one(op.holes_of) || stop('구멍이 있는 부품을 찾지 못했습니다'), set = h.holes(spec(h.item(ids[0])), [target], ids.length) || stop(`${h.name(target)}: 맞는 크기의 빈 구멍이 없습니다`);
-      const left = [...set.holes];
-      for (const id of ids) { const i = h.item(id), c = boxCenter(h.box(id)), hole = left.sort((a, b) => Math.hypot(...sub(a.c, c)) - Math.hypot(...sub(b.c, c))).shift(); if (!hole) break; const at = h.holeAt(spec(i), hole); h.asm = moveItem(h.asm, id, at.p, at.q, { on: at.on, parent: at.parent }); h.touched.add(id); done.push(id); }
-      return `${h.names(done)}: ${h.name(target)}의 구멍에 맞춤`;
+      return `${h.names(toHoles(h, ids, set))}: ${h.name(target)}의 구멍에 맞춤`;
     }
     const on = h.one(op.on) || stop('놓을 부품을 찾지 못했습니다'); let where = '';
     for (const id of ids) {
@@ -323,7 +383,9 @@ const WORK = {
     return `${T?.label || '케이스'}: ${keys.map((k) => `${named(k)?.label || k} ${show(k, d.params[k])} → ${show(k, next[k])}`).join(', ')}${off.length ? ` (${off.map((k) => named(k).label).join(', ')}은 넣을 수 있는 범위로 맞춤)` : ''}`;
   },
   async case(h, op) {
-    const T = TEMPLATES[op.template], d = { template: op.template, params: cleanAnyParams(op.template, { ...defaultParams(op.template), ...op.params }), label: T.label }, did = uid('d');
+    const T = TEMPLATES[op.template], inside = op.ids ? looseOf(h, op.ids) : [], load = inside.filter((id) => !isFastener(h.item(id)));
+    if (load.length && WRAP[op.template]) return wrapCase(h, op, load, inside.filter((id) => !load.includes(id)));
+    const d = { template: op.template, params: cleanAnyParams(op.template, { ...defaultParams(op.template), ...op.params }), label: T.label }, did = uid('d');
     const parts = await h.env.build(did, d).catch((e) => stop(`케이스를 만들지 못했습니다 (${e?.message || '계산 실패'})`)), made = designItems(did, T.label, parts, h.asm.items);
     h.asm = addItems(h.asm, made, { [did]: d }); made.forEach((i) => h.touched.add(i.id));
     await h.ready();
@@ -386,7 +448,7 @@ export async function runOps(asm, ops, env, refs) {
   return { asm: h.asm, done, failed, ids: [...h.touched].filter((id) => h.item(id)), view, undo: false };
 }
 
-// ── 6. 부품표 → 부품
+// ── 7. 부품표 → 부품
 export const MAX_ROW = 60, MAX_FILE = 250;
 const byArea = (a, b) => b.area - a.area;
 /**
@@ -452,7 +514,7 @@ export async function placeParts(asm, file, env, onStep = () => {}) {
   return { asm: made || newBoard ? h.asm : asm, rows, ids: [...h.touched].filter((id) => h.item(id)), made, board: newBoard };
 }
 
-// ── 7. 데이터시트 → 부품
+// ── 8. 데이터시트 → 부품
 const EXTRA = [['pin', /^pin_/], ['hole', /^hole_/], ['flange', /^fl_/], ['top', /^(top_|total_h)/], ['comp', /^comp_/]];
 /**
  * 두 번 읽은 결과(mergeReads) → 조립에 넣을 부품 사본. 두 값이 다르면 앞의 값을 쓰고 고를 수 있게 남긴다
