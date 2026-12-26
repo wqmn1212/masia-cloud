@@ -1,0 +1,400 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Link } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, Camera, ChevronDown, Download, FileText, Files, HelpCircle, Layers, Loader2, Magnet, MousePointer2, Move3d, PanelLeft, PanelRight, Redo2, RefreshCw, Rotate3d, Ruler, Scissors, Undo2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { toast } from '@/components/ui/use-toast';
+import AssemblyCanvas from '@/components/assembly/AssemblyCanvas';
+import CheckPanel, { issuesOf } from '@/components/assembly/CheckPanel';
+import DrawingPane, { isDrawing } from '@/components/assembly/DrawingPane';
+import ItemPanel from '@/components/assembly/ItemPanel';
+import PartShelf from '@/components/assembly/PartShelf';
+import PartTree from '@/components/assembly/PartTree';
+import StartPanel from '@/components/assembly/StartPanel';
+import useAssemblyState from '@/components/assembly/useAssemblyState';
+import { asmKey, SaveConflict, saveAssembly } from '@/lib/assembly/api';
+import { designItems, fillHoles, sameHoles, stdItems, stepItems, syncDesign } from '@/lib/assembly/importers';
+import { add, boxCenter, boxOf, boxSize, boxUnion, dot, mul, qAxis, qRot } from '@/lib/assembly/math';
+import { addItems, cleanAssembly, cleanSize, copyItems, fitList, flagIds, freeName, hiddenIds, moveItem, partCounts, removeItem, rotateItem, shapeKey, uid, updateItem, withChildren } from '@/lib/assembly/model';
+import { boltAxis, seatOf } from '@/lib/assembly/seat';
+import { createShapeStore, readModel } from '@/lib/assembly/shapeStore';
+import { placeOn } from '@/lib/assembly/snap';
+import { cadCall } from '@/lib/cad/cadClient';
+import { cleanAnyParams, defaultParams, TEMPLATES, templateOf } from '@/lib/cad/catalog';
+import { addProtoFiles, errorText, protoKeys, signProtoFile, uploadProtoFile } from '@/lib/prototypeApi';
+import { isModelFile } from '@/lib/protoModel';
+import { useLeaveGuard } from '@/lib/useLeaveGuard';
+
+const TOOLS = [['select', '고르기', MousePointer2, 'Q'], ['move', '옮기기', Move3d, 'W'], ['rotate', '돌리기', Rotate3d, 'E'], ['measure', '재기', Ruler, 'T']];
+const VIEWS = [['iso', '비스듬히'], ['front', '앞'], ['back', '뒤'], ['left', '왼쪽'], ['right', '오른쪽'], ['top', '위'], ['bottom', '아래']];
+const tbtn = (on) => `flex h-9 items-center gap-1.5 rounded-md px-2 text-caption ${on ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-secondary'}`;
+const save2 = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+const safe = (s) => String(s || '').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 60) || 'assembly';
+
+function Help({ onClose }) {
+  const rows = [['부품 넣기', '왼쪽 부품함의 카드를 끌어 화면의 부품 위에 놓습니다. 카드를 누르기만 하면 커서를 따라다닙니다.'], ['부품 옮기기', '부품을 한 번 눌러 고른 다음 끕니다. 다른 면 위로 가면 그 면에 붙습니다. Shift 를 누르고 있으면 지금 면에서만 움직입니다.'], ['화면 돌리기', '빈 곳이나 고르지 않은 부품을 끕니다. 휠은 확대, 오른쪽 단추로 끌면 화면 이동입니다.'], ['90° 돌리기', '끄는 중이나 고른 뒤에 R'], ['조금씩 옮기기', '화살표 키 (Shift 와 함께 10배), PageUp·PageDown 은 위아래'], ['되돌리기', 'Ctrl+Z, 다시 하기 Ctrl+Y'], ['복사·빼기', 'Ctrl+D, Delete'], ['크게 보기', '부품을 고르고 F, 숨기기 H']];
+  return (
+    <div className="absolute right-3 top-14 z-20 w-80 rounded-xl border bg-card p-4 shadow-lg" data-studio-panel="">
+      <div className="flex items-center justify-between"><h2 className="text-label font-semibold">사용 방법</h2><Button size="sm" variant="ghost" onClick={onClose}>닫기</Button></div>
+      <dl className="mt-2 space-y-2">{rows.map(([t, d]) => <div key={t}><dt className="text-caption font-medium">{t}</dt><dd className="text-caption text-muted-foreground">{d}</dd></div>)}</dl>
+    </div>
+  );
+}
+
+// 통합 설계실 한 화면: 부품 목록·부품함 | 3D | 속성·검사. 조립안(row) 하나를 연다
+export default function StudioRoom({ project, user, row: first, rows, onOpen, wide }) {
+  const qc = useQueryClient();
+  const [row, setRow] = useState(first), [title, setTitle] = useState(first?.title || `조립 ${rows.length + 1}`);
+  const { asm, now, apply, quiet, undo, redo, canUndo, canRedo } = useAssemblyState(() => cleanAssembly(first?.data));
+  const [store, setStore] = useState(null);
+  useEffect(() => { const s = createShapeStore({ sign: (fid) => signProtoFile(project.id, fid) }); setStore(s); return () => s.close(); }, [project.id]);
+  const [sel, setSel] = useState(null), [tool, setTool] = useState('select'), [magnet, setMagnet] = useState(true), [step, setStep] = useState(0.5);
+  const [cut, setCut] = useState(null), [explode, setExplode] = useState(0), [ruler, setRuler] = useState(null), [help, setHelp] = useState(false);
+  const [pane, setPane] = useState(null), [left, setLeft] = useState(wide), [right, setRight] = useState(wide);
+  const [busy, setBusy] = useState(''), [saving, setSaving] = useState('idle'), [conflict, setConflict] = useState(null), [savedAt, setSavedAt] = useState(first?.updated_date || null);
+  const [result, setResult] = useState(null), [checking, setChecking] = useState(false), [withBase, setWithBase] = useState(false), [picked, setPicked] = useState(null);
+  const api = useRef(null), saved = useRef(asm), savedTitle = useRef(title), lock = useRef(false), paramTimer = useRef({});
+  const editable = wide;
+  const version = useSyncExternalStore(store?.subscribe || (() => () => {}), store?.version || (() => 0));
+  const files = project.files || [];
+
+  // ── 형상 불러오기
+  useEffect(() => { if (store) { store.ensure(asm, files); if (editable) store.loadStd().catch((e) => toast({ title: '부품함을 불러오지 못했습니다', description: errorText(e), variant: 'destructive' })); } }, [store]);
+  useEffect(() => {
+    if (!store) return;
+    store.ensure(asm, files);
+    for (const [did, d] of Object.entries(asm.designs)) store.loadDesign(did, d)?.then((parts) => parts && quiet((a) => syncDesign(a, did, parts))).catch(() => {});
+  }, [asm.items, asm.designs, store, files.length]);
+  const broken = useMemo(() => (store ? [...store.files.entries()].filter(([fid, f]) => f.state === 'error' && asm.items.some((i) => i.src.file === fid)) : []), [store, version, asm.items]);
+  const ready = useMemo(() => !!store && asm.items.every((i) => { const k = shapeKey(i.src); return !k || store.get(k) || store.files.get(i.src.file)?.state === 'error' || store.designs.get(i.src.design)?.state === 'error'; }), [store, version, asm.items]);
+  const loading = !ready || [...(store?.designs.values() || [])].some((d) => d.state === 'loading');
+
+  const hidden = useMemo(() => hiddenIds(asm.items), [asm.items]), ghosts = useMemo(() => flagIds(asm.items, 'ghost'), [asm.items]), locks = useMemo(() => flagIds(asm.items, 'locked'), [asm.items]);
+  const item = asm.items.find((i) => i.id === sel) || null;
+  const selection = useMemo(() => (item ? (item.src.kind === 'group' ? withChildren(asm.items, item.id) : new Set([item.id])) : new Set()), [item, asm.items]);
+  const nameOf = useCallback((id) => { const i = now.current.items.find((x) => x.id === id); return i ? `${i.name}${hiddenIds(now.current.items).has(id) ? ' (숨김)' : ''}` : '넣는 부품'; }, [now]);
+
+  // ── 겹침 검사: 놓은 뒤 전체를 본다 (끄는 중에는 nearCheck 가 움직이는 부품만 본다)
+  useEffect(() => {
+    if (!asm.items.length) { setResult(null); return undefined; }
+    if (!store || !ready || loading) return undefined;
+    let alive = true;
+    const t = setTimeout(() => {
+      setChecking(true);
+      store.check(fitList(asm.items, {}, boltAxis), { withBase }).then((r) => { if (alive && r) { setResult(r); setChecking(false); } }).catch(() => alive && setChecking(false));
+    }, 250);
+    return () => { alive = false; clearTimeout(t); };
+  }, [store, ready, loading, asm.items, version, withBase]);
+  const nearCheck = useCallback((items, moving) => store.near(fitList(items, {}, boltAxis), moving), [store]);
+  const issues = useMemo(() => issuesOf(result, nameOf).filter((i) => i.ids.every((id) => asm.items.some((x) => x.id === id))), [result, asm.items, nameOf]);
+  const bad = useMemo(() => new Set(issues.filter((i) => i.kind === 'overlap' && !i.base).flatMap((i) => i.ids)), [issues]);
+  const marks = useMemo(() => issues.filter((i) => i.at).slice(0, 200).map((i) => ({ at: i.at, kind: i.kind, focus: i.key === picked })), [issues, picked]);
+
+  // ── 저장
+  const dirty = editable && (asm !== saved.current || (row && title !== savedTitle.current));
+  useLeaveGuard(dirty && saving !== 'saving', { message: '방금 바꾼 조립을 저장하는 중입니다. 떠날까요?' });
+  const save = useCallback(async (opt = {}) => {
+    if (lock.current) return;
+    const cur = now.current;
+    if (!opt.row && !row && !cur.items.length) return;
+    lock.current = true; setSaving('saving');
+    try {
+      const sum = result ? { overlaps: result.overlaps.filter((o) => !o.base).length, tight: result.tight.length, bolts: result.bolts.filter((o) => !o.base).length, checked_at: new Date().toISOString() } : null;
+      const r = await saveAssembly({ row: opt.row === undefined ? row : opt.row, project, title: opt.title || title, asm: cur, summary: sum, user });
+      saved.current = cur; savedTitle.current = opt.title || title;
+      setRow(r); setSavedAt(new Date().toISOString()); setSaving('idle'); setConflict(null);
+      if (opt.title) setTitle(opt.title);
+      qc.invalidateQueries({ queryKey: asmKey(project.id) });
+    } catch (e) {
+      if (e instanceof SaveConflict) { setConflict(e.row); setSaving('idle'); } else { console.error('saveAssembly', e); setSaving('error'); }
+    }
+    lock.current = false;
+  }, [row, title, project, user, result, qc, now]);
+  useEffect(() => {
+    if (!dirty || conflict || saving === 'saving') return undefined;
+    const t = setTimeout(() => save(), saving === 'error' ? 15000 : 2500);
+    return () => clearTimeout(t);
+  }, [asm, title, dirty, conflict, saving, save]);
+
+  // ── 부품 넣기·옮기기
+  const onPlace = (it, at) => { const id = uid(); apply((a) => addItems(a, [{ ...it, id, name: freeName(a.items, it.name), p: at.p, q: at.q, on: at.on, parent: at.parent }])); setSel(id); setTool('select'); };
+  const onMove = (id, at) => apply((a) => { const it = a.items.find((i) => i.id === id), keep = !at.parent && a.items.find((i) => i.id === it?.parent)?.src.kind === 'group'; return moveItem(a, id, at.p, at.q, { on: at.on, parent: keep ? it.parent : at.parent }); });
+  const grab = (src, name, e) => { document.activeElement?.blur?.(); if (src.kind === 'block') store.ensure({ items: [{ src }], designs: {} }); if (api.current) { setExplode(0); setTool('select'); api.current.begin({ id: '__new', name, src, p: [0, 0, 0], q: [0, 0, 0, 1], parent: null }, { x: e.clientX, y: e.clientY }); } };
+  const keyAdd = (src, name) => {
+    store.ensure({ items: [{ src }], designs: {} });
+    const go = (n = 0) => {
+      const rec = store.of(src);
+      if (!rec?.pick) { if (n < 40) setTimeout(() => go(n + 1), 100); return; }
+      const b = api.current?.bounds(), at = b ? [b[3] + 15 + (rec.bbox[3] - rec.bbox[0]) / 2, (b[1] + b[4]) / 2, b[2]] : [0, 0, 0];
+      onPlace({ src, name }, placeOn({ id: null, t: 0, point: at, n: [0, 0, 1], face: null }, { shape: rec.pick, seat: { ...seatOf(src), into: false } }, { step, magnet: false }));
+    };
+    go();
+  };
+  const copy = () => { if (!item) return; const b = api.current?.boxOf(item.id), d = b ? boxSize(b)[0] + 3 : 10; let ids; apply((a) => { const r = copyItems(a, item.id, [d, 0, 0]); ids = r.ids; return r.asm; }); if (ids) setSel(ids[0]); };
+  const remove = () => { if (!item) return; apply((a) => removeItem(a, item.id)); setSel(null); };
+  const flag = (id, f) => apply((a) => updateItem(a, id, f), `flag${id}`);
+  /** 90° 돌리기. 면에 붙은 부품은 돌린 뒤에도 그 면에 닿게 높이를 맞춘다 */
+  const spin = (axis) => {
+    const b = item && api.current?.boxOf(item.id);
+    if (!b || locks.has(item.id)) return;
+    apply((a) => {
+      let next = rotateItem(a, item.id, qAxis(axis, 90), boxCenter(b));
+      const rec = store.of(item.src), after = next.items.find((i) => i.id === item.id);
+      if (item.parent && item.on && rec?.pick && !seatOf(item.src).into) {
+        const low = (i) => { let m = Infinity; const V = rec.pick.V; for (let k = 0; k < V.length; k += 3) m = Math.min(m, dot(qRot(i.q, [V[k], V[k + 1], V[k + 2]]), item.on)); return m + dot(i.p, item.on); };
+        next = moveItem(next, item.id, add(after.p, mul(item.on, low(item) - low(after))), after.q);
+      }
+      return next;
+    });
+  };
+  const slide = (d, tag) => item && !locks.has(item.id) && apply((a) => { const i = a.items.find((x) => x.id === item.id); return moveItem(a, i.id, add(i.p, d), i.q); }, tag);
+
+  // ── 파일 넣기
+  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: protoKeys.project(project.id) }), qc.invalidateQueries({ queryKey: protoKeys.list })]);
+  const addModel = (meta) => {
+    const f = store.files.get(meta.id);
+    if (f?.state !== 'ready') throw new Error(f?.error || '파일을 열지 못했습니다');
+    const list = stepItems(meta, f.parts, now.current.items), first = !now.current.items.length;
+    apply((a) => addItems(a, list));
+    if (first) { setSel(null); return; }
+    setSel(list[0].id); setTool('move'); // 다른 부품이 이미 있으면 바로 옮길 수 있게 손잡이를 단다
+    toast({ title: `${meta.name} 을 넣었습니다`, description: '파일에 적힌 자리 그대로 놓았습니다. 화살표 손잡이를 끌어 옮기세요.' });
+  };
+  const openStep = async (f) => { setBusy(`${f.name} 여는 중 (큰 파일은 잠시 걸립니다)`); try { await store.loadFile(f.id, f.name); addModel(f); } catch (e) { toast({ title: 'STEP 을 열지 못했습니다', description: errorText(e), variant: 'destructive' }); } setBusy(''); };
+  const takeFiles = async (list) => {
+    if (!editable) return;
+    for (const file of list) {
+      const model = isModelFile(file.name);
+      if (!model && !isDrawing(file.name)) { toast({ title: `${file.name} 은 넣을 수 없는 형식입니다`, description: 'STEP, STL, PDF, DXF, DWG, PNG, JPG 를 넣을 수 있습니다.', variant: 'destructive' }); continue; }
+      setBusy(`${file.name} ${model ? '여는 중' : '올리는 중'}`);
+      try {
+        let buffer, parts;
+        if (model) { buffer = await file.arrayBuffer(); parts = await readModel(buffer.slice(0), file.name); }
+        const meta = await uploadProtoFile(file, user, { category: model ? 'MODEL3D' : 'DRAWING', version_no: null });
+        await addProtoFiles(project.id, [meta]);
+        if (model) { store.setFile(meta.id, file.name, buffer, parts); addModel(meta); }
+        await refresh();
+        if (!model) setPane({ id: meta.id });
+      } catch (e) { toast({ title: `${file.name} 을 넣지 못했습니다`, description: errorText(e), variant: 'destructive' }); }
+    }
+    setBusy('');
+  };
+  const openDesign = async (design, label, std) => {
+    setBusy('케이스 만드는 중 (처음에는 3D 엔진을 불러와 몇 초 걸립니다)');
+    try {
+      const did = uid('d'), d = { template: design.template, params: cleanAnyParams(design.template, design.params, design.program), ...(design.program ? { program: design.program } : {}), label };
+      const parts = await store.loadDesign(did, d);
+      const made = designItems(did, label, parts, now.current.items);
+      apply((a) => addItems(a, [...made, ...stdItems(std, [...a.items, ...made])], { [did]: d }));
+    } catch (e) { toast({ title: '케이스를 만들지 못했습니다', description: errorText(e), variant: 'destructive' }); }
+    setBusy('');
+  };
+  const md = project.dev?.mold_design, hasDesign = !!md && !!templateOf(md);
+  const did = item?.src.design || asm.items.find((i) => i.parent === item?.id && i.src.kind === 'design')?.src.design;
+  const setParam = (k, v) => {
+    const d = asm.designs[did];
+    clearTimeout(paramTimer.current[did]);
+    paramTimer.current[did] = setTimeout(() => apply((a) => ({ ...a, designs: { ...a.designs, [did]: { ...d, params: cleanAnyParams(d.template, { ...a.designs[did].params, [k]: v }, d.program) } } }), `param${did}`), 150);
+  };
+
+  // ── STEP 내보내기
+  const exportStep = async (keep) => {
+    setBusy('STEP 만드는 중');
+    try {
+      const items = asm.items.filter((i) => shapeKey(i.src)), fids = [...new Set(items.filter((i) => i.src.kind === 'step').map((i) => i.src.file))];
+      const bufs = Object.fromEntries(fids.map((f) => [f, store.files.get(f)]).filter(([, f]) => f?.buffer && !/\.stl$/i.test(f.name)).map(([k, f]) => [k, f.buffer]));
+      const r = await cadCall('assemblyStep', { items: items.map((i) => ({ id: i.id, name: i.name, color: i.color || '#c9ced8', src: i.src, p: i.p, q: i.q, bbox: i.src.kind === 'step' ? store.of(i.src)?.bbox : null })), files: bufs, designs: asm.designs }, setBusy);
+      const name = `${safe(project.title)}_${safe(title)}.step`, blob = new Blob([r.buffer], { type: 'application/step' });
+      if (keep) { const meta = await uploadProtoFile(new File([blob], name), user, { category: 'MODEL3D', version_no: null, note: '통합 설계실 조립' }); await addProtoFiles(project.id, [meta]); await refresh(); } else save2(blob, name);
+      toast({ title: keep ? '시제품 자료함에 저장했습니다' : `STEP 을 내려받았습니다 (부품 ${r.count}개)`, description: r.missing.length ? `솔리드를 찾지 못해 뺀 부품 ${r.missing.length}개: ${r.missing.slice(0, 3).join(', ')}` : '원본 STEP 은 그대로 두고 새 파일로 만들었습니다.' });
+    } catch (e) { toast({ title: 'STEP 을 만들지 못했습니다', description: errorText(e), variant: 'destructive' }); }
+    setBusy('');
+  };
+
+  // ── 단축키
+  const keys = useRef(null);
+  keys.current = (e) => {
+    const held = api.current?.busy();
+    if (!held && (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName) || e.target?.isContentEditable || document.querySelector('[role="dialog"]'))) return;
+    const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey, s = api.current;
+    const run = (fn) => { e.preventDefault(); fn(); };
+    if (k === 'escape') { if (!s?.cancel()) { if (tool !== 'select') { setTool('select'); s?.clearRuler(); } else setSel(null); } return; }
+    if (k === 'f' && !mod) { run(() => (item ? s?.focusItem(item.id) : s?.look('iso'))); return; }
+    if (!editable) return;
+    if (mod && k === 'z') run(e.shiftKey ? redo : undo);
+    else if (mod && k === 'y') run(redo);
+    else if (mod && k === 'd') run(copy);
+    else if (mod && k === 's') run(() => save());
+    else if (mod || e.altKey) return;
+    else if (k === 'r') { if (!s?.spin(e.shiftKey ? -1 : 1) && item) run(() => spin(item.on || [0, 0, 1])); } else if (k === 'delete' || k === 'backspace') { if (item && !s?.busy()) run(remove); } else if (k === 'h' && item) run(() => flag(item.id, { hidden: !item.hidden, ghost: false }));
+    else if (k === 'm') run(() => setMagnet((v) => !v));
+    else if (TOOLS.some((t) => t[3].toLowerCase() === k)) run(() => setTool(TOOLS.find((t) => t[3].toLowerCase() === k)[0]));
+    else if (item && /^(arrow|page)/.test(k)) {
+      const by = step * (e.shiftKey ? 10 : 1), n = item.on || [0, 0, 1];
+      run(() => slide(k === 'pageup' ? mul(n, by) : k === 'pagedown' ? mul(n, -by) : mul(s.nudge(k === 'arrowright' ? 1 : k === 'arrowleft' ? -1 : 0, k === 'arrowup' ? 1 : k === 'arrowdown' ? -1 : 0, n), by), `nudge${item.id}`));
+    }
+  };
+  useEffect(() => { const f = (e) => keys.current(e); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
+  useEffect(() => { requestAnimationFrame(() => api.current?.look(explode ? 'far' : 'near')); }, [!explode, !pane]);
+  useEffect(() => { if (tool !== 'measure') { api.current?.clearRuler(); setRuler(null); } }, [tool]);
+
+  const toggleCut = () => { setExplode(0); setCut((c) => { if (c) return null; const b = api.current?.bounds(), s = b ? boxSize(b) : [1, 1, 1]; return { axis: s[1] > s[0] ? 'x' : 'y', pos: 0.5, flip: false }; }); };
+  const boxes = useMemo(() => {
+    const out = new Map();
+    if (store) for (const i of asm.items) { const rec = store.of(i.src); if (rec) out.set(i.id, boxOf(rec.bbox, i.p, i.q)); }
+    return out;
+  }, [store, version, asm.items]);
+  const around = (ids) => { const l = ids.map((id) => boxes.get(id)).filter(Boolean); return l.length ? boxUnion(l) : null; };
+  const box = item && (boxes.get(item.id) || around([...selection])), whole = around(asm.items.filter((i) => !hidden.has(i.id)).map((i) => i.id));
+  const holes = useMemo(() => (item && seatOf(item.src).into && store ? sameHoles(asm, item.id, (i) => store.of(i.src)?.pick) : []), [item, asm, store, version]);
+  const drawings = files.filter((f) => isDrawing(f.name)), models = files.filter((f) => f.uri && isModelFile(f.name));
+  const counts = useMemo(() => partCounts(asm.items), [asm.items]), total = counts.reduce((n, c) => n + c.count, 0);
+  const min = result?.min && asm.items.some((i) => i.id === result.min.a) && asm.items.some((i) => i.id === result.min.b) ? result.min : null;
+  const state = conflict ? '다른 사람이 먼저 저장함' : saving === 'saving' ? '저장 중' : saving === 'error' ? '저장하지 못함' : dirty ? '저장 기다리는 중' : savedAt ? `저장됨 ${new Date(savedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}` : '';
+
+  return (
+    <div className="flex h-full min-h-0 flex-col" onDragOver={(e) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); }} onDrop={(e) => { if (e.dataTransfer?.files?.length) { e.preventDefault(); takeFiles([...e.dataTransfer.files]); } }}>
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-card px-2 md:px-3">
+        <Button size="icon" variant="ghost" asChild><Link to={`/prototypes/${project.id}`} aria-label="시제품으로 돌아가기"><ArrowLeft className="h-4 w-4" /></Link></Button>
+        <div className="min-w-0 flex-1 md:flex-none">
+          <p className="truncate text-label font-semibold md:max-w-[260px]">{project.title}</p>
+        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><button type="button" className="flex h-8 max-w-[180px] items-center gap-1 rounded-md border px-2 text-caption"><Layers className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{title}</span><ChevronDown className="h-3.5 w-3.5 shrink-0" /></button></DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-64">
+            <DropdownMenuLabel className="text-caption">이 시제품의 조립안</DropdownMenuLabel>
+            {rows.map((r) => <DropdownMenuItem key={r.id} disabled={dirty} onClick={() => r.id !== row?.id && onOpen(r)}><span className="min-w-0 flex-1 truncate">{r.title}</span><span className="text-micro text-muted-foreground">{r.id === row?.id ? '지금 보는 안' : `부품 ${r.part_count || 0}`}</span></DropdownMenuItem>)}
+            {!rows.length && <p className="px-2 py-1 text-caption text-muted-foreground">아직 저장한 안이 없습니다.</p>}
+            {editable && <><DropdownMenuSeparator />
+              <DropdownMenuItem disabled={!row} onClick={() => { const t = window.prompt('조립안 이름', title); if (t?.trim()) setTitle(t.trim().slice(0, 40)); }}>이름 바꾸기</DropdownMenuItem>
+              <DropdownMenuItem disabled={!asm.items.length || saving === 'saving'} onClick={() => save({ row: null, title: `조립 ${rows.length + 1}` })}>지금 것을 새 안으로 복사</DropdownMenuItem>
+              <DropdownMenuItem disabled={dirty} onClick={() => onOpen(null)}>빈 화면에서 새 안 시작</DropdownMenuItem></>}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <span role="status" className={`hidden shrink-0 text-micro md:inline ${conflict || saving === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}>{state}</span>
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          {editable && <><Button size="icon" variant="ghost" aria-label="되돌리기" title="되돌리기 (Ctrl+Z)" disabled={!canUndo} onClick={undo}><Undo2 className="h-4 w-4" /></Button><Button size="icon" variant="ghost" aria-label="다시 하기" title="다시 하기 (Ctrl+Y)" disabled={!canRedo} onClick={redo}><Redo2 className="h-4 w-4" /></Button></>}
+          <Button size="sm" variant={pane ? 'default' : 'outline'} aria-label="도면 보기" aria-pressed={!!pane} onClick={() => setPane((p) => (p ? null : { id: drawings[0]?.id }))}><FileText className="h-4 w-4" /><span className="hidden sm:inline">도면 {drawings.length || ''}</span></Button>
+          {wide && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button size="sm" variant="outline">다른 작업<ChevronDown className="h-3.5 w-3.5" /></Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60">
+                <DropdownMenuLabel className="text-caption">지금은 원래 화면에서 엽니다</DropdownMenuLabel>
+                {[['3D 설계 · 말로 고치기', `/prototypes/${project.id}/develop?step=cad&cad=mold`], ['회로·블루투스', `/prototypes/${project.id}/develop?step=circuit`], ['금형 검토', `/prototypes/${project.id}/develop?step=cad&cad=realmold`], ['동작 시뮬레이션', `/prototypes/${project.id}/develop?step=sim`], ['3면도에서 3D 만들기', '/quick-cad']].map(([l, to]) => <DropdownMenuItem key={l} asChild><Link to={to}>{l}</Link></DropdownMenuItem>)}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          {editable && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button size="sm" disabled={!total || !!busy}><Download className="h-4 w-4" />STEP</Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuItem onClick={() => exportStep(false)}>STEP 으로 내려받기</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => exportStep(true)}>시제품 자료함에 저장</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          {wide && <Button size="icon" variant="ghost" aria-label="사용 방법" onClick={() => setHelp((v) => !v)}><HelpCircle className="h-4 w-4" /></Button>}
+        </div>
+      </header>
+
+      {conflict && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 border-b bg-warning/10 px-3 py-2 text-caption">
+          <span className="min-w-0 flex-1">{conflict.updated_by_name || '다른 사람'}님이 이 조립안을 먼저 저장했습니다. 내 변경은 아직 이 화면에만 있습니다.</span>
+          <Button size="sm" onClick={() => save({ row: null, title: `${title} (내 것)`.slice(0, 40) })}>내 것을 새 안으로 저장</Button>
+          <Button size="sm" variant="outline" onClick={() => onOpen(conflict)}>먼저 저장한 것 열기</Button>
+        </div>
+      )}
+      {broken.map(([fid, f]) => (
+        <div key={fid} role="alert" className="flex items-center gap-2 border-b bg-destructive/10 px-3 py-2 text-caption text-destructive"><span className="min-w-0 flex-1">{f.name}: {f.error}</span><Button size="sm" variant="outline" onClick={() => store.retry(fid, f.name)}><RefreshCw className="h-4 w-4" />다시 열기</Button></div>
+      ))}
+
+      <div className="relative flex min-h-0 flex-1">
+        {wide && left && (
+          <aside className="flex w-[268px] shrink-0 flex-col border-r bg-card" data-studio-panel="">
+            <div className="flex items-center gap-2 px-3 pt-2.5"><h2 className="text-caption font-semibold">부품 목록</h2><span className="text-micro text-muted-foreground">{total}개 · {counts.length}종</span></div>
+            <div className="max-h-[38%] min-h-[96px] overflow-y-auto"><PartTree items={asm.items} selectedId={sel} onSelect={setSel} onFocus={(id) => api.current?.focusItem(id)} onFlag={flag} hidden={hidden} ghosts={ghosts} bad={bad} /></div>
+            <h2 className="border-t px-3 pb-1.5 pt-2.5 text-caption font-semibold">부품함</h2>
+            {store && <PartShelf store={store} version={version} onGrab={grab} onKeyAdd={keyAdd} onFiles={takeFiles} uploading={busy} models={models} drawings={drawings} onModel={openStep} onDrawing={(id) => setPane({ id })} />}
+          </aside>
+        )}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className={`grid min-h-0 flex-1 ${pane ? (wide ? 'grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]' : 'grid-rows-2') : 'grid-cols-1'}`}>
+            {store ? (
+              <AssemblyCanvas apiRef={api} version={version} store={store} items={asm.items} selectedId={sel} selection={selection} hidden={hidden} ghosts={ghosts} locks={locks} section={cut} explode={explode} tool={tool} step={step} magnet={magnet} editable={editable} ready={ready} nearCheck={nearCheck} marks={marks} nameOf={nameOf}
+                onPlace={onPlace} onMove={onMove} onTransform={(id, p, q) => apply((a) => moveItem(a, id, p, q))} onSelect={setSel} onMeasure={setRuler}>
+                <div className="absolute left-2 top-2 z-10 flex max-w-[calc(100%-1rem)] flex-wrap items-center gap-0.5 rounded-lg border bg-card/95 p-1 shadow-sm" data-studio-panel="" role="toolbar" aria-label="도구">
+                  {wide && <button type="button" className={tbtn(false)} onClick={() => setLeft((v) => !v)} aria-label="왼쪽 목록 여닫기" aria-pressed={left}><PanelLeft className="h-4 w-4" /></button>}
+                  {TOOLS.filter((t) => editable || t[0] === 'measure').map(([id, label, Icon, k]) => <button key={id} type="button" aria-pressed={tool === id} aria-label={label} title={`${label} (${k})`} onClick={() => setTool(tool === id && id === 'measure' ? 'select' : id)} className={tbtn(tool === id)}><Icon className="h-4 w-4" /><span className="hidden xl:inline">{label}</span></button>)}
+                  {editable && <button type="button" aria-pressed={magnet} title="면·구멍에 붙이기 (M)" onClick={() => setMagnet((v) => !v)} className={`${tbtn(false)} ${magnet ? 'text-primary' : 'opacity-60'}`}><Magnet className="h-4 w-4" /><span className="hidden xl:inline">붙이기 {magnet ? '켬' : '끔'}</span></button>}
+                  {editable && <select value={step} onChange={(e) => setStep(Number(e.target.value))} aria-label="옮기는 간격" title="옮기는 간격" className="h-8 rounded-md border bg-background px-1 text-caption">{[0.1, 0.5, 1, 5].map((v) => <option key={v} value={v}>{v} mm</option>)}</select>}
+                  <span className="mx-1 h-5 w-px bg-border" />
+                  <button type="button" aria-pressed={!!cut} aria-label="자르기" title="잘라서 속 보기" onClick={toggleCut} className={tbtn(!!cut)}><Scissors className="h-4 w-4" /><span className="hidden lg:inline">자르기</span></button>
+                  <button type="button" aria-pressed={explode > 0} aria-label="분해" title="부품을 벌려 보기" onClick={() => { setCut(null); setExplode((v) => (v ? 0 : 1)); }} className={tbtn(explode > 0)}><Files className="h-4 w-4" /><span className="hidden lg:inline">분해</span></button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild><button type="button" className={tbtn(false)}>보기<ChevronDown className="h-3.5 w-3.5" /></button></DropdownMenuTrigger>
+                    <DropdownMenuContent align="start">
+                      {VIEWS.map(([v, l]) => <DropdownMenuItem key={v} onClick={() => api.current?.look(v)}>{l}</DropdownMenuItem>)}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={() => { const a = document.createElement('a'); a.href = api.current.capture(); a.download = `${safe(project.title)}_${safe(title)}.png`; a.click(); }}><Camera className="h-4 w-4" />지금 화면을 그림으로</DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                  {wide && <button type="button" className={tbtn(false)} onClick={() => setRight((v) => !v)} aria-label="오른쪽 정보 여닫기" aria-pressed={right}><PanelRight className="h-4 w-4" /></button>}
+                </div>
+                {cut && (
+                  <div className="absolute bottom-3 left-1/2 z-10 flex w-[min(420px,calc(100%-1rem))] -translate-x-1/2 items-center gap-2 rounded-full border bg-card/95 px-3 py-1.5 shadow-sm" data-studio-panel="">
+                    {[['x', '좌우'], ['y', '앞뒤'], ['z', '위아래']].map(([a, l]) => <button key={a} type="button" aria-pressed={cut.axis === a} onClick={() => setCut({ ...cut, axis: a })} className={`shrink-0 rounded-full px-2 py-0.5 text-caption ${cut.axis === a ? 'bg-foreground text-background' : 'text-muted-foreground'}`}>{l}</button>)}
+                    <input type="range" min={0.01} max={0.99} step={0.005} value={cut.pos} onChange={(e) => setCut({ ...cut, pos: Number(e.target.value) })} aria-label="자르는 자리" className="min-w-0 flex-1 accent-primary" />
+                    <button type="button" onClick={() => setCut({ ...cut, flip: !cut.flip })} className="shrink-0 text-caption text-primary">반대쪽</button>
+                  </div>
+                )}
+                {explode > 0 && !cut && <div className="absolute bottom-3 left-1/2 z-10 flex w-72 -translate-x-1/2 items-center gap-2 rounded-full border bg-card/95 px-4 py-2 text-caption shadow-sm" data-studio-panel=""><span className="shrink-0">벌리기</span><input type="range" min={0.05} max={1.5} step={0.05} value={explode} onChange={(e) => setExplode(Number(e.target.value))} aria-label="벌리는 정도" className="min-w-0 flex-1 accent-primary" /></div>}
+                {tool === 'measure' && (
+                  <div className="absolute left-2 top-14 z-10 w-60 rounded-lg border bg-card/95 p-3 text-caption shadow-sm" data-studio-panel="">
+                    {!ruler ? <p>잴 곳 두 군데를 차례로 누르세요. 구멍 가운데와 모서리 점에 자동으로 맞춥니다.</p> : <>
+                      {ruler.picks.map((p, i) => <p key={i} className="text-muted-foreground">{i + 1}. {nameOf(p.id)} · {p.text}</p>)}
+                      {ruler.dist !== undefined && <p className="mt-1 text-body font-semibold tabular-nums">{ruler.dist.toFixed(2)} mm <span className="text-micro font-normal text-muted-foreground">{ruler.plane ? '두 면 사이' : '직선'}</span></p>}
+                      {ruler.delta && <p className="text-micro tabular-nums text-muted-foreground">X {ruler.delta[0].toFixed(2)} · Y {ruler.delta[1].toFixed(2)} · Z {ruler.delta[2].toFixed(2)}</p>}
+                    </>}
+                  </div>
+                )}
+                {help && <Help onClose={() => setHelp(false)} />}
+                {(loading || busy) && asm.items.length > 0 && <p role="status" className="absolute right-3 top-3 z-10 flex items-center gap-2 rounded-full bg-foreground px-3 py-1.5 text-caption text-background"><Loader2 className="h-3.5 w-3.5 animate-spin" />{busy || (ready ? '케이스 다시 만드는 중' : '형상 여는 중')}</p>}
+                {!asm.items.length && editable && <StartPanel stepFiles={models} design={hasDesign} busy={busy} onStep={openStep} onFiles={takeFiles} onDesign={() => openDesign(md, templateOf(md).label, md.std)} onTemplate={(k) => openDesign({ template: k, params: defaultParams(k) }, TEMPLATES[k].label)} />}
+                {!asm.items.length && !editable && <p className="absolute inset-x-6 top-1/3 z-10 rounded-xl border bg-card p-4 text-center text-body">아직 조립한 것이 없습니다. 조립은 컴퓨터에서 하고, 휴대폰에서는 보기와 확인만 할 수 있습니다.</p>}
+              </AssemblyCanvas>
+            ) : <div />}
+            {pane && <DrawingPane project={project} files={drawings} fileId={pane.id} onFile={(id) => setPane({ id })} onClose={() => setPane(null)} />}
+          </div>
+          <footer className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t bg-card px-3 py-1.5 text-micro text-muted-foreground" aria-label="조립 상태">
+            <span className={bad.size ? 'font-semibold text-destructive' : result ? 'font-semibold text-success-text' : ''}>{!result ? (asm.items.length ? '겹침 검사 전' : '') : bad.size ? `고칠 곳 ${issues.filter((i) => i.kind === 'overlap' && !i.base).length}` : '겹친 곳 없음'}</span>
+            {min && <span className="tabular-nums">가장 좁은 틈 {min.gap.toFixed(2)} mm ({nameOf(min.a)} ↔ {nameOf(min.b)})</span>}
+            {whole && <span className="tabular-nums">전체 {boxSize(whole).map((v) => v.toFixed(1)).join(' × ')} mm</span>}
+            {checking ? <span className="flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" />검사 중</span> : result && <span>검사 {(result.ms / 1000).toFixed(1)}초</span>}
+            {!wide && <span className="ml-auto">휴대폰에서는 보기만 됩니다</span>}
+          </footer>
+        </div>
+        {wide && right && (
+          <aside className="flex w-[272px] shrink-0 flex-col border-l bg-card" data-studio-panel="">
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              {item ? (
+                <ItemPanel item={item} parentItem={asm.items.find((i) => i.id === item.parent)} box={box} childCount={asm.items.filter((i) => i.parent === item.id).length} design={did ? asm.designs[did] : null} designState={did ? store?.designs.get(did) : null} holes={holes.length} editable={editable}
+                  onName={(v) => apply((a) => updateItem(a, item.id, { name: v.slice(0, 60) }))} onColor={(v) => apply((a) => updateItem(a, item.id, { color: v }), `color${item.id}`)} onFlag={(f) => flag(item.id, f)} onCopy={copy} onRemove={remove} onSpin={spin} onParam={setParam}
+                  onCenter={(k, d) => slide([0, 1, 2].map((i) => (i === k ? d : 0)), '')} onSize={(size) => apply((a) => updateItem(a, item.id, { src: { ...item.src, size: cleanSize(item.src.shape, size) } }))}
+                  onDetach={() => apply((a) => updateItem(a, item.id, { parent: null }))} onFill={() => apply((a) => fillHoles(a, item.id, holes))} />
+              ) : (
+                <div className="space-y-3 px-3 py-4 text-caption text-muted-foreground">
+                  <p className="text-label font-semibold text-foreground">고른 부품이 없습니다</p>
+                  <p>화면이나 왼쪽 목록에서 부품을 누르면 크기와 자리, 붙은 곳이 여기에 나옵니다.</p>
+                  <p>고른 부품을 끌면 다른 면이나 구멍에 붙습니다. R 을 누르면 90° 돌아갑니다.</p>
+                </div>
+              )}
+            </div>
+            {asm.items.length > 0 && <CheckPanel result={result} busy={checking} issues={issues} picked={picked} withBase={withBase} onWithBase={setWithBase} hasBase={asm.items.some((i) => ['step', 'design'].includes(i.src.kind))}
+              onPick={(i) => { setPicked(i.key); setSel(i.ids.find((id) => { const s = asm.items.find((x) => x.id === id)?.src.kind; return s === 'std' || s === 'block'; }) || i.ids[0]); if (i.at) api.current?.focusAt(i.at, Math.max(40, (whole ? Math.hypot(...boxSize(whole)) : 100) * 0.5)); }} />}
+          </aside>
+        )}
+      </div>
+    </div>
+  );
+}

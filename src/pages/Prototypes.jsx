@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, Link } from 'react-router-dom';
-import { Cpu, Plus, Loader2, AlertTriangle, Sparkles } from 'lucide-react';
+import { Boxes, Cpu, Plus, Loader2, AlertTriangle, Sparkles } from 'lucide-react';
 import ConceptStartDialog from '@/components/prototype/concept/ConceptStartDialog';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
@@ -28,6 +28,7 @@ export default function Prototypes() {
           <p className="mt-1 text-body text-muted-foreground">도면·사양을 올리면 AI가 부품표·회로·펌웨어·금형 초안을 만들고, 담당자가 검토·승인합니다.</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" asChild><Link to="/prototypes/studio"><Boxes className="w-4 h-4" />통합 설계실</Link></Button>
           <Button variant="outline" onClick={() => setConceptOpen(true)}><Sparkles className="w-4 h-4" />아이디어로 컨셉 만들기</Button>
           <Button onClick={() => setOpen(true)}><Plus className="w-4 h-4" />새 시제품</Button>
         </div>

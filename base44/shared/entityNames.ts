@@ -72,6 +72,7 @@ export const ENTITY_NAMES: string[] = [
   'ProductionUnit',
   'ProjectAuditLog',
   'ProjectRequirement',
+  'ProtoAssembly',
   'ProtoBehaviorSim',
   'ProtoConcept',
   'ProtoDesignReview',

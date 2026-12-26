@@ -1,0 +1,111 @@
+// 조립 부품의 형상 모으기: 표준 부품(CAD 엔진) · 블록(바로) · 올린 STEP/STL(파일 읽기) · 기본 케이스(CAD 엔진)
+// 형상마다 { V, F, N, bbox, pick } 를 한 번만 만들고, 바뀔 때 알려 준다. pick 은 면·구멍 정보로 워커가 뒤에서 채운다.
+import { cadCall } from '@/lib/cad/cadClient';
+import { fetchModelBlob, parseStepFile } from '@/lib/stepParser';
+import { parseStl } from '@/lib/moldReview/stl';
+import { STD_KEYS } from '../cad/stdParts.js';
+import { openFit } from './fitClient.js';
+import { blockMesh } from './shapes.js';
+import { shapeKey } from './model.js';
+import { meshBox } from './math.js';
+
+const isStl = (n) => /\.stl$/i.test(n || '');
+const messageOf = (e) => (/abort/i.test(e?.name || '') ? '취소했습니다' : e?.message || '파일을 열지 못했습니다');
+
+/** STEP·STL 파일 내용 → 부품 메시 목록 */
+export async function readModel(buffer, name) {
+  const parts = isStl(name) ? [{ part_name: name.replace(/\.stl$/i, ''), mesh: parseStl(buffer, 1) }] : (await parseStepFile(buffer)).parts;
+  if (!parts?.length) throw new Error('이 파일에서 3D 형상을 찾지 못했습니다. 솔리드가 들어 있는 STEP·STL 인지 확인해 주세요.');
+  return parts;
+}
+
+export function createShapeStore({ sign }) {
+  const fit = openFit();
+  const shapes = new Map(); // 열쇠 → 형상
+  const files = new Map(); // 파일 id → { state, error, count, buffer }
+  const designs = new Map(); // 설계 id → { sig, state, error }
+  const listeners = new Set();
+  let version = 0, std = null, timer = 0, closed = false;
+  const changed = () => { if (timer || closed) return; timer = setTimeout(() => { timer = 0; version++; listeners.forEach((f) => f()); }, 30); };
+
+  function put(key, V, F, N) {
+    const bbox = meshBox(V), rec = { key, V, F, N: N?.length === V.length ? N : null, bbox, pick: null };
+    shapes.set(key, rec);
+    fit.call('shape', { key, V, F }).then((pick) => { if (shapes.get(key) === rec) { rec.pick = pick; changed(); } }).catch(() => {});
+    changed();
+    return rec;
+  }
+  const replace = async (key, V, F, N) => { await fit.call('drop', { key }); return put(key, V, F, N); };
+
+  /** 표준 부품 26종을 한꺼번에 만든다 (부품함 그림에도 쓴다) */
+  const loadStd = () => {
+    std ||= cadCall('stdMesh', { keys: STD_KEYS }).then((r) => { for (const [k, m] of Object.entries(r)) put(`std:${k}`, m.V, m.F, m.N); }).catch((e) => { std = null; throw e; });
+    return std;
+  };
+  /** 읽어 둔 파일 부품을 넣는다 */
+  function setFile(fid, name, buffer, parts) {
+    parts.forEach((p, i) => put(`step:${fid}:${i}`, Float32Array.from(p.mesh.positions), Uint32Array.from(p.mesh.indices)));
+    files.set(fid, { state: 'ready', buffer, name, parts: parts.map(({ part_name, color }) => ({ part_name, color })) });
+    changed();
+  }
+  async function loadFile(fid, name) {
+    const cur = files.get(fid);
+    if (cur?.state === 'ready') return;
+    if (cur?.state === 'loading') { await cur.job; return; }
+    const rec = { state: 'loading', name };
+    files.set(fid, rec); changed();
+    rec.job = readFile(fid, name);
+    await rec.job;
+  }
+  async function readFile(fid, name) {
+    try {
+      const buffer = await (await fetchModelBlob(await sign(fid))).arrayBuffer();
+      const parts = await readModel(buffer.slice(0), name);
+      if (!closed) setFile(fid, name, buffer, parts);
+    } catch (e) { files.set(fid, { state: 'error', error: messageOf(e), name }); changed(); }
+  }
+  async function loadDesign(did, d) {
+    const sig = JSON.stringify([d.template, d.params, d.program || null, d.std || null]), cur = designs.get(did);
+    if (cur?.sig === sig && cur.state !== 'error') return cur.job;
+    const rec = { sig, state: 'loading', parts: cur?.parts || null };
+    designs.set(did, rec); changed();
+    rec.job = cadCall('build', { template: d.template, params: d.params, ...(d.program ? { program: d.program } : {}), std: d.std || [] }).then(async (res) => {
+      if (designs.get(did) !== rec) return null;
+      for (const p of res.parts) await replace(`design:${did}:${p.id}`, p.mesh.V, p.mesh.F, p.mesh.N);
+      rec.state = 'ready'; rec.parts = res.parts.map(({ id, name, color, material, weight }) => ({ id, name, color, material, weight }));
+      changed();
+      return rec.parts;
+    }).catch((e) => { rec.state = 'error'; rec.error = messageOf(e); changed(); throw e; });
+    return rec.job;
+  }
+
+  /** 조립에 필요한 형상 가운데 없는 것을 불러온다 */
+  function ensure(asm, projectFiles = []) {
+    const need = new Set();
+    for (const it of asm.items) {
+      const key = shapeKey(it.src);
+      if (!key || shapes.has(key)) continue;
+      if (it.src.kind === 'block') { const m = blockMesh(it.src.shape, it.src.size); put(key, m.V, m.F); } else if (it.src.kind === 'std') need.add('std');
+      else if (it.src.kind === 'step') need.add(`f:${it.src.file}`);
+    }
+    if (need.has('std')) loadStd().catch(() => {});
+    for (const k of need) {
+      if (!k.startsWith('f:')) continue;
+      const f = projectFiles.find((x) => x.id === k.slice(2));
+      if (f) loadFile(f.id, f.name); else if (!files.has(k.slice(2))) { files.set(k.slice(2), { state: 'error', error: '시제품 자료함에서 이 STEP 파일을 찾을 수 없습니다', name: '없는 파일' }); changed(); }
+    }
+    for (const [did, d] of Object.entries(asm.designs)) loadDesign(did, d).catch(() => {});
+  }
+
+  return {
+    get: (key) => shapes.get(key) || null,
+    of: (src) => shapes.get(shapeKey(src)) || null,
+    files, designs, put, loadStd, setFile, loadFile, loadDesign, ensure,
+    retry: (fid, name) => { files.delete(fid); return loadFile(fid, name); },
+    check: (list, opt, onProgress) => fit.call('check', { list, ...opt }, onProgress),
+    near: (list, moving) => fit.call('near', { list, moving }),
+    subscribe: (f) => { listeners.add(f); return () => listeners.delete(f); },
+    version: () => version,
+    close: () => { closed = true; clearTimeout(timer); fit.close(); },
+  };
+}

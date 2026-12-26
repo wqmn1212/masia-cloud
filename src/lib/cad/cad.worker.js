@@ -7,7 +7,8 @@ import { buildAssembly } from './builders.js';
 import { checkInterference } from './interference.js';
 import { skipPcbPair } from './pcbParts.js';
 import { MATERIALS, stepName, DRAWING_VIEWS } from './catalog.js';
-import { buildStdParts } from './stdParts.js';
+import { buildStdParts, STD_PARTS } from './stdParts.js';
+import { assemblyStep } from '../assembly/exportStep.js';
 import { programToStep } from './programStep.js';
 
 let ready = null;
@@ -71,6 +72,28 @@ self.onmessage = async (event) => {
       await init();
       post({ id, progress: 'STEP 만드는 중' });
       const r = await programToStep(R, data.program, data.params);
+      post({ id, done: true, result: r }, [r.buffer]);
+      return;
+    }
+    if (cmd === 'stdMesh') {
+      // 통합 설계실 부품함: 표준 부품 하나씩의 메시 (조립 중인 current 는 건드리지 않는다)
+      post({ id, progress: '3D 엔진 불러오는 중' });
+      await init();
+      const out = {};
+      for (const key of data.keys || []) {
+        if (!STD_PARTS[key]) continue;
+        const shape = STD_PARTS[key].build(R);
+        out[key] = meshOf(shape, 0.06, 0.25);
+        shape.delete?.();
+      }
+      post({ id, done: true, result: out }, Object.values(out).flatMap((m) => [m.V.buffer, m.F.buffer, m.N.buffer]));
+      return;
+    }
+    if (cmd === 'assemblyStep') {
+      // 통합 설계실 조립을 STEP 하나로: 올린 STEP 의 솔리드 + 넣은 부품을 지금 자리로 옮겨 묶는다
+      post({ id, progress: '3D 엔진 불러오는 중' });
+      await init();
+      const r = await assemblyStep(R, data, (label) => post({ id, progress: label }));
       post({ id, done: true, result: r }, [r.buffer]);
       return;
     }

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Loader2, ClipboardCheck, Sparkles, Workflow } from 'lucide-react';
+import { ArrowLeft, Boxes, Loader2, ClipboardCheck, Sparkles, Workflow } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
@@ -51,6 +51,7 @@ export default function PrototypeDetail() {
             <p className="text-caption text-muted-foreground">담당 {project.owner_name || '-'} · 최근 변경 {fmtDate(project.updated_date)}</p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline"><Link to={`/prototypes/${project.id}/studio`}><Boxes className="w-4 h-4" />통합 설계실 (부품 끌어다 조립)</Link></Button>
             <Button asChild variant="outline"><Link to={`/prototypes/${project.id}/concept`}><Sparkles className="w-4 h-4" />컨셉 스튜디오 (3D 프리뷰)</Link></Button>
             <Button asChild variant="outline"><Link to={`/prototypes/${project.id}/develop`}><Workflow className="w-4 h-4" />개발 워크벤치 (3D 도면·회로·블루투스)</Link></Button>
             <Button asChild><Link to={`/prototypes/${project.id}/review`}><ClipboardCheck className="w-4 h-4" />설계 검토 워크스페이스</Link></Button>

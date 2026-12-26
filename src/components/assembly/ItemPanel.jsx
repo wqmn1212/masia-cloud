@@ -1,0 +1,107 @@
+import React, { useEffect, useState } from 'react';
+import { Copy, CopyPlus, Eye, EyeOff, Lock, LockOpen, RotateCw, Trash2, Unlink } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { STD_PARTS } from '@/lib/cad/stdParts';
+import { templateOf } from '@/lib/cad/catalog';
+import { BLOCKS, itemColor } from '@/lib/assembly/model';
+import { boxCenter, boxSize } from '@/lib/assembly/math';
+
+const f1 = (v) => (Math.round(v * 100) / 100).toLocaleString('ko-KR');
+const FROM = { std: '표준 부품', block: '치수로 만든 부품', step: '올린 STEP', design: '기본 케이스', group: '묶음' };
+
+/** 숫자 칸: 엔터나 칸을 벗어날 때 반영한다 */
+export function Num({ label, value, onChange, unit = 'mm', step = 0.1, min, max, disabled }) {
+  const [v, setV] = useState('');
+  const shown = Math.round(value * 100) / 100;
+  useEffect(() => { setV(String(shown)); }, [shown]);
+  const done = () => { const n = Number(v); if (v === '' || !Number.isFinite(n)) { setV(String(shown)); return; } if (n !== shown) onChange(n); };
+  return (
+    <label className="min-w-0 flex-1 text-micro text-muted-foreground">{label}{unit ? ` (${unit})` : ''}
+      <input type="number" value={v} step={step} min={min} max={max} disabled={disabled} onChange={(e) => setV(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} className="mt-0.5 h-8 w-full rounded-md border bg-background px-2 text-caption tabular-nums text-foreground disabled:opacity-60" />
+    </label>
+  );
+}
+const Act = ({ icon: Icon, label, title, onClick, danger }) => <button type="button" title={title} onClick={onClick} className={`flex flex-col items-center gap-1 rounded-md border py-1.5 text-micro hover:bg-secondary ${danger ? 'text-destructive' : ''}`}><Icon className="h-4 w-4" />{label}</button>;
+const Row = ({ title, children }) => <section className="space-y-1.5 border-b px-3 py-3"><h3 className="text-caption font-semibold">{title}</h3>{children}</section>;
+
+/** 기본 케이스 치수: 바꾸면 케이스를 다시 만들고, 넣어 둔 부품 자리는 그대로 둔다 */
+function DesignParams({ design, state, onParam, editable }) {
+  const T = templateOf(design), list = T?.params || [];
+  const groups = [...new Set(list.map((p) => p.group || '치수'))];
+  return (
+    <Row title={`케이스 치수 · ${T?.label || '형상'}`}>
+      {state?.state === 'error' && <p className="text-caption text-destructive">{state.error}</p>}
+      {groups.map((g, gi) => (
+        <details key={g} open={gi === 0} className="rounded-md border px-2 py-1.5">
+          <summary className="cursor-pointer text-caption text-muted-foreground">{g}</summary>
+          <div className="mt-1.5 grid grid-cols-2 gap-2">
+            {list.filter((p) => (p.group || '치수') === g).map((p) => (p.type === 'select' ? (
+              <label key={p.key} className="col-span-2 text-micro text-muted-foreground">{p.label}
+                <select disabled={!editable} value={String(design.params[p.key] ?? p.def)} onChange={(e) => onParam(p.key, typeof p.def === 'number' ? Number(e.target.value) : e.target.value)} className="mt-0.5 h-8 w-full rounded-md border bg-background px-1.5 text-caption text-foreground">
+                  {p.options.map(([v, l]) => <option key={String(v)} value={String(v)}>{l}</option>)}
+                </select>
+              </label>
+            ) : <Num key={p.key} label={p.label} unit={p.unit} step={p.step} min={p.min} max={p.max} disabled={!editable} value={Number(design.params[p.key] ?? p.def)} onChange={(v) => onParam(p.key, v)} />))}
+          </div>
+        </details>
+      ))}
+    </Row>
+  );
+}
+
+// 고른 부품의 크기·자리·붙은 곳
+export default function ItemPanel({ item, parentItem, box, childCount, design, designState, holes, editable, onName, onCenter, onSpin, onSize, onColor, onFlag, onCopy, onRemove, onDetach, onFill, onParam }) {
+  const [name, setName] = useState(item.name);
+  useEffect(() => { setName(item.name); }, [item.id, item.name]);
+  const c = box && boxCenter(box), s = box && boxSize(box), std = item.src.kind === 'std' ? STD_PARTS[item.src.std] : null, locked = item.locked || !editable;
+  return (
+    <div>
+      <section className="space-y-2 border-b px-3 py-3">
+        <div className="flex items-center gap-2">
+          {item.src.kind !== 'group' && <input type="color" value={itemColor(item)} disabled={!editable} onChange={(e) => onColor(e.target.value)} aria-label="색" className="h-7 w-7 shrink-0 cursor-pointer rounded border bg-transparent p-0.5" />}
+          <input value={name} disabled={!editable} onChange={(e) => setName(e.target.value)} onBlur={() => { if (name.trim() && name !== item.name) onName(name.trim()); else setName(item.name); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} aria-label="부품 이름" className="h-8 min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5 text-body font-semibold hover:border-border focus:border-border" />
+        </div>
+        <p className="text-micro text-muted-foreground">{FROM[item.src.kind]}{std ? ` · ${std.dims} · ${std.material}` : ''}{childCount ? ` · 붙은 부품 ${childCount}개` : ''}</p>
+        <div className="grid grid-cols-4 gap-1">
+          <Act icon={item.hidden ? Eye : EyeOff} label={item.hidden ? '보이기' : '숨기기'} onClick={() => onFlag({ hidden: !item.hidden, ghost: false })} />
+          {editable && <Act icon={item.locked ? LockOpen : Lock} label={item.locked ? '풀기' : '고정'} title="고정하면 마우스로 움직이지 않습니다" onClick={() => onFlag({ locked: !item.locked })} />}
+          {editable && <Act icon={Copy} label="복사" title="복사 (Ctrl+D)" onClick={onCopy} />}
+          {editable && <Act icon={Trash2} label="빼기" title="빼기 (Delete)" onClick={onRemove} danger />}
+        </div>
+      </section>
+      {!!holes && editable && (
+        <section className="border-b px-3 py-3"><Button size="sm" className="w-full" onClick={onFill}><CopyPlus className="h-4 w-4" />같은 구멍 {holes}곳에도 넣기</Button><p className="mt-1 text-micro text-muted-foreground">같은 부품에 있는 같은 크기, 같은 높이의 빈 구멍입니다.</p></section>
+      )}
+      {s && (
+        <Row title="크기">
+          {item.src.kind === 'block' ? (
+            <div className="flex gap-2">
+              <Num label={item.src.shape === 'cyl' ? '지름' : '가로'} value={item.src.size[0]} min={0.2} disabled={locked} onChange={(v) => onSize([v, item.src.shape === 'cyl' ? v : item.src.size[1], item.src.size[2]])} />
+              {item.src.shape !== 'cyl' && <Num label="세로" value={item.src.size[1]} min={0.2} disabled={locked} onChange={(v) => onSize([item.src.size[0], v, item.src.size[2]])} />}
+              <Num label={item.src.shape === 'board' ? '두께' : '높이'} value={item.src.size[2]} min={0.2} disabled={locked} onChange={(v) => onSize([item.src.size[0], item.src.size[1], v])} />
+            </div>
+          ) : <p className="text-body tabular-nums">{s.map(f1).join(' × ')} mm</p>}
+          {item.src.kind === 'block' && <p className="text-micro text-muted-foreground">{BLOCKS[item.src.shape].label} · 바꾸면 바로 다시 그리고 겹침을 다시 봅니다.</p>}
+        </Row>
+      )}
+      {c && (
+        <Row title="자리 (부품 가운데)">
+          <div className="flex gap-2">{['X', 'Y', 'Z'].map((a, k) => <Num key={a} label={a} value={c[k]} disabled={locked} onChange={(v) => onCenter(k, v - c[k])} />)}</div>
+          <p className="pt-1 text-micro text-muted-foreground">90° 돌리기</p>
+          <div className="flex gap-1.5">
+            {[['X', [1, 0, 0]], ['Y', [0, 1, 0]], ['Z', [0, 0, 1]]].map(([l, ax]) => <Button key={l} size="sm" variant="outline" className="min-w-0 flex-1 px-1" disabled={locked} onClick={() => onSpin(ax)}><RotateCw className="h-3.5 w-3.5" />{l}</Button>)}
+          </div>
+        </Row>
+      )}
+      <Row title="붙은 곳">
+        {parentItem ? (
+          <div className="flex items-center gap-2">
+            <p className="min-w-0 flex-1 text-caption"><span className="font-medium">{parentItem.name}</span><span className="block text-micro text-muted-foreground">{parentItem.src.kind === 'group' ? '이 묶음에 들어 있습니다.' : '이 부품을 옮기면 같이 움직입니다.'}</span></p>
+            {editable && parentItem.src.kind !== 'group' && <Button size="sm" variant="ghost" onClick={onDetach}><Unlink className="h-4 w-4" />떼기</Button>}
+          </div>
+        ) : <p className="text-caption text-muted-foreground">어디에도 붙어 있지 않습니다.</p>}
+      </Row>
+      {design && <DesignParams design={design} state={designState} onParam={onParam} editable={editable} />}
+    </div>
+  );
+}
