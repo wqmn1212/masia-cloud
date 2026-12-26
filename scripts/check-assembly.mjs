@@ -146,7 +146,10 @@ const app = read('src/App.jsx'); assert.match(app, /path="\/prototypes\/studio"/
 const may = (o) => canAccessPath({ ...o }, '/prototypes/abc/studio');
 assert.deepEqual([may({ account_tier: 'sub', allowed_tabs: ['/prototypes'] }), may({ account_tier: 'sub', allowed_tabs: ['/tasks'] }), may({ account_tier: 'client' }), may(null)], [true, false, false, false], '시제품 메뉴 권한을 그대로 따른다');
 const api = read('src/lib/assembly/api.js'); assert.match(api, /revision \|\| 1\) !== \(row\.revision/, '먼저 저장한 사람 것을 덮어쓰지 않는다'); assert.doesNotMatch(api + read('src/components/assembly/StudioRoom.jsx'), /ProtoAssembly\.delete/, '조립안을 지우는 단추는 없다');
+const page = read('src/pages/DesignStudio.jsx');
+assert.match(api, /useAssemblies = [^\n]*staleTime: 0, refetchOnMount: 'always'/, '열 때마다 저장된 조립을 새로 받는다'); assert.match(page, /isFetchedAfterMount: fresh/); assert.match(page, /if \(rows && fresh && !slot\)/, '브라우저에 남은 예전 사본으로 열지 않는다');
+assert.match(page, /await latestAssembly\(row\)/, '다른 안을 열 때도 최신 것을 받는다'); assert.match(page, /const bad = slot \? null :/, '목록을 다시 받다 실패해도 열린 설계실을 닫지 않는다');
 const panel = read('src/components/assembly/CheckPanel.jsx'), room = read('src/components/assembly/StudioRoom.jsx');
 assert.ok([panel, room].every((t) => t.indexOf('검사 못 한 부품') > 0 && t.indexOf('검사 못 한 부품') < t.lastIndexOf('겹친 곳 없음')), '형상을 못 연 부품이 있으면 겹친 곳 없음이라고 하지 않는다');
 for (const f of fs.readdirSync(path.join(root, 'base44/functions'))) { const p = path.join('base44/functions', f, 'entry.ts'); if (/client|portal|public/i.test(f) && fs.existsSync(path.join(root, p))) assert.doesNotMatch(read(p), /ProtoAssembly/, `${f}: 고객에게 조립안을 보내지 않는다`); }
-console.log('✓ 권한·주소: 같은 회사 직원만, 시제품 메뉴 권한 그대로, 고객 기능에는 나가지 않음');
+console.log('✓ 권한·주소: 같은 회사 직원만, 시제품 메뉴 권한 그대로, 고객 기능에는 나가지 않음. 열 때마다 최신 저장본');
