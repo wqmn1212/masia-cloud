@@ -32,6 +32,8 @@
     "check:datasheet": "node scripts/check-datasheet.mjs",
     "check:studio-live": "node scripts/check-studio-live.mjs",
     "check:studio-pad": "node scripts/check-studio-pad.mjs",
+    "check:studio-chat": "node scripts/check-studio-chat.mjs",
+    "check:studio-wrap": "node scripts/check-studio-wrap.mjs",
     "check:studio-make": "node --import ./scripts/fnmock/register.mjs scripts/check-studio-make.mjs",
     "check:sketch": "node scripts/check-sketch.mjs",
     "check:settlement-rule": "node scripts/check-settlement-rule.mjs",

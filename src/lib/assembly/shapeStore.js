@@ -159,6 +159,7 @@ export function createShapeStore({ sign }) {
     retry: (fid, name) => { files.delete(fid); for (const [k, e] of edits) if (e.state === 'error') edits.delete(k); return loadFile(fid, name); },
     check: (list, opt, onProgress) => fit.call('check', { list, ...opt }, onProgress),
     near: (list, moving) => fit.call('near', { list, moving }),
+    free: (list, item, poses, ms) => fit.call('free', { list, item, poses, ms }),
     subscribe: (f) => { listeners.add(f); return () => listeners.delete(f); },
     version: () => version,
     close: () => { closed = true; clearTimeout(timer); fit.close(); },

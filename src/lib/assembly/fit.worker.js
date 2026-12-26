@@ -18,6 +18,7 @@ self.onmessage = async (event) => {
     if (cmd === 'add') { fit.add(d.key, d.V, d.F); self.postMessage({ id, done: true }); return; } // 핀까지 넣은 전체 (면 찾기는 본체로만 한다)
     if (cmd === 'drop') { fit.drop(d.key); self.postMessage({ id, done: true }); return; }
     if (cmd === 'near') { self.postMessage({ id, done: true, result: fit.run(d.list, { moving: new Set(d.moving), gaps: false }) }); return; }
+    if (cmd === 'free') { self.postMessage({ id, done: true, result: fit.free(d.list, d.item, d.poses, d.ms) }); return; }
     if (cmd === 'check') {
       const turn = ++latest, g = fit.walk(d.list, { withBase: d.withBase });
       let t = Date.now(), s = g.next();

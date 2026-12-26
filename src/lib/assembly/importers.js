@@ -1,7 +1,7 @@
 // 다른 곳에서 만든 형상을 조립 부품으로 바꾸기: 올린 STEP, 저장된 3D 설계(복사), 기본 케이스
 import { STD_PARTS, cleanStd } from '../cad/stdParts.js';
-import { QI, add, apply, dot, qAxis, qRot, sub } from './math.js';
-import { uid, freeName, addItems, copyItems } from './model.js';
+import { QI, add, apply, dot, mul, qAxis, qRot, sub } from './math.js';
+import { uid, freeName, addItems, copyItems, moveItem, rotateItem } from './model.js';
 import { seatFeats } from '../sketch/feature.js';
 
 const base = (name) => String(name || '').replace(/\.(stp|step|stl)$/i, '').slice(0, 60);
@@ -40,12 +40,21 @@ export function syncDesign(before, did, parts) {
   return syncParts(seated ? { ...before, items } : before, did, parts);
 }
 function syncParts(asm, did, parts) {
-  const mine = asm.items.filter((i) => i.src.kind === 'design' && i.src.design === did), have = new Set(mine.map((i) => i.src.part)), now = new Set(parts.map((p) => p.id));
+  const mine = asm.items.filter((i) => i.src.kind === 'design' && i.src.design === did), have = new Set(mine.map((i) => i.src.part)), now = new Set(parts.map((p) => p.id)), skip = new Set(asm.designs?.[did]?.drop);
   const parent = asm.items.find((i) => i.id === mine[0]?.parent)?.id || null, gone = new Set(mine.filter((i) => !now.has(i.src.part)).map((i) => i.id));
-  if (!mine.length || (!gone.size && parts.every((p) => have.has(p.id)))) return asm;
+  if (!mine.length || (!gone.size && parts.every((p) => have.has(p.id) || skip.has(p.id)))) return asm;
   const items = asm.items.filter((i) => !gone.has(i.id)).map((i) => (gone.has(i.parent) ? { ...i, parent } : i));
-  const added = parts.filter((p) => !have.has(p.id)).map((p) => ({ id: uid(), name: p.name, src: { kind: 'design', design: did, part: p.id }, p: [0, 0, 0], q: [...QI], parent, ...(p.color ? { color: p.color } : {}) }));
+  const added = parts.filter((p) => !have.has(p.id) && !skip.has(p.id)).map((p) => ({ id: uid(), name: p.name, src: { kind: 'design', design: did, part: p.id }, p: [0, 0, 0], q: [...QI], parent, ...(p.color ? { color: p.color } : {}) }));
   return { ...asm, items: [...items, ...added] };
+}
+
+/** 가운데(c)를 축으로 돌린다. 면에 붙은 부품은 돌린 뒤에도 그 면에 닿게 높이를 맞춘다. V: 붙는 부분의 점(부품 좌표), 구멍에 끼운 부품은 null */
+export function turnItem(asm, id, dq, c, V = null) {
+  const item = asm.items.find((i) => i.id === id), next = rotateItem(asm, id, dq, c);
+  if (!item?.parent || !item.on || !V) return next;
+  const after = next.items.find((i) => i.id === id);
+  const low = (i) => { let m = Infinity; for (let k = 0; k < V.length; k += 3) m = Math.min(m, dot(qRot(i.q, [V[k], V[k + 1], V[k + 2]]), item.on)); return m + dot(i.p, item.on); };
+  return moveItem(next, id, add(after.p, mul(item.on, low(item) - low(after))), after.q);
 }
 
 /**

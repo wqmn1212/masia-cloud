@@ -115,7 +115,7 @@ export function parseCsv(text) {
     } else cell += ch;
   }
   if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
-  return rows.map((r) => r.map((v) => { const t = v.trim(); return t !== '' && /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : t || null; }));
+  return rows.map((r) => r.map((v) => { const t = v.trim(); return /^-?(0|[1-9]\d{0,14})(\.\d+)?$/.test(t) ? Number(t) : t || null; })); // '0603' 같은 규격과 긴 품번은 글자 그대로
 }
 
 /** 파일 바이트 + 이름 → 시트들 (.xlsx · .csv). 옛 .xls 는 안내 오류 */
