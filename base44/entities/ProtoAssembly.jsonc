@@ -1,0 +1,158 @@
+{
+  "name": "ProtoAssembly",
+  "type": "object",
+  "description": "통합 설계실 조립안: 시제품의 케이스·기판·전지·나사를 한 화면에서 맞춘 자리. 직원만 보고 고친다 (고객에게는 보이지 않음)",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "description": "데이터 격리용 팀 ID"
+    },
+    "project_id": {
+      "type": "string",
+      "description": "ProtoProject ID"
+    },
+    "title": {
+      "type": "string",
+      "description": "조립안 이름 (예: 조립 1)"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "통합 설계실 조립 { v, items, designs } (src/lib/assembly/model.js). 올린 STEP 은 파일 id 와 부품 번호만 가리키고 원본은 고치지 않는다"
+    },
+    "part_count": {
+      "type": "number",
+      "description": "부품 수"
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "마지막 검사 요약 { overlaps, tight, bolts, unchecked, checked_at }"
+    },
+    "revision": {
+      "type": "number",
+      "default": 1,
+      "description": "저장할 때마다 1 씩 커진다. 다른 사람이 먼저 저장했는지 확인하는 데 쓴다"
+    },
+    "created_by_name": {
+      "type": "string"
+    },
+    "updated_by_name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "project_id",
+    "title"
+  ],
+  "rls": {
+    "create": {
+      "$and": [
+        {
+          "data.tenant_id": "{{user.data.tenant_id}}"
+        },
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "data.account_tier": "master"
+              }
+            },
+            {
+              "user_condition": {
+                "data.account_tier": "service"
+              }
+            },
+            {
+              "user_condition": {
+                "data.account_tier": "sub"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.account_tier": "master"
+          }
+        },
+        {
+          "$and": [
+            {
+              "data.tenant_id": "{{user.data.tenant_id}}"
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "data.account_tier": "service"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.account_tier": "sub"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.account_tier": "master"
+          }
+        },
+        {
+          "$and": [
+            {
+              "data.tenant_id": "{{user.data.tenant_id}}"
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "data.account_tier": "service"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.account_tier": "sub"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "data.account_tier": "master"
+          }
+        },
+        {
+          "$and": [
+            {
+              "data.tenant_id": "{{user.data.tenant_id}}"
+            },
+            {
+              "user_condition": {
+                "data.account_tier": "service"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

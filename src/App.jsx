@@ -88,6 +88,7 @@ const FactorySign = lazy(() => import('@/pages/FactorySign'));
 const MeetingShare = lazy(() => import('@/pages/MeetingShare'));
 const DesignReview = lazy(() => import('@/pages/DesignReview'));
 const Prototypes = lazy(() => import('@/pages/Prototypes'));
+const DesignStudio = lazy(() => import('@/pages/DesignStudio'));
 const PrototypeDetail = lazy(() => import('@/pages/PrototypeDetail'));
 const PrototypeReview = lazy(() => import('@/pages/PrototypeReview'));
 const PrototypeConcept = lazy(() => import('@/pages/PrototypeConcept'));
@@ -252,7 +253,9 @@ const AuthenticatedApp = () => {
         <Route path="/bom-extractor" element={<BomExtractor />} />
         <Route path="/mold-review" element={<MoldReview />} />
         <Route path="/prototypes" element={<Prototypes />} />
+        <Route path="/prototypes/studio" element={<DesignStudio />} />
         <Route path="/prototypes/:projectId" element={<PrototypeDetail />} />
+        <Route path="/prototypes/:projectId/studio" element={<DesignStudio />} />
         <Route path="/prototypes/:projectId/review" element={<PrototypeReview />} />
         <Route path="/prototypes/:projectId/concept" element={<PrototypeConcept />} />
         <Route path="/prototypes/:projectId/develop" element={<PrototypeDevelop />} />

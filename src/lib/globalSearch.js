@@ -11,7 +11,7 @@ export const SCREEN_WORDS = {
   '/groups': '묶음 프로젝트 项目', '/assistant': 'AI 챗봇 질문 비서 정산서 助手 chat', '/leads': '고객 문의 리드 접수 inquiry lead', '/sales': '영업 crm 팔로업 销售',
   '/outreach': '메일 콜드메일 발송 email 邮件', '/clients': '고객 거래처 바이어 회사 client', '/quotations': '견적서 단가 报价单 quote', '/agent-quotes': '공장 견적서 올리기 上传',
   '/contracts': '계약서 서명 전자서명 签名 contract', '/agreements': '월 계약 구독 요금 月度', '/marketing': '홍보 광고 게시 sns 검색 알림 색인 네이버 빙 indexnow 宣传 搜索', '/marketing-performance': '광고 성과 통계 효과',
-  '/portfolio-admin': '포트폴리오 사례 실적 案例', '/prototypes': '시제품 샘플 개발 펌웨어 견본 样机 prototype', '/quick-cad': '캐드 cad 3d 모델링 3면도 도면 그리기 채팅 치수 图纸 step',
+  '/portfolio-admin': '포트폴리오 사례 실적 案例', '/prototypes': '시제품 샘플 개발 펌웨어 견본 통합 설계실 조립 부품 겹침 样机 装配 prototype step assembly', '/quick-cad': '캐드 cad 3d 모델링 3면도 도면 그리기 채팅 치수 图纸 step',
   '/bom-extractor': 'bom 부품표 step 스텝 분석 物料', '/mold-review': '금형 사출 구배 살두께 모의 사출 mold 模具', '/circuit-lab': '회로도 시뮬레이션 전원 circuit 电路',
   '/pcb-studio': 'pcb 기판 거버 아트웍 gerber', '/design-archive': '설계 도면 보관 자료실 归档', '/cad-2d': 'dwg dxf 2d 도면함 캐드 图纸', '/artcraft': '이미지 영상 일러스트 포토샵 프리미어 디자인 편집 设计',
   '/timeline': '생산 일정 간트 납기 gantt 排期', '/factories': '공장 업체 제조사 factory 供应商', '/factory-drawings': '공장 도면 보관 2d dwg dxf 工厂图纸', '/china-holidays': '연휴 춘절 국경절 휴일 春节', '/serials': '시리얼 제품 번호 qr serial',
