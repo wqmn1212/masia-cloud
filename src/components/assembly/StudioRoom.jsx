@@ -19,9 +19,9 @@ import { asmKey, SaveConflict, saveAssembly } from '@/lib/assembly/api';
 import { snapshotOf } from '@/lib/assembly/partData';
 import { partsKey, useTeamParts } from '@/lib/assembly/teamParts';
 import { recipeColor } from '@/lib/cad/partRecipe';
-import { designItems, fillHoles, sameHoles, stdItems, stepItems, syncDesign } from '@/lib/assembly/importers';
-import { add, boxCenter, boxOf, boxSize, boxUnion, dot, mul, qAxis, qRot } from '@/lib/assembly/math';
-import { addItems, cleanAssembly, cleanSize, copyItems, DRAWABLE, fitList, flagIds, freeName, hiddenIds, moveItem, partCounts, partKey, removeItem, rotateItem, setFeats, shapeKey, swapPart, uid, updateItem, withChildren } from '@/lib/assembly/model';
+import { designItems, fillHoles, sameHoles, stdItems, stepItems, syncDesign, turnItem } from '@/lib/assembly/importers';
+import { add, boxCenter, boxOf, boxSize, boxUnion, mul, qAxis, qRot } from '@/lib/assembly/math';
+import { addItems, cleanAssembly, cleanSize, copyItems, DRAWABLE, fitList, flagIds, freeName, hiddenIds, moveItem, partCounts, partKey, removeItem, setFeats, shapeKey, swapPart, uid, updateItem, withChildren } from '@/lib/assembly/model';
 import { stickAxis } from '@/lib/assembly/pad';
 import { boltAxis, seatOf } from '@/lib/assembly/seat';
 import { createShapeStore, readModel } from '@/lib/assembly/shapeStore';
@@ -192,15 +192,7 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
   const spin = (axis) => {
     const b = item && api.current?.boxOf(item.id);
     if (!b || locks.has(item.id)) return;
-    apply((a) => {
-      let next = rotateItem(a, item.id, qAxis(axis, 90), boxCenter(b));
-      const rec = store.of(item.src), after = next.items.find((i) => i.id === item.id);
-      if (item.parent && item.on && rec?.pick && !seatOf(item.src).into) {
-        const low = (i) => { let m = Infinity; const V = rec.pick.V; for (let k = 0; k < V.length; k += 3) m = Math.min(m, dot(qRot(i.q, [V[k], V[k + 1], V[k + 2]]), item.on)); return m + dot(i.p, item.on); };
-        next = moveItem(next, item.id, add(after.p, mul(item.on, low(item) - low(after))), after.q);
-      }
-      return next;
-    });
+    apply((a) => turnItem(a, item.id, qAxis(axis, 90), boxCenter(b), seatOf(item.src).into ? null : store.of(item.src)?.pick?.V || null));
   };
   // ── 휴대폰 조작판
   const pad = !wide && !!item && !run && !draw && tool !== 'measure';

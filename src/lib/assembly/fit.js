@@ -154,12 +154,21 @@ export function createFit() {
     overlaps.sort((x, y) => y.depth - x.depth); tight.sort((x, y) => x.gap - y.gap);
     return { overlaps, tight, bolts, min, touch, pairs: todo.length, ms: Date.now() - t0 };
   }
+  const run = (list, opt) => { const g = walk(list, opt); for (;;) { const s = g.next(); if (s.done) return s.value; } };
   return {
     add: (key, V, F) => { if (!shapes.has(key)) shapes.set(key, { V, F, bbox: meshBox(V), prep: null }); },
     has: (key) => shapes.has(key),
     /** 형상을 바꿀 때: 그 형상으로 잰 결과도 버린다 */
     drop: (key) => { shapes.delete(key); for (const k of cache.keys()) if (k.startsWith(`${key}|`) || k.includes(`|${key}|`)) cache.delete(k); },
-    walk,
-    run(list, opt) { const g = walk(list, opt); for (;;) { const s = g.next(); if (s.done) return s.value; } },
+    walk, run,
+    /** 놓아 볼 자리(poses)를 차례로 넣어 보고, 아무것도 겹치지 않는 첫 자리의 번호를 돌려준다. 없거나 시간이 다 되면 -1 */
+    free(list, item, poses, ms = 4000) {
+      const end = Date.now() + ms, moving = new Set([item.id]);
+      for (let i = 0; i < poses.length && Date.now() < end; i++) {
+        const r = run([...list, { ...item, ...poses[i] }], { moving, gaps: false });
+        if (!r.overlaps.length && !r.bolts.length) return i;
+      }
+      return -1;
+    },
   };
 }

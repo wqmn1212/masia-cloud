@@ -20,17 +20,23 @@ export function cleanElec(list) {
 }
 const cleanSource = (s) => (s?.file_id && s?.project_id ? { project_id: String(s.project_id), file_id: String(s.file_id), name: text(s.name, 200), ...(pageOf(s.page) ? { page: pageOf(s.page) } : {}) } : null);
 
+/** 사람이 아직 확인하지 않은 크기의 출처. 채팅·부품표·데이터시트로 바로 넣은 부품에만 붙는다. rough: 실제와 다를 수 있어 꼭 봐야 하는 것 */
+export const SIZE_FROM = { file: { ko: '파일에 적힌 크기' }, package: { ko: '규격 크기' }, sheet: { ko: '데이터시트에서 읽은 크기', rough: true }, photo: { ko: '사진에서 읽은 크기', rough: true }, guess: { ko: '어림 크기', rough: true } };
+/** 부품함에 저장하지 않고 이 조립에만 담은 부품 (채팅·부품표·데이터시트로 바로 넣은 것) */
+export const LOCAL = 'x_';
+export const isLocal = (src) => src?.kind === 'part' && String(src.part).startsWith(LOCAL);
+
 /** 조립에 담는 사본: 모양을 다시 만들고 옆 칸에 보여 줄 만큼만 */
 export function cleanSnapshot(raw) {
   const recipe = raw?.recipe ? cleanRecipe(raw.recipe) : null;
   if (!recipe || recipeProblems(recipe).length) return null;
   const source = cleanSource(raw.source);
-  return { name: text(raw.name, 60) || PART_KINDS[recipe.kind].label, maker: text(raw.maker, 60), part_no: text(raw.part_no, 60), recipe, elec: cleanElec(raw.elec), ...(source ? { source } : {}) };
+  return { name: text(raw.name, 60) || PART_KINDS[recipe.kind].label, maker: text(raw.maker, 60), part_no: text(raw.part_no, 60), recipe, elec: cleanElec(raw.elec), ...(source ? { source } : {}), ...(SIZE_FROM[raw.from] ? { from: raw.from } : {}) };
 }
 export const snapshotOf = (row) => cleanSnapshot({ name: row.name, maker: row.maker, part_no: row.part_no, recipe: row.recipe, elec: row.elec, source: row.source });
 
-/** 부품에 남은 '확인 필요': 확인하지 않은 전기값 */
-export const unsureOf = (part) => (part?.elec || []).filter((e) => !e.ok).length;
+/** 부품에 남은 '확인 필요': 확인하지 않은 전기값, 실제와 다를 수 있는 크기 */
+export const unsureOf = (part) => (part?.elec || []).filter((e) => !e.ok).length + (SIZE_FROM[part?.from]?.rough ? 1 : 0);
 
 /**
  * 값 확인 화면의 칸 → 저장할 부품. 확인하지 않은 치수가 하나라도 있으면 저장하지 않는다

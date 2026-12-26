@@ -9,6 +9,7 @@ import { materialKeyFromGuess } from '../moldReview/materials.js';
 import { classifyPartForMolding } from '../moldReview/partFilter.js';
 import { normKey, resolvePrice } from '../devkit/partPricing.js';
 import { baseKey, hiddenIds, partKey, shapeKey } from './model.js';
+import { isLocal } from './partData.js';
 
 /** 만드는 방법. mold 만 금형 검사와 사출 원가에 들어간다 */
 export const AS = { mold: '사출', metal: '판금·가공', board: '기판', buy: '구매품', skip: '빼기' };
@@ -56,7 +57,7 @@ const METAL = /강판|강철|스테인리스|알루미늄|아연|황동판|steel
 /** 처음에 무엇으로 볼지. why: 그렇게 본 까닭, sure: 이름 짐작이 아니라 부품 자료로 안 것 */
 export function guessAs(src, { name = '', mat = '', tri = 0, size = [0, 0, 0] } = {}) {
   if (src.kind === 'std') return { as: 'buy', sure: true, why: '표준 부품' };
-  if (src.kind === 'part') return { as: 'buy', sure: true, why: '데이터시트 부품' };
+  if (src.kind === 'part') return { as: 'buy', sure: true, why: isLocal(src) ? '부품표·채팅으로 넣은 부품' : '데이터시트 부품' };
   if (src.kind === 'draw') return { as: 'mold', mat: 'ABS', why: '직접 그린 부품' };
   if (src.kind === 'block') return src.shape === 'board' ? { as: 'board', sure: true, why: '기판' } : { as: 'buy', why: '치수만 잡은 부품' };
   if (src.kind === 'design') {
