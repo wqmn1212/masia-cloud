@@ -27,7 +27,7 @@
     "summary": {
       "type": "object",
       "additionalProperties": true,
-      "description": "마지막 검사 요약 { overlaps, tight, bolts, checked_at }"
+      "description": "마지막 검사 요약 { overlaps, tight, bolts, unchecked, checked_at }"
     },
     "revision": {
       "type": "number",

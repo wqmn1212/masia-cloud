@@ -67,7 +67,9 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
     for (const [did, d] of Object.entries(asm.designs)) store.loadDesign(did, d)?.then((parts) => parts && quiet((a) => syncDesign(a, did, parts))).catch(() => {});
   }, [asm.items, asm.designs, store, files.length]);
   const broken = useMemo(() => (store ? [...store.files.entries()].filter(([fid, f]) => f.state === 'error' && asm.items.some((i) => i.src.file === fid)) : []), [store, version, asm.items]);
-  const ready = useMemo(() => !!store && asm.items.every((i) => { const k = shapeKey(i.src); return !k || store.get(k) || store.files.get(i.src.file)?.state === 'error' || store.designs.get(i.src.design)?.state === 'error'; }), [store, version, asm.items]);
+  const ready = useMemo(() => !!store && asm.items.every((i) => { const k = shapeKey(i.src); return !k || store.get(k) || ['error', 'ready'].includes(store.files.get(i.src.file)?.state) || store.designs.get(i.src.design)?.state === 'error'; }), [store, version, asm.items]);
+  // 형상을 못 연 부품은 검사에 들어가지 않는다. 겹친 곳이 없다고 말하지 않게 따로 센다
+  const lost = useMemo(() => (ready ? asm.items.filter((i) => { const k = shapeKey(i.src); return k && !store.get(k); }).length : 0), [ready, store, version, asm.items]);
   const loading = !ready || [...(store?.designs.values() || [])].some((d) => d.state === 'loading');
 
   const hidden = useMemo(() => hiddenIds(asm.items), [asm.items]), ghosts = useMemo(() => flagIds(asm.items, 'ghost'), [asm.items]), locks = useMemo(() => flagIds(asm.items, 'locked'), [asm.items]);
@@ -82,7 +84,7 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
     let alive = true;
     const t = setTimeout(() => {
       setChecking(true);
-      store.check(fitList(asm.items, {}, boltAxis), { withBase }).then((r) => { if (alive && r) { setResult(r); setChecking(false); } }).catch(() => alive && setChecking(false));
+      store.check(fitList(asm.items, {}, boltAxis), { withBase }).then((r) => { if (alive && r) { setResult(r); setChecking(false); } }).catch((e) => { console.error('assembly check', e); if (alive) { setResult(null); setChecking(false); } });
     }, 250);
     return () => { alive = false; clearTimeout(t); };
   }, [store, ready, loading, asm.items, version, withBase]);
@@ -100,7 +102,7 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
     if (!opt.row && !row && !cur.items.length) return;
     lock.current = true; setSaving('saving');
     try {
-      const sum = result ? { overlaps: result.overlaps.filter((o) => !o.base).length, tight: result.tight.length, bolts: result.bolts.filter((o) => !o.base).length, checked_at: new Date().toISOString() } : null;
+      const sum = result ? { overlaps: result.overlaps.filter((o) => !o.base).length, tight: result.tight.length, bolts: result.bolts.filter((o) => !o.base).length, ...(lost ? { unchecked: lost } : {}), checked_at: new Date().toISOString() } : null;
       const r = await saveAssembly({ row: opt.row === undefined ? row : opt.row, project, title: opt.title || title, asm: cur, summary: sum, user });
       saved.current = cur; savedTitle.current = opt.title || title;
       setRow(r); setSavedAt(new Date().toISOString()); setSaving('idle'); setConflict(null);
@@ -110,7 +112,7 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
       if (e instanceof SaveConflict) { setConflict(e.row); setSaving('idle'); } else { console.error('saveAssembly', e); setSaving('error'); }
     }
     lock.current = false;
-  }, [row, title, project, user, result, qc, now]);
+  }, [row, title, project, user, result, lost, qc, now]);
   useEffect(() => {
     if (!dirty || conflict || saving === 'saving') return undefined;
     const t = setTimeout(() => save(), saving === 'error' ? 15000 : 2500);
@@ -367,7 +369,7 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
             {pane && <DrawingPane project={project} files={drawings} fileId={pane.id} onFile={(id) => setPane({ id })} onClose={() => setPane(null)} />}
           </div>
           <footer className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t bg-card px-3 py-1.5 text-micro text-muted-foreground" aria-label="조립 상태">
-            <span className={bad.size ? 'font-semibold text-destructive' : result ? 'font-semibold text-success-text' : ''}>{!result ? (asm.items.length ? '겹침 검사 전' : '') : bad.size ? `고칠 곳 ${issues.filter((i) => i.kind === 'overlap' && !i.base).length}` : '겹친 곳 없음'}</span>
+            <span className={bad.size ? 'font-semibold text-destructive' : lost ? 'font-semibold text-warning-text' : result ? 'font-semibold text-success-text' : ''}>{!result ? (asm.items.length ? '겹침 검사 전' : '') : bad.size ? `고칠 곳 ${issues.filter((i) => i.kind === 'overlap' && !i.base).length}` : lost ? `검사 못 한 부품 ${lost}` : '겹친 곳 없음'}</span>
             {min && <span className="tabular-nums">가장 좁은 틈 {min.gap.toFixed(2)} mm ({nameOf(min.a)} ↔ {nameOf(min.b)})</span>}
             {whole && <span className="tabular-nums">전체 {boxSize(whole).map((v) => v.toFixed(1)).join(' × ')} mm</span>}
             {checking ? <span className="flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" />검사 중</span> : result && <span>검사 {(result.ms / 1000).toFixed(1)}초</span>}
@@ -390,7 +392,7 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
                 </div>
               )}
             </div>
-            {asm.items.length > 0 && <CheckPanel result={result} busy={checking} issues={issues} picked={picked} withBase={withBase} onWithBase={setWithBase} hasBase={asm.items.some((i) => ['step', 'design'].includes(i.src.kind))}
+            {asm.items.length > 0 && <CheckPanel result={result} lost={lost} busy={checking} issues={issues} picked={picked} withBase={withBase} onWithBase={setWithBase} hasBase={asm.items.some((i) => ['step', 'design'].includes(i.src.kind))}
               onPick={(i) => { setPicked(i.key); setSel(i.ids.find((id) => { const s = asm.items.find((x) => x.id === id)?.src.kind; return s === 'std' || s === 'block'; }) || i.ids[0]); if (i.at) api.current?.focusAt(i.at, Math.max(40, (whole ? Math.hypot(...boxSize(whole)) : 100) * 0.5)); }} />}
           </aside>
         )}
