@@ -2,6 +2,7 @@
 import { STD_PARTS, cleanStd } from '../cad/stdParts.js';
 import { QI, add, apply, dot, qAxis, qRot, sub } from './math.js';
 import { uid, freeName, addItems, copyItems } from './model.js';
+import { seatFeats } from '../sketch/feature.js';
 
 const base = (name) => String(name || '').replace(/\.(stp|step|stl)$/i, '').slice(0, 60);
 
@@ -28,8 +29,17 @@ export function designItems(did, label, parts, items = []) {
   const group = { id: gid, name: freeName(items, label), src: { kind: 'group' }, p: [0, 0, 0], q: [...QI], parent: null };
   return [group, ...parts.map((p) => ({ id: uid(), name: String(p.name).slice(0, 60), src: { kind: 'design', design: did, part: p.id }, p: [0, 0, 0], q: [...QI], parent: gid, ...(p.color ? { color: p.color } : {}) }))];
 }
-/** 설계 치수를 바꾼 뒤: 없어진 부품은 빼고 새로 생긴 부품은 넣는다. 옮겨 둔 자리는 그대로 */
-export function syncDesign(asm, did, parts) {
+/** 설계 치수를 바꾼 뒤: 없어진 부품은 빼고 새로 생긴 부품은 넣는다. 옮겨 둔 자리는 그대로. 그려서 낸 창·기둥은 바뀐 면을 따라간다 */
+export function syncDesign(before, did, parts) {
+  let seated = false;
+  const items = before.items.map((i) => {
+    if (i.src.design !== did || !i.src.feats) return i;
+    const feats = seatFeats(i.src.feats, parts.find((p) => p.id === i.src.part)?.bbox); if (feats === i.src.feats) return i;
+    seated = true; return { ...i, src: { ...i.src, feats } };
+  });
+  return syncParts(seated ? { ...before, items } : before, did, parts);
+}
+function syncParts(asm, did, parts) {
   const mine = asm.items.filter((i) => i.src.kind === 'design' && i.src.design === did), have = new Set(mine.map((i) => i.src.part)), now = new Set(parts.map((p) => p.id));
   const parent = asm.items.find((i) => i.id === mine[0]?.parent)?.id || null, gone = new Set(mine.filter((i) => !now.has(i.src.part)).map((i) => i.id));
   if (!mine.length || (!gone.size && parts.every((p) => have.has(p.id)))) return asm;

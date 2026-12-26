@@ -34,6 +34,8 @@ async function openPdf(url) {
   };
   return {
     kind: 'pdf', count: doc.numPages, itemsOf, render,
+    /** 종이의 가로 크기(mm) */
+    widthMm: async (n) => ((await doc.getPage(n)).getViewport({ scale: 1 }).width * 25.4) / 72,
     textOf: async (n) => (await itemsOf(n)).map((i) => i.str).join(' '),
     /** AI 가 볼 그림: 긴 쪽 1900 화소 */
     jpegOf: async (n) => { const p = (await doc.getPage(n)).getViewport({ scale: 1 }); return jpegOf(await render(n, (1900 * p.width) / Math.max(p.width, p.height))); },

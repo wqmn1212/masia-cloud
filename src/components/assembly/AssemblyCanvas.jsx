@@ -23,11 +23,11 @@ function Hud({ hud, nameOf }) {
 }
 
 // 3D 화면. 장면은 scene.js 가 그리고, 여기서는 값만 넘긴다. apiRef 로 부품 잡기·시점·그림 저장을 부른다
-export default function AssemblyCanvas({ apiRef, version, marks, onPlace, onMove, onTransform, onSelect, onMeasure, onReady, nameOf, className = '', children, ...props }) {
+export default function AssemblyCanvas({ apiRef, version, marks, onPlace, onMove, onTransform, onSelect, onMeasure, onFace, onSketch, onView, onReady, nameOf, className = '', children, ...props }) {
   const host = useRef(null), scene = useRef(null), P = useRef(props), on = useRef({});
   const [hud, setHud] = useState(null), [broken, setBroken] = useState('');
   P.current = props;
-  on.current = { onPlace, onMove, onTransform, onSelect, onMeasure };
+  on.current = { onPlace, onMove, onTransform, onSelect, onMeasure, onFace, onSketch, onView };
 
   useEffect(() => {
     let s;
@@ -35,6 +35,7 @@ export default function AssemblyCanvas({ apiRef, version, marks, onPlace, onMove
       s = createScene(host.current, () => P.current, {
         place: (item, at) => on.current.onPlace?.(item, at), move: (id, at) => on.current.onMove?.(id, at), transform: (id, p, q) => on.current.onTransform?.(id, p, q),
         select: (id) => on.current.onSelect?.(id), measure: (m) => on.current.onMeasure?.(m), hud: setHud,
+        face: (f) => on.current.onFace?.(f), sketch: (type, e, over) => on.current.onSketch?.(type, e, over), view: () => on.current.onView?.(),
       });
     } catch (e) { console.error('AssemblyCanvas', e); setBroken('이 브라우저에서 3D 화면을 열 수 없습니다. 하드웨어 가속을 켜거나 크롬에서 열어 주세요.'); return undefined; }
     scene.current = s;
@@ -44,7 +45,7 @@ export default function AssemblyCanvas({ apiRef, version, marks, onPlace, onMove
   }, []);
 
   useEffect(() => { scene.current?.sync(); }, [props.items, version, props.ready]);
-  useEffect(() => { scene.current?.place(); }, [props.hidden, props.ghosts, props.locks, props.selection, props.section, props.explode, props.tool, props.step, props.editable]);
+  useEffect(() => { scene.current?.place(); }, [props.hidden, props.ghosts, props.locks, props.selection, props.section, props.explode, props.tool, props.step, props.editable, props.sketch]);
   useEffect(() => { scene.current?.setMarks(marks); }, [marks]);
 
   return (
