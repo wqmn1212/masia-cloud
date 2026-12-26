@@ -5,17 +5,17 @@ import { ArrowLeft, Boxes, FileBox, Loader2, Plus, Search } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import NewPrototypeDialog from '@/components/prototype/NewPrototypeDialog';
+import { useMedia } from '@/components/assembly/PadPanel';
 import StudioRoom from '@/components/assembly/StudioRoom';
 import { useAuth } from '@/lib/AuthContext';
 import { useAssemblies } from '@/lib/assembly/api';
 import { errorText, protoKeys, useProtoProject } from '@/lib/prototypeApi';
 import { isModelFile } from '@/lib/protoModel';
 
-/** 컴퓨터 화면이면 조립, 휴대폰이면 보기만 */
+/** 컴퓨터 화면이면 끌어다 조립, 휴대폰이면 조작판으로 조립 (큰 휴대폰을 눕혀도 휴대폰으로 본다) */
 function useWide() {
-  const q = '(min-width: 900px)', [wide, setWide] = useState(() => window.matchMedia(q).matches);
-  useEffect(() => { const m = window.matchMedia(q), f = () => setWide(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
-  return wide;
+  const wide = useMedia('(min-width: 900px)'), lying = useMedia('(pointer: coarse) and (max-height: 500px)');
+  return wide && !lying;
 }
 const Frame = ({ children }) => <div className="fixed inset-0 z-[45] bg-background text-foreground">{children}</div>;
 const Wait = ({ text }) => <Frame><p role="status" className="flex h-full items-center justify-center gap-2 text-body text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" />{text}</p></Frame>;

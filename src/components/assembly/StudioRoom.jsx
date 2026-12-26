@@ -6,9 +6,11 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { toast } from '@/components/ui/use-toast';
 import AssemblyCanvas from '@/components/assembly/AssemblyCanvas';
+import BottomSheet from '@/components/assembly/BottomSheet';
 import CheckPanel, { issuesOf } from '@/components/assembly/CheckPanel';
 import DrawingPane, { isDrawing } from '@/components/assembly/DrawingPane';
 import ItemPanel from '@/components/assembly/ItemPanel';
+import PadPanel, { PadBar, useTouching } from '@/components/assembly/PadPanel';
 import PartShelf from '@/components/assembly/PartShelf';
 import PartTree from '@/components/assembly/PartTree';
 import StartPanel from '@/components/assembly/StartPanel';
@@ -20,6 +22,7 @@ import { recipeColor } from '@/lib/cad/partRecipe';
 import { designItems, fillHoles, sameHoles, stdItems, stepItems, syncDesign } from '@/lib/assembly/importers';
 import { add, boxCenter, boxOf, boxSize, boxUnion, dot, mul, qAxis, qRot } from '@/lib/assembly/math';
 import { addItems, cleanAssembly, cleanSize, copyItems, DRAWABLE, fitList, flagIds, freeName, hiddenIds, moveItem, partCounts, partKey, removeItem, rotateItem, setFeats, shapeKey, swapPart, uid, updateItem, withChildren } from '@/lib/assembly/model';
+import { stickAxis } from '@/lib/assembly/pad';
 import { boltAxis, seatOf } from '@/lib/assembly/seat';
 import { createShapeStore, readModel } from '@/lib/assembly/shapeStore';
 import { placeOn } from '@/lib/assembly/snap';
@@ -55,6 +58,7 @@ function Help({ onClose }) {
 }
 
 // 통합 설계실 한 화면: 부품 목록·부품함 | 3D | 속성·검사. 조립안(row) 하나를 연다
+// 휴대폰(wide 아님)에서는 조작판으로 고르고, 옮기고, 넣는다. 그리기·데이터시트 값 확인·도면 만들기·마무리는 컴퓨터에서 한다
 export default function StudioRoom({ project, user, row: first, rows, onOpen, wide }) {
   const qc = useQueryClient();
   const [row, setRow] = useState(first), [title, setTitle] = useState(first?.title || `조립 ${rows.length + 1}`);
@@ -72,14 +76,15 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
   const [run, setRun] = useState(false), [runView, setRunView] = useState({ press: NO_SEL, ghosts: [] }), runOn = useRef({ press: null, pick: null }); // 작동 보기: 켜 보는 동안에는 자리를 옮기지 않는다
   const sketchOn = useRef({ event: null, view: null });
   const api = useRef(null), saved = useRef(asm), savedTitle = useRef(title), lock = useRef(false), paramTimer = useRef({});
-  const editable = wide;
+  const [sheet, setSheet] = useState(null); // 휴대폰에서 아래로 올린 창: add 부품함, list 부품 목록, info 부품 정보
   const version = useSyncExternalStore(store?.subscribe || (() => () => {}), store?.version || (() => 0));
   const files = project.files || [];
   const { data: teamRows = [] } = useTeamParts(project.tenant_id), team = useMemo(() => teamRows.filter((r) => !r.archived && snapshotOf(r)), [teamRows]);
   const [shelf, setShelf] = useState('전체'), [maker, setMaker] = useState(null); // maker: 데이터시트 값 확인 화면 { file, row }
 
   // ── 형상 불러오기
-  useEffect(() => { if (store) { store.ensure(asm, files); if (editable) store.loadStd().catch((e) => toast({ title: '부품함을 불러오지 못했습니다', description: errorText(e), variant: 'destructive' })); } }, [store]);
+  const loadShelf = () => store.loadStd().catch((e) => toast({ title: '부품함을 불러오지 못했습니다', description: errorText(e), variant: 'destructive' }));
+  useEffect(() => { if (store) { store.ensure(asm, files); if (wide) loadShelf(); } }, [store, wide]);
   useEffect(() => {
     if (!store) return;
     store.ensure(asm, files);
@@ -120,7 +125,7 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
   const marks = useMemo(() => issues.filter((i) => i.at).slice(0, 200).map((i) => ({ at: i.at, kind: i.kind, focus: i.key === picked })), [issues, picked]);
 
   // ── 저장
-  const dirty = editable && (asm !== saved.current || (row && title !== savedTitle.current));
+  const dirty = asm !== saved.current || (!!row && title !== savedTitle.current);
   useLeaveGuard(dirty && saving !== 'saving', { message: '방금 바꾼 조립을 저장하는 중입니다. 떠날까요?' });
   const save = useCallback(async (opt = {}) => {
     if (lock.current) return;
@@ -145,6 +150,14 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
     return () => clearTimeout(t);
   }, [asm, title, dirty, conflict, saving, save]);
 
+  const saveNow = useRef(null);
+  saveNow.current = () => { if (dirty && !conflict) save(); };
+  useEffect(() => { // 휴대폰에서 다른 앱으로 넘어가면 기다리지 않고 바로 저장한다
+    if (wide) return undefined;
+    const f = () => { if (document.visibilityState === 'hidden') saveNow.current(); };
+    document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f);
+  }, [wide]);
+
   // ── 부품 넣기·옮기기
   const teamShot = useRef({}); // 부품함에서 잡은 팀 부품의 사본. 놓을 때 조립에 같이 담는다
   const onPlace = (it, at) => { const id = uid(), k = partKey(it.src); apply((a) => addItems(a, [{ ...it, id, name: freeName(a.items, it.name), p: at.p, q: at.q, on: at.on, parent: at.parent }], null, k && !a.parts[k] ? { [k]: teamShot.current[k] } : null)); setSel(id); setTool('select'); };
@@ -152,9 +165,16 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
   const grab = (src, name, e, color) => { document.activeElement?.blur?.(); if (src.kind === 'block') store.ensure({ items: [{ src }], designs: {} }); if (api.current) { setExplode(0); setTool('select'); api.current.begin({ id: '__new', name, src, ...(color ? { color } : {}), p: [0, 0, 0], q: [0, 0, 0, 1], parent: null }, { x: e.clientX, y: e.clientY }); } };
   const keyAdd = (src, name, color) => {
     store.ensure({ items: [{ src }], designs: {}, parts: teamShot.current });
+    if (!wide) { setSheet(null); setExplode(0); }
     const go = (n = 0) => {
-      const rec = store.of(src);
-      if (!rec?.pick) { if (n < 40) setTimeout(() => go(n + 1), 100); return; }
+      const rec = store.of(src), failed = store.parts.get(partKey(src))?.state === 'error';
+      if (!rec?.pick) { if (!wide && !failed && n === 2) setBusy(`${name} 만드는 중`); if (!failed && n < (wide ? 40 : 300)) setTimeout(() => go(n + 1), 100); else if (!wide) setBusy(''); return; }
+      if (!wide) { // 휴대폰: 화면 가운데에 보이는 곳에 놓는다. 자리는 조이스틱으로 맞춘다
+        const at = api.current?.middle({ src });
+        setBusy('');
+        if (at) onPlace({ src, name, ...(color ? { color } : {}) }, at);
+        return;
+      }
       const b = api.current?.bounds(), at = b ? [b[3] + 15 + (rec.bbox[3] - rec.bbox[0]) / 2, (b[1] + b[4]) / 2, b[2]] : [0, 0, 0];
       onPlace({ src, name, ...(color ? { color } : {}) }, placeOn({ id: null, t: 0, point: at, n: [0, 0, 1], face: null }, { shape: rec.pick, seat: { ...seatOf(src), into: false } }, { step, magnet: false }));
     };
@@ -182,6 +202,15 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
       return next;
     });
   };
+  // ── 휴대폰 조작판
+  const pad = !wide && !!item && !run && !draw && tool !== 'measure';
+  const hit = useTouching({ on: pad && ready && !loading, id: sel, items: asm.items, moving: selection, check: nearCheck, api, nameOf });
+  const padMove = (aim, n, tag) => { const s = api.current; if (!s) return; if (explode) setExplode(0); const { right, up } = s.axes(); slide(mul(stickAxis(right, up, aim), step * n), tag); };
+  /** 돌리기는 세운 축으로, 눕히기는 보고 있는 방향의 가로축으로 90° */
+  const padTurn = (way) => { const s = api.current; if (!s) return; if (explode) setExplode(0); const { right, up } = s.axes(); spin(way === 'flat' ? [0, 0, 1] : stickAxis(right, up, { dx: 1, dy: 0, dz: 0 })); };
+  const padSocket = () => { const at = api.current?.socket(item.id); if (at) onMove(item.id, at); else toast({ title: '가까이에 맞는 구멍이 없습니다', description: '조이스틱으로 구멍 가까이 옮긴 다음 다시 눌러 주세요.' }); };
+  const openSheet = (k) => { setSheet(k); if (k === 'add') loadShelf(); };
+
   const slide = (d, tag) => item && !locks.has(item.id) && apply((a) => { const i = a.items.find((x) => x.id === item.id); return moveItem(a, i.id, add(i.p, d), i.q); }, tag);
 
   // ── 파일 넣기
@@ -192,13 +221,13 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
     const list = stepItems(meta, f.parts, now.current.items), first = !now.current.items.length;
     apply((a) => addItems(a, list));
     if (first) { setSel(null); return; }
-    setSel(list[0].id); setTool('move'); // 다른 부품이 이미 있으면 바로 옮길 수 있게 손잡이를 단다
+    setSel(list[0].id); if (!wide) { toast({ title: `${meta.name} 을 넣었습니다`, description: '파일에 적힌 자리 그대로 놓았습니다. 아래 조이스틱으로 옮기세요.' }); return; }
+    setTool('move'); // 다른 부품이 이미 있으면 바로 옮길 수 있게 손잡이를 단다
     toast({ title: `${meta.name} 을 넣었습니다`, description: '파일에 적힌 자리 그대로 놓았습니다. 화살표 손잡이를 끌어 옮기세요.' });
   };
   const openStep = async (f) => { setBusy(`${f.name} 여는 중 (큰 파일은 잠시 걸립니다)`); try { await store.loadFile(f.id, f.name); addModel(f); } catch (e) { toast({ title: 'STEP 을 열지 못했습니다', description: errorText(e), variant: 'destructive' }); } setBusy(''); };
   const takeFiles = async (list, quietly) => { // 마지막에 올린 도면의 id 를 돌려준다
     let last = null;
-    if (!editable) return last;
     for (const file of list) {
       const model = isModelFile(file.name);
       if (draw && model) { toast({ title: '그리는 중에는 도면만 넣을 수 있습니다', description: '만들기나 그만두기를 누른 다음 STEP 을 넣으세요.' }); continue; }
@@ -329,18 +358,18 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
     const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey, s = api.current;
     const run2 = (fn) => { e.preventDefault(); fn(); };
     if (run) { // 작동을 보는 동안: 되돌리기와 저장, 맞춰 보기만 받는다. 숫자 키는 작동 화면이 받는다
-      if (k === 'escape') toggleRun(); else if (k === 'f' && !mod) run2(() => (item ? s?.focusItem(item.id) : s?.look('iso'))); else if (editable && mod && k === 'z') run2(e.shiftKey ? redo : undo); else if (editable && mod && k === 'y') run2(redo); else if (editable && mod && k === 's') run2(() => save());
+      if (k === 'escape') toggleRun(); else if (k === 'f' && !mod) run2(() => (item ? s?.focusItem(item.id) : s?.look('iso'))); else if (mod && k === 'z') run2(e.shiftKey ? redo : undo); else if (mod && k === 'y') run2(redo); else if (mod && k === 's') run2(() => save());
       return;
     }
     if (k === 'escape') { if (!s?.cancel()) { if (tool !== 'select') { setTool('select'); s?.clearRuler(); } else setSel(null); } return; }
     if (k === 'f' && !mod) { run2(() => (item ? s?.focusItem(item.id) : s?.look('iso'))); return; }
-    if (!editable) return;
     if (mod && k === 'z') run2(e.shiftKey ? redo : undo);
     else if (mod && k === 'y') run2(redo);
     else if (mod && k === 'd') run2(copy);
     else if (mod && k === 's') run2(() => save());
     else if (mod || e.altKey) return;
     else if (k === 'r') { if (!s?.spin(e.shiftKey ? -1 : 1) && item) run2(() => spin(item.on || [0, 0, 1])); } else if (k === 'delete' || k === 'backspace') { if (item && !s?.busy()) run2(remove); } else if (k === 'h' && item) run2(() => flag(item.id, { hidden: !item.hidden, ghost: false }));
+    else if (!wide && /^[mqwest]$/.test(k)) return; // 휴대폰 화면에는 없는 도구
     else if (k === 'm') run2(() => setMagnet((v) => !v));
     else if (k === 's') run2(() => setTool((t) => (t === 'face' ? 'select' : 'face')));
     else if (TOOLS.some((t) => t[3].toLowerCase() === k)) run2(() => setTool(TOOLS.find((t) => t[3].toLowerCase() === k)[0]));
@@ -368,6 +397,19 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
   const counts = useMemo(() => partCounts(asm.items), [asm.items]), total = counts.reduce((n, c) => n + c.count, 0);
   const min = result?.min && asm.items.some((i) => i.id === result.min.a) && asm.items.some((i) => i.id === result.min.b) ? result.min : null;
   const state = conflict ? '다른 사람이 먼저 저장함' : saving === 'saving' ? '저장 중' : saving === 'error' ? '저장하지 못함' : dirty ? '저장 기다리는 중' : savedAt ? `저장됨 ${new Date(savedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}` : '';
+  /** 고른 부품의 정보: 컴퓨터는 오른쪽 칸, 휴대폰은 아래 창 */
+  const info = item && (
+    <ItemPanel item={item} parentItem={asm.items.find((i) => i.id === item.parent)} box={box} childCount={asm.items.filter((i) => i.parent === item.id).length} design={did ? asm.designs[did] : null} designState={did ? store?.designs.get(did) : null} holes={holes.length} editable
+      part={teamPart} latest={latest && (latest.rev || 1) !== item.src.rev ? latest : null} pins={!!teamPart && !!store?.hasPins(item.src)} onEditPart={latest && wide ? () => editTeam(latest) : null} onSwapPart={() => swapTeam(latest)} onSheet={() => { setSheet(null); const f = sourceFile(teamPart.source); setPane({ id: f.id, page: teamPart.source.page || 0, file: f }); }}
+      onName={(v) => apply((a) => updateItem(a, item.id, { name: v.slice(0, 60) }))} onColor={(v) => apply((a) => updateItem(a, item.id, { color: v }), `color${item.id}`)} onFlag={(f) => flag(item.id, f)} onCopy={() => { setSheet(null); copy(); }} onRemove={() => { setSheet(null); remove(); }} onPrint={wide && ready && shapeKey(item.src) ? () => setPrint(item.id) : null} onSpin={spin} onParam={setParam}
+      onCenter={(k, d) => slide([0, 1, 2].map((i) => (i === k ? d : 0)), '')} onSize={(v) => apply((a) => { const size = cleanSize(item.src.shape, v); return updateItem(a, item.id, { src: { ...item.src, size, ...(item.src.feats ? { feats: sizeFeats(item.src.feats, item.src.size, size) } : {}) } }); })}
+      feats={wide ? item.src.feats || [] : []} featInfo={store?.editOf(item.src)} onDrawFace={wide && DRAWABLE.includes(item.src.kind) ? () => setTool('face') : null} onFeat={editFeat} onFeatOff={(f) => apply((a) => setFeats(a, item.id, item.src.feats.map((x) => { const { off, ...y } = x; return x.id !== f.id ? x : off ? y : { ...x, off: true }; })))} onFeatDrop={dropFeat}
+      onDetach={() => apply((a) => updateItem(a, item.id, { parent: null }))} onFill={() => apply((a) => fillHoles(a, item.id, holes))} />
+  );
+  const checks = asm.items.length > 0 && (
+    <CheckPanel result={result} lost={lost} busy={checking} issues={issues} picked={picked} withBase={withBase} onWithBase={setWithBase} hasBase={asm.items.some((i) => ['step', 'design'].includes(i.src.kind))}
+    onPick={(i) => { if (sheet) { setSheet(null); setTool('select'); } setPicked(i.key); setSel(i.ids.find((id) => { const s = asm.items.find((x) => x.id === id)?.src.kind; return s === 'std' || s === 'block' || s === 'part' || s === 'draw'; }) || i.ids[0]); if (i.at) api.current?.focusAt(i.at, Math.max(40, (whole ? Math.hypot(...boxSize(whole)) : 100) * 0.5)); }} />
+  );
 
   return (
     <div className="flex h-full min-h-0 flex-col" onDragOver={(e) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); }} onDrop={(e) => { if (e.dataTransfer?.files?.length) { e.preventDefault(); if (run) toggleRun(); takeFiles([...e.dataTransfer.files]); } }}>
@@ -375,6 +417,7 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
         <Button size="icon" variant="ghost" asChild><Link to={`/prototypes/${project.id}`} aria-label="시제품으로 돌아가기"><ArrowLeft className="h-4 w-4" /></Link></Button>
         <div className="min-w-0 flex-1 md:flex-none">
           <p className="truncate text-label font-semibold md:max-w-[260px]">{project.title}</p>
+          {!wide && state && <p role="status" className={`truncate text-micro md:hidden ${conflict || saving === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}>{state}</p>}
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild><button type="button" className="flex h-8 max-w-[180px] items-center gap-1 rounded-md border px-2 text-caption"><Layers className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{title}</span><ChevronDown className="h-3.5 w-3.5 shrink-0" /></button></DropdownMenuTrigger>
@@ -382,15 +425,15 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
             <DropdownMenuLabel className="text-caption">이 시제품의 조립안</DropdownMenuLabel>
             {rows.map((r) => <DropdownMenuItem key={r.id} disabled={dirty} onClick={() => r.id !== row?.id && onOpen(r)}><span className="min-w-0 flex-1 truncate">{r.title}</span><span className="text-micro text-muted-foreground">{r.id === row?.id ? '지금 보는 안' : `부품 ${r.part_count || 0}`}</span></DropdownMenuItem>)}
             {!rows.length && <p className="px-2 py-1 text-caption text-muted-foreground">아직 저장한 안이 없습니다.</p>}
-            {editable && <><DropdownMenuSeparator />
+            <DropdownMenuSeparator />
               <DropdownMenuItem disabled={!row} onClick={() => { const t = window.prompt('조립안 이름', title); if (t?.trim()) setTitle(t.trim().slice(0, 40)); }}>이름 바꾸기</DropdownMenuItem>
               <DropdownMenuItem disabled={!asm.items.length || saving === 'saving'} onClick={() => save({ row: null, title: `조립 ${rows.length + 1}` })}>지금 것을 새 안으로 복사</DropdownMenuItem>
-              <DropdownMenuItem disabled={dirty} onClick={() => onOpen(null)}>빈 화면에서 새 안 시작</DropdownMenuItem></>}
+              <DropdownMenuItem disabled={dirty} onClick={() => onOpen(null)}>빈 화면에서 새 안 시작</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
         <span role="status" className={`hidden shrink-0 text-micro md:inline ${conflict || saving === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}>{state}</span>
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          {editable && <><Button size="icon" variant="ghost" aria-label="되돌리기" title="되돌리기 (Ctrl+Z)" disabled={!canUndo || !!draw} onClick={undo}><Undo2 className="h-4 w-4" /></Button><Button size="icon" variant="ghost" aria-label="다시 하기" title="다시 하기 (Ctrl+Y)" disabled={!canRedo || !!draw} onClick={redo}><Redo2 className="h-4 w-4" /></Button></>}
+          {wide && <><Button size="icon" variant="ghost" aria-label="되돌리기" title="되돌리기 (Ctrl+Z)" disabled={!canUndo || !!draw} onClick={undo}><Undo2 className="h-4 w-4" /></Button><Button size="icon" variant="ghost" aria-label="다시 하기" title="다시 하기 (Ctrl+Y)" disabled={!canRedo || !!draw} onClick={redo}><Redo2 className="h-4 w-4" /></Button></>}
           <Button size="sm" variant={pane ? 'default' : 'outline'} aria-label="도면 보기" aria-pressed={!!pane} onClick={() => setPane((p) => (p ? null : { id: drawings[0]?.id }))}><FileText className="h-4 w-4" /><span className="hidden sm:inline">도면 {drawings.length || ''}</span></Button>
           {wide && (
             <DropdownMenu>
@@ -401,8 +444,8 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          {editable && <Button size="sm" disabled={!total || !ready || !!busy || !!draw} title="금형 검사, 부품표와 견적, 고객 보기, 공장 전달" onClick={() => { api.current?.cancel(); if (run) toggleRun(); setTool('select'); setMake(true); }}><PackageCheck className="h-4 w-4" />마무리</Button>}
-          {editable && (
+          {wide && <Button size="sm" disabled={!total || !ready || !!busy || !!draw} title="금형 검사, 부품표와 견적, 고객 보기, 공장 전달" onClick={() => { api.current?.cancel(); if (run) toggleRun(); setTool('select'); setMake(true); }}><PackageCheck className="h-4 w-4" />마무리</Button>}
+          {wide && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild><Button size="sm" variant="outline" disabled={!total || !!busy || !!draw}><Download className="h-4 w-4" />내보내기</Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
@@ -442,16 +485,16 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
         <div className="flex min-w-0 flex-1 flex-col">
           <div className={`grid min-h-0 flex-1 ${pane ? (wide ? 'grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]' : 'grid-rows-2') : 'grid-cols-1'}`}>
             {store ? (
-              <AssemblyCanvas apiRef={api} version={version} store={store} items={viewItems} sketch={draw ? { item: draw.host?.id || null, glass: drawPhase === 'depth' } : null} selectedId={draw ? null : sel} selection={draw ? NO_SEL : selection} hidden={hidden} ghosts={runGhosts} locks={locks} live={run ? runView.press : null} section={cut} explode={explode} tool={tool} step={step} magnet={magnet} editable={editable && !run} ready={ready} nearCheck={nearCheck} marks={draw || run ? NO_MARKS : marks} nameOf={nameOf}
+              <AssemblyCanvas apiRef={api} version={version} store={store} items={viewItems} sketch={draw ? { item: draw.host?.id || null, glass: drawPhase === 'depth' } : null} selectedId={draw ? null : sel} selection={draw ? NO_SEL : selection} hidden={hidden} ghosts={runGhosts} locks={locks} live={run ? runView.press : null} section={cut} explode={explode} tool={tool} step={step} magnet={magnet} editable={wide && !run} ready={ready} nearCheck={nearCheck} marks={draw || run ? NO_MARKS : marks} nameOf={nameOf}
                 onPlace={onPlace} onMove={onMove} onTransform={(id, p, q) => apply((a) => moveItem(a, id, p, q))} onSelect={run ? (id) => runOn.current.pick?.(id) : setSel} onPress={(id, down) => runOn.current.press?.(id, down)} onMeasure={setRuler} onFace={pickFace} onSketch={(...a) => sketchOn.current.event?.(...a)} onView={() => sketchOn.current.view?.()}>
                 {draw && <Suspense fallback={null}><SketchRoom key={`${draw.host?.id}|${draw.feat?.id}`} api={api} store={store} version={version} items={viewItems} hidden={hidden} draw={draw} projectId={project.id} drawings={drawings} panel={panel} hooks={sketchOn.current} onPhase={setDrawPhase} onDone={doneDraw} onCancel={() => setDraw(null)} onUpload={(l) => takeFiles(l, true)} /></Suspense>}
-                {run && <Suspense fallback={null}><RunRoom api={api} asm={asm} store={store} boxes={boxes} around={(ids) => around(ids.flatMap((id) => [...withChildren(asm.items, id)]))} apply={apply} panel={panel} wide={wide} hooks={runOn.current} sel={sel} onSel={setSel} editable={editable} project={project} user={user} onView={setRunView} onClose={toggleRun} /></Suspense>}
-                {!draw && <div className="absolute left-2 top-2 z-10 flex max-w-[calc(100%-1rem)] flex-wrap items-center gap-0.5 rounded-lg border bg-card/95 p-1 shadow-sm" data-studio-panel="" role="toolbar" aria-label="도구">
+                {run && <Suspense fallback={null}><RunRoom api={api} asm={asm} store={store} boxes={boxes} around={(ids) => around(ids.flatMap((id) => [...withChildren(asm.items, id)]))} apply={apply} panel={panel} wide={wide} hooks={runOn.current} sel={sel} onSel={setSel} editable={wide} project={project} user={user} onView={setRunView} onClose={toggleRun} /></Suspense>}
+                {!draw && (wide || asm.items.length > 0) && <div className="absolute left-2 top-2 z-10 flex max-w-[calc(100%-1rem)] flex-wrap items-center gap-0.5 rounded-lg border bg-card/95 p-1 shadow-sm" data-studio-panel="" role="toolbar" aria-label="도구">
                   {wide && <button type="button" className={tbtn(false)} onClick={() => setLeft((v) => !v)} aria-label="왼쪽 목록 여닫기" aria-pressed={left}><PanelLeft className="h-4 w-4" /></button>}
-                  {TOOLS.filter((t) => (run ? ['select', 'measure'].includes(t[0]) && (editable || t[0] === 'measure') : editable || t[0] === 'measure')).map(([id, label, Icon, k]) => <button key={id} type="button" aria-pressed={tool === id} aria-label={label} title={`${label} (${k})`} onClick={() => setTool(tool === id && id === 'measure' ? 'select' : id)} className={tbtn(tool === id)}><Icon className="h-4 w-4" /><span className="hidden xl:inline">{label}</span></button>)}
-                  {editable && !run && <button type="button" aria-pressed={tool === 'face'} aria-label="그리기" title="면 위에 그려 살을 더하거나 파내기 (S)" onClick={() => setTool(tool === 'face' ? 'select' : 'face')} className={tbtn(tool === 'face')}><PencilRuler className="h-4 w-4" /><span className="hidden lg:inline">그리기</span></button>}
-                  {editable && !run && <button type="button" aria-pressed={magnet} title="면·구멍에 붙이기 (M)" onClick={() => setMagnet((v) => !v)} className={`${tbtn(false)} ${magnet ? 'text-primary' : 'opacity-60'}`}><Magnet className="h-4 w-4" /><span className="hidden xl:inline">붙이기 {magnet ? '켬' : '끔'}</span></button>}
-                  {editable && !run && <select value={step} onChange={(e) => setStep(Number(e.target.value))} aria-label="옮기는 간격" title="옮기는 간격" className="h-8 rounded-md border bg-background px-1 text-caption">{[0.1, 0.5, 1, 5].map((v) => <option key={v} value={v}>{v} mm</option>)}</select>}
+                  {TOOLS.filter((t) => (run ? ['select', 'measure'].includes(t[0]) && (wide || t[0] === 'measure') : wide || t[0] === 'measure')).map(([id, label, Icon, k]) => <button key={id} type="button" aria-pressed={tool === id} aria-label={label} title={`${label} (${k})`} onClick={() => setTool(tool === id && id === 'measure' ? 'select' : id)} className={tbtn(tool === id)}><Icon className="h-4 w-4" /><span className="hidden xl:inline">{label}</span></button>)}
+                  {wide && !run && <button type="button" aria-pressed={tool === 'face'} aria-label="그리기" title="면 위에 그려 살을 더하거나 파내기 (S)" onClick={() => setTool(tool === 'face' ? 'select' : 'face')} className={tbtn(tool === 'face')}><PencilRuler className="h-4 w-4" /><span className="hidden lg:inline">그리기</span></button>}
+                  {wide && !run && <button type="button" aria-pressed={magnet} title="면·구멍에 붙이기 (M)" onClick={() => setMagnet((v) => !v)} className={`${tbtn(false)} ${magnet ? 'text-primary' : 'opacity-60'}`}><Magnet className="h-4 w-4" /><span className="hidden xl:inline">붙이기 {magnet ? '켬' : '끔'}</span></button>}
+                  {wide && !run && <select value={step} onChange={(e) => setStep(Number(e.target.value))} aria-label="옮기는 간격" title="옮기는 간격" className="h-8 rounded-md border bg-background px-1 text-caption">{[0.1, 0.5, 1, 5].map((v) => <option key={v} value={v}>{v} mm</option>)}</select>}
                   <span className="mx-1 h-5 w-px bg-border" />
                   <button type="button" aria-pressed={run} disabled={!asm.items.length || !ready} aria-label="작동" title="버튼을 눌러 제품을 켜 보기" onClick={toggleRun} className={`${tbtn(run)} disabled:opacity-40`}><Power className="h-4 w-4" /><span className="hidden sm:inline">작동</span></button>
                   <button type="button" aria-pressed={!!cut} aria-label="자르기" title="잘라서 속 보기" onClick={toggleCut} className={tbtn(!!cut)}><Scissors className="h-4 w-4" /><span className="hidden lg:inline">자르기</span></button>
@@ -493,32 +536,26 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
                 )}
                 {help && <Help onClose={() => setHelp(false)} />}
                 {(loading || busy) && asm.items.length > 0 && <p role="status" className="absolute right-3 top-3 z-10 flex items-center gap-2 rounded-full bg-foreground px-3 py-1.5 text-caption text-background"><Loader2 className="h-3.5 w-3.5 animate-spin" />{busy || (ready ? '케이스 다시 만드는 중' : '형상 여는 중')}</p>}
-                {!asm.items.length && editable && !draw && tool !== 'face' && <StartPanel onDraw={() => freePlane('floor')} stepFiles={models} design={hasDesign} busy={busy} onStep={openStep} onFiles={takeFiles} onDesign={() => openDesign(md, templateOf(md).label, md.std)} onTemplate={(k) => openDesign({ template: k, params: defaultParams(k) }, TEMPLATES[k].label)} />}
-                {!asm.items.length && !editable && <p className="absolute inset-x-6 top-1/3 z-10 rounded-xl border bg-card p-4 text-center text-body">아직 조립한 것이 없습니다. 조립은 컴퓨터에서 하고, 휴대폰에서는 보기와 확인만 할 수 있습니다.</p>}
+                {!asm.items.length && !draw && tool !== 'face' && <StartPanel phone={!wide} onDraw={() => freePlane('floor')} stepFiles={models} design={hasDesign} busy={busy} onStep={openStep} onFiles={takeFiles} onDesign={() => openDesign(md, templateOf(md).label, md.std)} onTemplate={(k) => openDesign({ template: k, params: defaultParams(k) }, TEMPLATES[k].label)} />}
               </AssemblyCanvas>
             ) : <div />}
-            {pane && <DrawingPane project={project} files={[...outside, ...drawings]} fileId={pane.id} page={pane.page} onFile={(id) => setPane({ id })} onClose={() => setPane(null)} onMakePart={editable ? (f) => setMaker({ file: f }) : null} />}
+            {pane && <DrawingPane project={project} files={[...outside, ...drawings]} fileId={pane.id} page={pane.page} onFile={(id) => setPane({ id })} onClose={() => setPane(null)} onMakePart={wide ? (f) => setMaker({ file: f }) : null} />}
           </div>
           {run && !wide && <div ref={setPanel} className="max-h-[46%] shrink-0 overflow-y-auto border-t bg-card" data-studio-panel="" />}
-          <footer className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t bg-card px-3 py-1.5 text-micro text-muted-foreground" aria-label="조립 상태">
+          {pad && <PadPanel key={item.id} item={item} hit={hit} step={step} onStep={setStep} onMove={padMove} onTurn={padTurn} onSocket={seatOf(item.src).into ? padSocket : null} onUndo={undo} canUndo={canUndo} onHide={() => flag(item.id, { hidden: !item.hidden, ghost: false })} onCopy={copy} onRemove={remove} onInfo={() => openSheet('info')} onClose={() => setSel(null)} />}
+          {!wide && !pad && !run && !draw && <PadBar busy={!!busy || !store} count={total} onAdd={() => { setTool('select'); openSheet('add'); }} onList={() => openSheet('list')} onUndo={undo} onRedo={redo} canUndo={canUndo} canRedo={canRedo} />}
+          {!pad && (wide || asm.items.length > 0) && <footer className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t bg-card px-3 py-1.5 text-micro text-muted-foreground" aria-label="조립 상태">
             <span className={bad.size ? 'font-semibold text-destructive' : lost ? 'font-semibold text-warning-text' : result ? 'font-semibold text-success-text' : ''}>{!result ? (asm.items.length ? '겹침 검사 전' : '') : bad.size ? `고칠 곳 ${issues.filter((i) => i.kind === 'overlap' && !i.base).length}` : lost ? `검사 못 한 부품 ${lost}` : '겹친 곳 없음'}</span>
-            {min && <span className="tabular-nums">가장 좁은 틈 {min.gap.toFixed(2)} mm ({nameOf(min.a)} ↔ {nameOf(min.b)})</span>}
+            {min && (wide || run) && <span className="tabular-nums">가장 좁은 틈 {min.gap.toFixed(2)} mm ({nameOf(min.a)} ↔ {nameOf(min.b)})</span>}
             {whole && <span className="tabular-nums">전체 {boxSize(whole).map((v) => v.toFixed(1)).join(' × ')} mm</span>}
-            {checking ? <span className="flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" />검사 중</span> : result && <span>검사 {(result.ms / 1000).toFixed(1)}초</span>}
-            {!wide && <span className="ml-auto">휴대폰에서는 보기만 됩니다</span>}
-          </footer>
+            {checking ? <span className="flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" />검사 중</span> : result && wide && <span>검사 {(result.ms / 1000).toFixed(1)}초</span>}
+            {!wide && !run && asm.items.length > 0 && <span>부품을 누르면 옮길 수 있습니다</span>}
+          </footer>}
         </div>
         {wide && right && (
           <aside className="flex w-[272px] shrink-0 flex-col border-l bg-card" data-studio-panel="">
             {draw || run ? <div key={draw ? 'draw' : 'run'} ref={setPanel} className="min-h-0 flex-1 overflow-y-auto" data-sketch-panel="" /> : <div className="min-h-0 flex-1 overflow-y-auto">
-              {item ? (
-                <ItemPanel item={item} parentItem={asm.items.find((i) => i.id === item.parent)} box={box} childCount={asm.items.filter((i) => i.parent === item.id).length} design={did ? asm.designs[did] : null} designState={did ? store?.designs.get(did) : null} holes={holes.length} editable={editable}
-                  part={teamPart} latest={latest && (latest.rev || 1) !== item.src.rev ? latest : null} pins={!!teamPart && !!store?.hasPins(item.src)} onEditPart={latest ? () => editTeam(latest) : null} onSwapPart={() => swapTeam(latest)} onSheet={() => { const f = sourceFile(teamPart.source); setPane({ id: f.id, page: teamPart.source.page || 0, file: f }); }}
-                  onName={(v) => apply((a) => updateItem(a, item.id, { name: v.slice(0, 60) }))} onColor={(v) => apply((a) => updateItem(a, item.id, { color: v }), `color${item.id}`)} onFlag={(f) => flag(item.id, f)} onCopy={copy} onRemove={remove} onPrint={ready && shapeKey(item.src) ? () => setPrint(item.id) : null} onSpin={spin} onParam={setParam}
-                  onCenter={(k, d) => slide([0, 1, 2].map((i) => (i === k ? d : 0)), '')} onSize={(v) => apply((a) => { const size = cleanSize(item.src.shape, v); return updateItem(a, item.id, { src: { ...item.src, size, ...(item.src.feats ? { feats: sizeFeats(item.src.feats, item.src.size, size) } : {}) } }); })}
-                  feats={item.src.feats || []} featInfo={store?.editOf(item.src)} onDrawFace={DRAWABLE.includes(item.src.kind) ? () => setTool('face') : null} onFeat={editFeat} onFeatOff={(f) => apply((a) => setFeats(a, item.id, item.src.feats.map((x) => { const { off, ...y } = x; return x.id !== f.id ? x : off ? y : { ...x, off: true }; })))} onFeatDrop={dropFeat}
-                  onDetach={() => apply((a) => updateItem(a, item.id, { parent: null }))} onFill={() => apply((a) => fillHoles(a, item.id, holes))} />
-              ) : (
+              {info || (
                 <div className="space-y-3 px-3 py-4 text-caption text-muted-foreground">
                   <p className="text-label font-semibold text-foreground">고른 부품이 없습니다</p>
                   <p>화면이나 왼쪽 목록에서 부품을 누르면 크기와 자리, 붙은 곳이 여기에 나옵니다.</p>
@@ -526,11 +563,13 @@ export default function StudioRoom({ project, user, row: first, rows, onOpen, wi
                 </div>
               )}
             </div>}
-            {asm.items.length > 0 && !draw && !run && <CheckPanel result={result} lost={lost} busy={checking} issues={issues} picked={picked} withBase={withBase} onWithBase={setWithBase} hasBase={asm.items.some((i) => ['step', 'design'].includes(i.src.kind))}
-              onPick={(i) => { setPicked(i.key); setSel(i.ids.find((id) => { const s = asm.items.find((x) => x.id === id)?.src.kind; return s === 'std' || s === 'block' || s === 'part' || s === 'draw'; }) || i.ids[0]); if (i.at) api.current?.focusAt(i.at, Math.max(40, (whole ? Math.hypot(...boxSize(whole)) : 100) * 0.5)); }} />}
+            {!draw && !run && checks}
           </aside>
         )}
       </div>
+      {sheet === 'add' && store && !run && <BottomSheet tall title="부품 넣기" note="누르면 화면 가운데에 놓입니다" onClose={() => setSheet(null)}><PartShelf tap store={store} version={version} team={team} group={shelf} onGroup={setShelf} onKeyAdd={keyAdd} onKeyTeam={keyTeam} onFiles={(l) => { setSheet(null); takeFiles(l); }} uploading={busy} models={models} drawings={drawings} onModel={(f) => { setSheet(null); openStep(f); }} onDrawing={(id) => { setSheet(null); setPane({ id }); }} /></BottomSheet>}
+      {sheet === 'list' && !run && <BottomSheet tall title="부품 목록" note={`${total}개 · ${counts.length}종`} onClose={() => setSheet(null)}><div className="min-h-0 flex-1 overflow-y-auto"><PartTree roomy items={asm.items} selectedId={sel} onSelect={(id) => { setSel(id); setTool('select'); setSheet(null); }} onFocus={() => {}} onFlag={flag} hidden={hidden} ghosts={ghosts} bad={bad} /></div>{checks}</BottomSheet>}
+      {sheet === 'info' && info && <BottomSheet title="부품 정보" onClose={() => setSheet(null)}>{info}</BottomSheet>}
       {make && store && <Suspense fallback={null}><MakeRoom asm={asm} store={store} version={version} title={title} project={project} user={user} apply={apply} quiet={quiet} issues={issues} checking={checking || loading} lost={lost} boxes={boxes} solidData={solidData} keepFile={keepFile} onDraw={() => { setMake(false); setTool('select'); setPrint('all'); }} onClose={() => setMake(false)} /></Suspense>}
       {print && store && <Suspense fallback={null}><DrawingRoom asm={asm} store={store} title={title} first={print} data={solidData} onSheet={(k, v) => apply((a) => ({ ...a, sheets: { ...a.sheets, [k]: v } }), `sheet${k}`)} onKeep={(f) => keepFile(f, 'DRAWING', '통합 설계실 도면')} onClose={() => setPrint(null)} /></Suspense>}
       {maker && <Suspense fallback={null}><SheetRoom key={maker.row?.id || maker.file?.id} project={project} user={user} file={maker.file} row={maker.row} onClose={() => setMaker(null)} onSaved={madePart} onHidden={(r) => { setMaker(null); qc.setQueryData(partsKey(project.tenant_id), (old = []) => old.map((x) => (x.id === r.id ? { ...x, archived: true } : x))); toast({ title: `${r.name} 을 부품함에서 숨겼습니다`, description: '조립에 넣은 것은 그대로 있습니다.' }); }} /></Suspense>}
